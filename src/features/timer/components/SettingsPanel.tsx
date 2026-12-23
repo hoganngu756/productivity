@@ -81,6 +81,15 @@ export function SettingsPanel({ settings, title, onChange }: Props) {
           label="Auto-start the next session"
         />
       </fieldset>
+
+      <fieldset className="settings__group">
+        <legend>Sounds</legend>
+        <Toggle
+          checked={settings.buttonSounds}
+          onChange={(v) => onChange({ buttonSounds: v })}
+          label="Click sound on buttons"
+        />
+      </fieldset>
     </section>
   );
 }

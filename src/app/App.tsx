@@ -1,21 +1,32 @@
+import { LeetCodeFeature, type LeetCodeData, type LeetCodeRepository } from '../features/leetcode';
 import { TimerFeature, type TimerData, type TimerRepository } from '../features/timer';
 import { THEMES, useTheme, type ThemePreference } from './theme';
+import { VIEWS, VIEW_LABELS, useView } from './views';
 
 const THEME_LABELS: Record<ThemePreference, string> = { system: 'Auto', light: 'Light', dark: 'Dark' };
 
 interface Props {
   initialTheme: ThemePreference;
   timer: { initial: TimerData; repository: TimerRepository };
+  leetcode: { initial: LeetCodeData; repository: LeetCodeRepository };
 }
 
-/** App shell. New features (tasks, calendar, email) plug in next to the timer as sibling folders under src/features. */
-export function App({ initialTheme, timer }: Props) {
+/** App shell. Each feature is a sibling folder under src/features and gets a view here. */
+export function App({ initialTheme, timer, leetcode }: Props) {
   const [theme, setTheme] = useTheme(initialTheme);
+  const view = useView();
 
   return (
-    <div className="app">
+    <div className="app" data-view={view}>
       <header className="app__header">
         <span className="app__brand">Productivity</span>
+        <nav className="segmented" aria-label="Views">
+          {VIEWS.map((v) => (
+            <a key={v} href={`#/${v}`} className="segmented__option" aria-current={view === v ? 'page' : undefined}>
+              {VIEW_LABELS[v]}
+            </a>
+          ))}
+        </nav>
         <div className="segmented" role="radiogroup" aria-label="Theme">
           {THEMES.map((t) => (
             <button
@@ -32,7 +43,13 @@ export function App({ initialTheme, timer }: Props) {
         </div>
       </header>
       <main className="app__main">
-        <TimerFeature initial={timer.initial} repository={timer.repository} />
+        {/* Views stay mounted when hidden: the timer keeps counting and chiming, and unsaved UI state survives. */}
+        <div hidden={view !== 'timer'}>
+          <TimerFeature initial={timer.initial} repository={timer.repository} active={view === 'timer'} />
+        </div>
+        <div hidden={view !== 'leetcode'}>
+          <LeetCodeFeature initial={leetcode.initial} repository={leetcode.repository} />
+        </div>
       </main>
     </div>
   );

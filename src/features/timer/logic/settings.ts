@@ -9,6 +9,8 @@ export interface TimerSettings {
   autoStartNext: boolean;
   notifications: boolean;
   chime: boolean;
+  /** Plays a short click whenever a button is pressed. */
+  buttonSounds: boolean;
 }
 
 export const DEFAULT_SETTINGS: TimerSettings = {
@@ -18,6 +20,7 @@ export const DEFAULT_SETTINGS: TimerSettings = {
   autoStartNext: false,
   notifications: false,
   chime: true,
+  buttonSounds: true,
 };
 
 export const DURATION_LIMITS = { min: 1, max: 180 } as const;
@@ -50,6 +53,7 @@ export function sanitizeSettings(input: unknown): TimerSettings {
     autoStartNext: bool(raw.autoStartNext, d.autoStartNext),
     notifications: bool(raw.notifications, d.notifications),
     chime: bool(raw.chime, d.chime),
+    buttonSounds: bool(raw.buttonSounds, d.buttonSounds),
   };
 }
 

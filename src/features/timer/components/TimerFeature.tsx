@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { useSpaceToToggle, useTimer, type UseTimerOptions } from '../hooks/useTimer';
+import { useCallback, useState } from 'react';
+import { useButtonSounds, useSpaceToToggle, useTimer, type UseTimerOptions } from '../hooks/useTimer';
+import { playClick } from '../services/chime';
 import { formatClock } from '../logic/title';
 import { PhaseTabs } from './PhaseTabs';
 import { SettingsPanel } from './SettingsPanel';
@@ -14,10 +15,22 @@ function isToday(epochMs: number) {
   return new Date(epochMs).toDateString() === new Date().toDateString();
 }
 
-export function TimerFeature(props: UseTimerOptions) {
+interface Props extends UseTimerOptions {
+  /** False while another view is showing: the timer keeps running, but Space no longer toggles it. */
+  active?: boolean;
+}
+
+export function TimerFeature({ active = true, ...props }: Props) {
   const { settings, state, sessions, remainingMs, title, actions } = useTimer(props);
   const [showSettings, setShowSettings] = useState(false);
-  useSpaceToToggle(actions.toggle);
+  useButtonSounds(settings.buttonSounds);
+  // Space acts as the Start/Pause button, so it clicks too.
+  const { buttonSounds } = settings;
+  const toggleFromKeyboard = useCallback(() => {
+    if (buttonSounds) playClick();
+    actions.toggle();
+  }, [buttonSounds, actions]);
+  useSpaceToToggle(toggleFromKeyboard, active);
 
   const interval = settings.longBreakInterval;
   const filledDots = state.phase === 'longBreak' ? interval : state.completedFocus % interval;

@@ -1,0 +1,42 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryAdapter } from '../../../lib/storage';
+import { playClick } from '../services/chime';
+import { createTimerRepository } from '../services/repository';
+import { TimerFeature } from './TimerFeature';
+
+vi.mock('../services/chime', () => ({ playClick: vi.fn(), playChime: vi.fn(), primeAudio: vi.fn() }));
+
+async function setup() {
+  const repository = createTimerRepository(createMemoryAdapter());
+  render(<TimerFeature initial={await repository.load()} repository={repository} />);
+}
+
+describe('button sounds', () => {
+  afterEach(() => {
+    cleanup();
+    vi.mocked(playClick).mockClear();
+  });
+
+  it('clicks on every button, switch, and Space press', async () => {
+    await setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Long break' }));
+    fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Auto-start the next session' }));
+    expect(playClick).toHaveBeenCalledTimes(6);
+  });
+
+  it('stays quiet when turned off', async () => {
+    await setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Click sound on buttons' }));
+    vi.mocked(playClick).mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+    expect(playClick).not.toHaveBeenCalled();
+  });
+});

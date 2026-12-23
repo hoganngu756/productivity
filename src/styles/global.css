@@ -16,7 +16,9 @@ body {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -73,9 +75,11 @@ input {
   font-size: 0.85rem;
   color: var(--muted);
   cursor: pointer;
+  text-decoration: none;
 }
 
-.segmented__option[aria-checked='true'] {
+.segmented__option[aria-checked='true'],
+.segmented__option[aria-current='page'] {
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
@@ -396,6 +400,291 @@ input {
   font-size: 0.85rem;
 }
 
+/* ---------- Wide views ---------- */
+
+.app[data-view='leetcode'] .app__header {
+  max-width: 1080px;
+}
+
+.app[data-view='leetcode'] .app__main {
+  max-width: 1080px;
+}
+
+/* ---------- LeetCode tracker ---------- */
+
+[data-difficulty='easy'] {
+  --difficulty: var(--easy);
+}
+
+[data-difficulty='medium'] {
+  --difficulty: var(--medium);
+}
+
+[data-difficulty='hard'] {
+  --difficulty: var(--hard);
+}
+
+.leetcode__stats [data-difficulty],
+.problem-list__meta [data-difficulty] {
+  color: var(--difficulty);
+  font-weight: 500;
+}
+
+.segmented__option[data-difficulty][aria-checked='true'] {
+  background: var(--difficulty);
+  color: var(--on-accent);
+}
+
+.leetcode {
+  --accent: var(--focus);
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+/* :where() keeps this at class-level specificity so per-field rules (e.g. the 80px number) can override it. */
+.leetcode :where(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.leetcode__sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: sticky;
+  top: 16px;
+}
+
+.leetcode__add {
+  display: flex;
+  gap: 8px;
+}
+
+.small-button {
+  flex: none;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.small-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.leetcode__filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.leetcode__selects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.leetcode__stats {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.leetcode__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.leetcode__empty--detail {
+  padding: 48px 20px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 20px;
+}
+
+.problem-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: calc(100vh - 300px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.problem-list__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.problem-list__item:hover {
+  background: var(--surface-2);
+}
+
+.problem-list__item[aria-current='true'] {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.problem-list__title {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.problem-list__number {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.problem-list__meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+.status-pill {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.status-pill[data-status='solved'] {
+  background: color-mix(in srgb, var(--easy) 18%, transparent);
+  color: var(--easy);
+}
+
+.status-pill[data-status='review'] {
+  background: color-mix(in srgb, var(--medium) 18%, transparent);
+  color: var(--medium);
+}
+
+.problem-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+
+.problem-editor__head {
+  display: flex;
+  gap: 8px;
+}
+
+.leetcode .problem-editor__number {
+  width: 80px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.leetcode .problem-editor__title {
+  flex: 1;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.problem-editor__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.field--inline select {
+  width: auto;
+}
+
+.field__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.field__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.leetcode textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.leetcode .problem-editor__code {
+  font-family: var(--font-code);
+  font-size: 0.85rem;
+  tab-size: 4;
+  white-space: pre;
+}
+
+.problem-editor__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.link-button--danger:hover {
+  color: var(--hard);
+}
+
+@media (max-width: 760px) {
+  .leetcode {
+    grid-template-columns: 1fr;
+  }
+
+  .leetcode__sidebar {
+    position: static;
+  }
+
+  .problem-list {
+    max-height: 40vh;
+  }
+}
+
 /* ---------- Tab preview ---------- */
 
 .tab-preview {
@@ -444,6 +733,12 @@ input {
 .tab-preview__page {
   height: 24px;
   background: var(--surface);
+}
+
+@media (max-width: 520px) {
+  .app__header {
+    flex-wrap: wrap;
+  }
 }
 
 @media (max-width: 420px) {

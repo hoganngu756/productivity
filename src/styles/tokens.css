@@ -19,6 +19,11 @@
   --short-break: #2a8c7f;
   --long-break: #3b6db3;
   --on-accent: #ffffff;
+
+  --easy: #2a8c7f;
+  --medium: #b7791f;
+  --hard: #c8553d;
+  --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,6 +41,10 @@
     --short-break: #4bb8a8;
     --long-break: #719be0;
     --on-accent: #141312;
+
+    --easy: #4bb8a8;
+    --medium: #e0a94a;
+    --hard: #e27a62;
   }
 }
 
@@ -53,4 +62,8 @@
   --short-break: #4bb8a8;
   --long-break: #719be0;
   --on-accent: #141312;
+
+  --easy: #4bb8a8;
+  --medium: #e0a94a;
+  --hard: #e27a62;
 }

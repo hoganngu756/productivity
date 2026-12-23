@@ -3,7 +3,7 @@ import { PHASE_LABELS, type Phase } from '../logic/phases';
 import { phaseDurationMs, sanitizeSettings, type TimerSettings } from '../logic/settings';
 import * as timer from '../logic/timer';
 import { documentTitle } from '../logic/title';
-import { playChime, primeAudio } from '../services/chime';
+import { playChime, playClick, primeAudio } from '../services/chime';
 import { showNotification } from '../services/notify';
 import type { SessionRecord, TimerData, TimerRepository } from '../services/repository';
 import { startTicker } from '../services/ticker';
@@ -120,8 +120,9 @@ export function useTimer({ initial, repository }: UseTimerOptions) {
 }
 
 /** Space toggles start/pause, except while typing in a form field. */
-export function useSpaceToToggle(toggle: () => void) {
+export function useSpaceToToggle(toggle: () => void, enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
     const isEditable = (target: EventTarget | null) =>
       target instanceof HTMLElement &&
       (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
@@ -141,5 +142,17 @@ export function useSpaceToToggle(toggle: () => void) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [toggle]);
+  }, [toggle, enabled]);
+}
+
+/** Plays a click for every button or switch press on the page. */
+export function useButtonSounds(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest('button, [role="switch"]')) playClick();
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [enabled]);
 }

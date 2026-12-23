@@ -1,6 +1,6 @@
 # Productivity
 
-A local-only personal productivity app. The first feature is a Pomodoro timer. There is no backend and there are no accounts; everything is stored in your browser.
+A local-only personal productivity app: a Pomodoro timer and a LeetCode tracker. There is no backend and there are no accounts; everything is stored in your browser.
 
 ## Run it
 
@@ -24,7 +24,15 @@ npm run preview  # serve the production build
 - **Space** starts and pauses. Click a phase tab to switch phases. Reset restarts the current phase. Skip moves to the next phase without counting the current one.
 - After every 4 focus sessions (configurable), you get a long break instead of a short one.
 - **Hide the countdown in the tab** (on by default) keeps the browser tab title to just "Focus", "Short break" or "Long break". The settings panel shows a live preview of the tab. The favicon is static and never shows the time.
-- Chime, desktop notification, and auto-start for the next session are in Settings. Your browser asks for notification permission the first time you turn notifications on.
+- Chime, desktop notification, auto-start for the next session, and a click sound on button presses (on by default) are in Settings. Your browser asks for notification permission the first time you turn notifications on.
+
+## Using the LeetCode tracker
+
+Switch views with **Timer / LeetCode** in the header (or go to `#/leetcode`). The timer keeps running while you're on the tracker, but Space only starts and pauses it on the Timer view.
+
+- **Add** a problem by pasting its LeetCode link (the title is filled in from the URL), typing `1. Two Sum`, or typing any title.
+- Each problem has a number, link, difficulty, status (To do, Attempted, Solved, Needs review), tags, notes and a separate box for your solution code (Tab indents). Everything saves as you type.
+- Search matches title, exact number, tags and notes. Filter by difficulty and status. The list is ordered by last edit.
 
 ## Project layout
 
@@ -34,6 +42,7 @@ src/
   lib/storage.ts       Async key-value StorageAdapter (localStorage today)
   styles/tokens.css    All colors and fonts; change these to restyle the app
   features/
+    leetcode/          Same layout: logic/ (problem model, parsing, filters), services/, hooks/, components/
     timer/
       logic/           Pure TypeScript: phases, settings, state machine, title. Unit-tested.
       services/        Web Worker ticker, Web Audio chime, notifications, repository

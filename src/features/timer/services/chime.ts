@@ -31,3 +31,21 @@ export function playChime(): void {
     osc.stop(start + 1.25);
   });
 }
+
+/** A short, quiet tick for button presses. */
+export function playClick(): void {
+  const audio = primeAudio();
+  if (!audio) return;
+  const start = audio.currentTime;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(1400, start);
+  osc.frequency.exponentialRampToValueAtTime(700, start + 0.05);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(0.12, start + 0.005);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.07);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(start);
+  osc.stop(start + 0.08);
+}
