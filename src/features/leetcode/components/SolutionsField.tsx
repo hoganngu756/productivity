@@ -3,6 +3,7 @@ import {
   LANGUAGES,
   LANGUAGE_LABELS,
   createSolution,
+  formatComplexity,
   moveSolution,
   nextSolutionName,
   solutionName,
@@ -10,6 +11,7 @@ import {
   type Solution,
 } from '../logic/problem';
 import { CodeField } from './CodeField';
+import { Menu } from './Menu';
 
 /** A private type, so dropping a tab on a text field or the code editor doesn't insert anything. */
 const DRAG_TYPE = 'application/x-solution-tab';
@@ -22,7 +24,7 @@ interface Props {
   onLanguagePicked: (language: Language) => void;
 }
 
-/** One tab per solution (brute force, optimal, …), each with its own complexity, approach and code. */
+/** A tab per solution (brute force, optimal, …) with its running time, over the chosen one's fields. */
 export function SolutionsField({ solutions, onChange, onLanguagePicked }: Props) {
   const [selectedId, setSelectedId] = useState(solutions[0].id);
   const index = Math.max(0, solutions.findIndex((s) => s.id === selectedId));
@@ -107,9 +109,6 @@ export function SolutionsField({ solutions, onChange, onLanguagePicked }: Props)
 
   return (
     <section className="solutions" aria-label="Solutions">
-      <span className="field__label" aria-hidden="true">
-        Solutions
-      </span>
       <div className="solutions__bar">
         <div ref={tabs} className="solutions__tabs" role="tablist" aria-label="Solutions" onKeyDown={onTabKey}>
           {solutions.map((s, i) => (
@@ -137,13 +136,24 @@ export function SolutionsField({ solutions, onChange, onLanguagePicked }: Props)
               onDrop={onDrop}
               onDragEnd={() => setDrag(null)}
             >
-              {solutionName(s)}
+              <span className="solutions__name">{solutionName(s)}</span>{' '}
+              {s.time.trim() && <span className="solutions__time">{formatComplexity(s.time)}</span>}
             </button>
           ))}
         </div>
-        <button type="button" className="solutions__add" aria-label="Add solution" onClick={add}>
-          + Add
+        <button type="button" className="button" onClick={add}>
+          Add solution
         </button>
+        {solutions.length > 1 && (
+          <Menu
+            label="Solution options"
+            items={[
+              { label: 'Move left', disabled: index === 0, onSelect: () => move(index, index - 1) },
+              { label: 'Move right', disabled: index === solutions.length - 1, onSelect: () => move(index, index + 1) },
+              { label: 'Delete solution', danger: true, onSelect: remove },
+            ]}
+          />
+        )}
       </div>
 
       <div
@@ -170,6 +180,23 @@ export function SolutionsField({ solutions, onChange, onLanguagePicked }: Props)
             <span className="field__label">Space</span>
             <input placeholder="O(1)" value={current.space} onChange={(e) => update({ space: e.target.value })} />
           </label>
+          <label className="field">
+            <span className="field__label">Language</span>
+            <select
+              value={current.language}
+              onChange={(e) => {
+                const language = e.target.value as Language;
+                update({ language });
+                onLanguagePicked(language);
+              }}
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l} value={l}>
+                  {LANGUAGE_LABELS[l]}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <label className="field">
@@ -184,26 +211,9 @@ export function SolutionsField({ solutions, onChange, onLanguagePicked }: Props)
         </label>
 
         <div className="field">
-          <div className="problem-editor__code-head">
-            <span className="field__label" aria-hidden="true">
-              Code
-            </span>
-            <select
-              aria-label="Solution language"
-              value={current.language}
-              onChange={(e) => {
-                const language = e.target.value as Language;
-                update({ language });
-                onLanguagePicked(language);
-              }}
-            >
-              {LANGUAGES.map((l) => (
-                <option key={l} value={l}>
-                  {LANGUAGE_LABELS[l]}
-                </option>
-              ))}
-            </select>
-          </div>
+          <span className="field__label" aria-hidden="true">
+            Code
+          </span>
           <CodeField
             key={current.id}
             value={current.code}
@@ -211,33 +221,10 @@ export function SolutionsField({ solutions, onChange, onLanguagePicked }: Props)
             onChange={(code) => update({ code })}
           />
         </div>
-
         {solutions.length > 1 && (
-          <div className="solutions__actions">
-            {/* aria-disabled, not disabled: a disabled button would drop keyboard focus at the end of the row. */}
-            <button
-              type="button"
-              className="link-button"
-              aria-disabled={index === 0}
-              onClick={() => move(index, index - 1)}
-            >
-              ← Move left
-            </button>
-            <button
-              type="button"
-              className="link-button"
-              aria-disabled={index === solutions.length - 1}
-              onClick={() => move(index, index + 1)}
-            >
-              Move right →
-            </button>
-            <button type="button" className="link-button link-button--danger solutions__delete" onClick={remove}>
-              Delete solution
-            </button>
-            <span className="visually-hidden" role="status">
-              {moved}
-            </span>
-          </div>
+          <span className="visually-hidden" role="status">
+            {moved}
+          </span>
         )}
       </div>
     </section>

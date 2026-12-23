@@ -29,7 +29,7 @@
   --field-border: #958b7e;
   --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  /* Solution highlighting: at least 4.5:1 against --bg. */
+  /* Solution highlighting: at least 4.5:1 against --surface. */
   --code-keyword: #a03a2a;
   --code-string: #3f6b2f;
   --code-number: #805516;
@@ -59,7 +59,7 @@
     --hard: #e27a62;
     --field-border: #766e62;
 
-    /* Solution highlighting: at least 4.5:1 against --bg. */
+    /* Solution highlighting: at least 4.5:1 against --surface. */
     --code-keyword: #e28a74;
     --code-string: #a3c585;
     --code-number: #e0a94a;
@@ -89,7 +89,7 @@
   --hard: #e27a62;
   --field-border: #766e62;
 
-  /* Solution highlighting: at least 4.5:1 against --bg. */
+  /* Solution highlighting: at least 4.5:1 against --surface. */
   --code-keyword: #e28a74;
   --code-string: #a3c585;
   --code-number: #e0a94a;

@@ -18,9 +18,9 @@ export interface TimerData {
 
 export interface TimerRepository {
   load(): Promise<TimerData>;
-  saveSettings(settings: TimerSettings): Promise<void>;
-  saveState(state: TimerState): Promise<void>;
-  saveSessions(sessions: SessionRecord[]): Promise<void>;
+  saveSettings(settings: TimerSettings): Promise<boolean>;
+  saveState(state: TimerState): Promise<boolean>;
+  saveSessions(sessions: SessionRecord[]): Promise<boolean>;
 }
 
 const KEYS = {

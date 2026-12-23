@@ -15,7 +15,7 @@ interface Props {
 /** App shell. Each feature is a sibling folder under src/features and gets a view here. */
 export function App({ initialTheme, timer, leetcode }: Props) {
   const [theme, setTheme] = useTheme(initialTheme);
-  const view = useView();
+  const { view, links } = useView();
   // Mounted on first visit, so the timer view never loads the code editor.
   const [leetcodeVisited, setLeetcodeVisited] = useState(view === 'leetcode');
   if (view === 'leetcode' && !leetcodeVisited) setLeetcodeVisited(true);
@@ -26,7 +26,7 @@ export function App({ initialTheme, timer, leetcode }: Props) {
         <span className="app__brand">Productivity</span>
         <nav className="segmented" aria-label="Views">
           {VIEWS.map((v) => (
-            <a key={v} href={`#/${v}`} className="segmented__option" aria-current={view === v ? 'page' : undefined}>
+            <a key={v} href={links[v]} className="segmented__option" aria-current={view === v ? 'page' : undefined}>
               {VIEW_LABELS[v]}
             </a>
           ))}

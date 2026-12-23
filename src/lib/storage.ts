@@ -7,8 +7,11 @@
  */
 export interface StorageAdapter {
   get<T>(key: string): Promise<T | undefined>;
-  set<T>(key: string, value: T): Promise<void>;
+  /** False when the value could not be stored, e.g. storage is full or blocked. Never rejects. */
+  set<T>(key: string, value: T): Promise<boolean>;
   remove(key: string): Promise<void>;
+  /** Calls back when another tab changes the key. Returns a function that stops it. */
+  subscribe(key: string, onChange: () => void): () => void;
 }
 
 export function createLocalStorageAdapter(prefix = 'productivity:'): StorageAdapter {
@@ -24,8 +27,10 @@ export function createLocalStorageAdapter(prefix = 'productivity:'): StorageAdap
     async set<T>(key: string, value: T) {
       try {
         window.localStorage.setItem(prefix + key, JSON.stringify(value));
+        return true;
       } catch {
         // Storage full or blocked (e.g. private mode): keep running in memory.
+        return false;
       }
     },
     async remove(key: string) {
@@ -34,6 +39,14 @@ export function createLocalStorageAdapter(prefix = 'productivity:'): StorageAdap
       } catch {
         // Ignore, same as set().
       }
+    },
+    subscribe(key: string, onChange: () => void) {
+      // Browsers only send this to the other tabs. A null key means everything was cleared.
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === null || e.key === prefix + key) onChange();
+      };
+      window.addEventListener('storage', onStorage);
+      return () => window.removeEventListener('storage', onStorage);
     },
   };
 }
@@ -48,10 +61,13 @@ export function createMemoryAdapter(): StorageAdapter {
     },
     async set<T>(key: string, value: T) {
       data.set(key, JSON.stringify(value));
+      return true;
     },
     async remove(key: string) {
       data.delete(key);
     },
+    // Nothing else can reach this data.
+    subscribe: () => () => {},
   };
 }
 

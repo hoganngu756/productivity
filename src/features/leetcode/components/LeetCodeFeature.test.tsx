@@ -1,7 +1,8 @@
 import { EditorView } from '@codemirror/view';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../../lib/storage';
+import { createBackup } from '../logic/backup';
 import { createLeetCodeRepository } from '../services/repository';
 import { LeetCodeFeature } from './LeetCodeFeature';
 
@@ -10,30 +11,59 @@ async function setup() {
   const repository = createLeetCodeRepository(storage);
   const initial = await repository.load();
   render(<LeetCodeFeature initial={initial} repository={repository} />);
-  return { repository };
+  // Saving takes a moment; read what's stored once it's done.
+  const load = async () => {
+    await act(() => new Promise((r) => setTimeout(r, 5)));
+    return repository.load();
+  };
+  return { repository: { ...repository, load } };
 }
 
+const click = (role: string, name: string | RegExp) => fireEvent.click(screen.getByRole(role, { name }));
+const field = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
+const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const pick = (name: string, value: string) =>
+  fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+const choose = (menu: string, item: string) => {
+  click('button', menu);
+  click('menuitem', item);
+};
+/** Follows a link in the app. jsdom changes the address on its own, but later. */
+const follow = (el: HTMLElement) =>
+  act(() => {
+    window.location.hash = el.getAttribute('href')!;
+    window.dispatchEvent(new Event('hashchange'));
+  });
+const back = () => follow(screen.getByRole('link', { name: 'Problems' }));
+const open = (title: string) => follow(screen.getByRole('link', { name: title }));
+const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
+const rows = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getByRole('link').textContent);
+
+/** From the list. Ends on the new problem's page. */
 function addProblem(text: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Add a problem' }), { target: { value: text } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  click('button', 'Add problem');
+  const dialog = within(screen.getByRole('dialog', { name: 'Add problem' }));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'LeetCode link or title' }), { target: { value: text } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Add problem' }));
 }
 
 describe('LeetCodeFeature', () => {
+  beforeEach(() => history.replaceState(null, '', '#/leetcode'));
   afterEach(cleanup);
 
-  it('adds a problem from a link, opens it, and saves notes', async () => {
+  it('adds a problem from a link, opens its page, and saves notes', async () => {
     const { repository } = await setup();
-    expect(screen.getByRole('heading', { name: 'Track your first problem' })).toBeTruthy();
-    // Nothing to search or filter yet.
-    expect(screen.queryByRole('searchbox', { name: 'Search problems' })).toBeNull();
+    expect(screen.getByText('Track your first problem')).toBeTruthy();
+    expect(screen.queryByRole('searchbox')).toBeNull();
 
     addProblem('https://leetcode.com/problems/two-sum/');
-    expect((screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value).toBe('Two Sum');
+    expect(heading()).toBe('Two Sum');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'Hash map of complements.' } });
-    fireEvent.click(screen.getByRole('radio', { name: 'Easy' }));
-    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Status' })).getByRole('radio', { name: 'Solved' }));
-
+    type('Notes', 'Hash map of complements.');
+    pick('Difficulty', 'easy');
+    pick('Status', 'solved');
     const [saved] = (await repository.load()).problems;
     expect(saved).toMatchObject({
       title: 'Two Sum',
@@ -42,129 +72,139 @@ describe('LeetCodeFeature', () => {
       difficulty: 'easy',
       status: 'solved',
     });
-    expect(screen.getByText(/1 solved of 1/)).toBeTruthy();
+    expect(window.location.hash).toBe(`#/leetcode/${saved.id}`);
+
+    back();
+    expect(rows()).toEqual(['Two Sum']);
+    expect(screen.getByText('1 of 1 solved')).toBeTruthy();
+    // Back where you left off.
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Two Sum' }));
   });
 
-  it('switches between problems and filters the list', async () => {
+  it('filters the list, and keeps the filters while you visit a problem', async () => {
     await setup();
     addProblem('1. Two Sum');
+    back();
     addProblem('Trapping Rain Water');
-
-    const list = screen.getByRole('list', { name: 'Problems' });
-    fireEvent.click(within(list).getByText(/Two Sum/));
-    expect((screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value).toBe('Two Sum');
-
+    back();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search problems' }), { target: { value: 'rain' } });
-    expect(within(list).queryByText(/Two Sum/)).toBeNull();
-    expect(within(list).getByText(/Trapping Rain Water/)).toBeTruthy();
+    expect(rows()).toEqual(['Trapping Rain Water']);
+    open('Trapping Rain Water');
+    back();
+    expect(rows()).toEqual(['Trapping Rain Water']);
 
-    expect(screen.getByRole('heading', { name: /Problems\s*1 of 2/ })).toBeTruthy();
-    // Two Sum is still open in the editor, so say why it's missing from the list.
-    expect(screen.getByText('This problem is hidden by your filters.')).toBeTruthy();
-
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by difficulty' }), { target: { value: 'easy' } });
-    expect(screen.getByText('Nothing matches these filters.')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
-    expect((screen.getByRole('searchbox', { name: 'Search problems' }) as HTMLInputElement).value).toBe('');
-    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+    pick('Filter by difficulty', 'easy');
+    expect(screen.getByText('No problems match these filters.')).toBeTruthy();
+    click('button', 'Clear filters');
+    expect(rows()).toHaveLength(2);
   });
 
-  it('keeps the list order while you type, in both sort orders', async () => {
-    // Each step a minute apart, so edit times are distinct.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    let now = Date.UTC(2026, 0, 1);
-    const tick = () => vi.setSystemTime((now += 60_000));
+  it('sorts by the column you click, and reverses on a second click', async () => {
     await setup();
-    for (const title of ['1. Two Sum', '2. Add Two Numbers', '3. Longest Substring Without Repeating Characters']) {
-      tick();
+    for (const title of ['2. Add Two Numbers', '1. Two Sum', '3. Longest Substring']) {
       addProblem(title);
+      back();
     }
-    const list = screen.getByRole('list', { name: 'Problems' });
-    const order = () => within(list).getAllByRole('button').map((b) => b.textContent?.match(/^(\d+)\./)?.[1]);
-
-    expect(order()).toEqual(['1', '2', '3']);
-
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value: 'recent' } });
-    fireEvent.click(within(list).getByText(/Two Sum/));
-    const before = order();
-    expect(before).toEqual(['3', '2', '1']);
-    tick();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'Hash map.' } });
-    expect(order()).toEqual(before);
-
-    // Picking another problem re-ranks: the one just edited moves to the top.
-    fireEvent.click(within(list).getByText(/Add Two Numbers/));
-    expect(order()).toEqual(['1', '3', '2']);
-    vi.useRealTimers();
+    const sorted = (name: string) => screen.getByRole('columnheader', { name }).getAttribute('aria-sort');
+    expect(rows()).toEqual(['Two Sum', 'Add Two Numbers', 'Longest Substring']);
+    expect(sorted('Number')).toBe('ascending');
+    click('button', 'Title');
+    expect(rows()).toEqual(['Add Two Numbers', 'Longest Substring', 'Two Sum']);
+    expect(sorted('Number')).toBeNull();
+    click('button', 'Title');
+    expect(rows()).toEqual(['Two Sum', 'Longest Substring', 'Add Two Numbers']);
+    expect(sorted('Title')).toBe('descending');
+    // The latest edits are what you'd look for first.
+    click('button', 'Edited');
+    expect(sorted('Edited')).toBe('descending');
   });
 
-  it('shows the link as text and edits it on demand', async () => {
-    await setup();
-    addProblem('https://leetcode.com/problems/two-sum/');
-    expect(screen.getByRole('link', { name: 'leetcode.com/problems/two-sum' }).getAttribute('href')).toBe(
-      'https://leetcode.com/problems/two-sum/',
+  it('edits the title, number and link in a dialog', async () => {
+    const { repository } = await setup();
+    addProblem('Coin Chnge');
+    expect(screen.queryByRole('link', { name: 'Open on LeetCode' })).toBeNull();
+    choose('Problem options', 'Edit title and link');
+    type('Title', 'Coin Change');
+    type('Number', '322');
+    type('Link', 'not a link');
+    click('button', 'Save');
+    expect(screen.getByRole('alert').textContent).toMatch(/web address/);
+    expect((await repository.load()).problems[0].title).toBe('Coin Chnge');
+
+    type('Link', 'leetcode.com/problems/coin-change');
+    click('button', 'Save');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(heading()).toBe('322. Coin Change');
+    expect(screen.getByRole('link', { name: 'Open on LeetCode' }).getAttribute('href')).toBe(
+      'https://leetcode.com/problems/coin-change',
     );
-    expect(screen.queryByRole('textbox', { name: 'Link' })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Edit link' }));
-    const input = screen.getByRole('textbox', { name: 'Link' });
-    fireEvent.change(input, { target: { value: 'https://leetcode.com/problems/3sum/' } });
-    fireEvent.blur(input);
-    expect(screen.getByRole('link', { name: 'leetcode.com/problems/3sum' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Problem options' }));
   });
 
-  it('takes a link typed one character at a time', async () => {
+  it('cancelling a dialog changes nothing', async () => {
     const { repository } = await setup();
-    addProblem('Coin Change');
-    const url = 'leetcode.com/problems/coin-change';
-    const input = screen.getByRole('textbox', { name: 'Link' });
-    for (let i = 1; i <= url.length; i++) {
-      fireEvent.change(input, { target: { value: url.slice(0, i) } });
-      expect(input.isConnected).toBe(true);
-    }
-    // false = default prevented, so the same Enter can't also press the newly focused button.
-    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
-
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit link' }));
-    expect((await repository.load()).problems[0].url).toBe(`https://${url}`);
-  });
-
-  it('refuses an invalid link and says so', async () => {
-    const { repository } = await setup();
-    addProblem('Coin Change');
-    const input = screen.getByRole('textbox', { name: 'Link' });
-    fireEvent.change(input, { target: { value: 'not a link' } });
-    fireEvent.blur(input);
-
-    expect(screen.getByRole('alert').textContent).toMatch(/Not saved/);
-    expect((await repository.load()).problems[0].url).toBe('');
+    addProblem('Two Sum');
+    choose('Problem options', 'Edit title and link');
+    type('Title', 'Other');
+    click('button', 'Cancel');
+    expect(heading()).toBe('Two Sum');
+    expect((await repository.load()).problems[0].title).toBe('Two Sum');
   });
 
   it('opens the existing problem instead of adding a duplicate', async () => {
     await setup();
     addProblem('https://leetcode.com/problems/two-sum/');
+    back();
     addProblem('LRU Cache');
+    back();
     addProblem('https://leetcode.com/problems/two-sum/description/');
-
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
-    expect((screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value).toBe('Two Sum');
+    expect(heading()).toBe('Two Sum');
     expect(screen.getByRole('status').textContent).toMatch(/already track/);
+    back();
+    expect(rows()).toHaveLength(2);
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 
-  it('lists a problem with a cleared title as Untitled', async () => {
+  it('deletes a problem after asking, and returns to the list', async () => {
+    const { repository } = await setup();
+    addProblem('Two Sum');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    choose('Problem options', 'Delete problem');
+    expect(heading()).toBe('Two Sum');
+    choose('Problem options', 'Delete problem');
+    expect(heading()).toBe('Problems');
+    expect((await repository.load()).problems).toEqual([]);
+    confirm.mockRestore();
+  });
+
+  it('says so when the address leads to a problem that is gone', async () => {
+    history.replaceState(null, '', '#/leetcode/gone');
     await setup();
-    addProblem('LRU Cache');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: '' } });
-    expect(within(screen.getByRole('list', { name: 'Problems' })).getByText('Untitled')).toBeTruthy();
+    expect(screen.getByText(/no longer/)).toBeTruthy();
+    back();
+    expect(heading()).toBe('Problems');
+  });
+
+  it('a menu works from the keyboard', async () => {
+    await setup();
+    addProblem('Two Sum');
+    const button = screen.getByRole('button', { name: 'Problem options' });
+    fireEvent.click(button);
+    const items = screen.getAllByRole('menuitem');
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(items[0], { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(items[1], { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(button);
   });
 
   it('highlights the solution, saves edits as plain text, and remembers the language', async () => {
     const { repository } = await setup();
     addProblem('Two Sum');
-    const language = () => screen.getByRole('combobox', { name: 'Solution language' }) as HTMLSelectElement;
+    click('tab', 'Solutions 1');
+    const language = () => screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement;
     expect(language().value).toBe('python');
 
     await waitFor(() => expect(document.querySelector('.cm-content')).toBeTruthy());
@@ -174,8 +214,15 @@ describe('LeetCodeFeature', () => {
     const keyword = [...document.querySelectorAll('.cm-line span')].find((el) => el.textContent === 'def');
     expect(keyword?.className).toBeTruthy();
 
-    fireEvent.change(language(), { target: { value: 'java' } });
+    pick('Language', 'java');
+    // Looking at the notes and coming back changes nothing.
+    click('tab', 'Notes');
+    expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull();
+    click('tab', 'Solutions 1');
+    expect(language().value).toBe('java');
+    back();
     addProblem('LRU Cache');
+    click('tab', 'Solutions 1');
     expect(language().value).toBe('java');
     expect((await repository.load()).language).toBe('java');
   });
@@ -183,21 +230,21 @@ describe('LeetCodeFeature', () => {
   it('keeps several solutions per problem, each with its own fields', async () => {
     const { repository } = await setup();
     addProblem('Two Sum');
-    const field = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
-    const tabNames = () => screen.getAllByRole('tab').map((t) => t.textContent);
-    fireEvent.change(field('Time'), { target: { value: 'O(n^2)' } });
-    // The only solution can't be deleted.
-    expect(screen.queryByRole('button', { name: 'Delete solution' })).toBeNull();
+    click('tab', 'Solutions 1');
+    const solutionTabs = () => within(screen.getByRole('tablist', { name: 'Solutions' })).getAllByRole('tab');
+    type('Time', 'O(n^2)');
+    // With only one there is nothing to move or delete.
+    expect(screen.queryByRole('button', { name: 'Solution options' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add solution' }));
+    click('button', 'Add solution');
     expect(document.activeElement).toBe(field('Name'));
     expect(field('Time').value).toBe('');
-    fireEvent.change(field('Name'), { target: { value: 'Hash map' } });
-    fireEvent.change(field('Time'), { target: { value: 'O(n)' } });
-    expect(tabNames()).toEqual(['Brute force', 'Hash map']);
+    type('Name', 'Hash map');
+    type('Time', 'O(n)');
+    expect(solutionTabs().map((t) => t.textContent)).toEqual(['Brute force O(n²)', 'Hash map O(n)']);
 
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Hash map' }), { key: 'ArrowLeft' });
-    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Brute force' }));
+    fireEvent.keyDown(solutionTabs()[1], { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(solutionTabs()[0]);
     expect(field('Time').value).toBe('O(n^2)');
     expect((await repository.load()).problems[0].solutions).toMatchObject([
       { name: 'Brute force', time: 'O(n^2)' },
@@ -205,26 +252,64 @@ describe('LeetCodeFeature', () => {
     ]);
 
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete solution' }));
-    expect(tabNames()).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete solution' }));
-    expect(tabNames()).toEqual(['Hash map']);
+    choose('Solution options', 'Delete solution');
+    expect(solutionTabs()).toHaveLength(2);
+    choose('Solution options', 'Delete solution');
+    expect(solutionTabs().map((t) => t.title)).toEqual(['Hash map']);
     confirm.mockRestore();
   });
 
   it('reorders solutions and stays on the one being moved', async () => {
     const { repository } = await setup();
     addProblem('Two Sum');
-    fireEvent.click(screen.getByRole('button', { name: 'Add solution' }));
+    click('tab', 'Solutions 1');
+    click('button', 'Add solution');
     const saved = async () => (await repository.load()).problems[0].solutions.map((s) => s.name);
     expect(await saved()).toEqual(['Brute force', 'Better']);
-
-    const left = screen.getByRole('button', { name: /Move left/ });
-    fireEvent.click(left);
+    choose('Solution options', 'Move left');
     expect(await saved()).toEqual(['Better', 'Brute force']);
-    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Better');
+    expect(field('Name').value).toBe('Better');
+    // Already first.
+    click('button', 'Solution options');
+    const left = screen.getByRole('menuitem', { name: 'Move left' });
     expect(left.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(left);
     expect(await saved()).toEqual(['Better', 'Brute force']);
+  });
+
+  it('says when changes could not be saved, and recovers', async () => {
+    const repository = createLeetCodeRepository(createMemoryAdapter());
+    const save = vi.spyOn(repository, 'saveProblems').mockResolvedValue(false);
+    render(<LeetCodeFeature initial={await repository.load()} repository={repository} />);
+    addProblem('Two Sum');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/aren’t saved/);
+    expect(screen.getByText(/^Not saved/)).toBeTruthy();
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+
+    save.mockRestore();
+    click('button', 'Try again');
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByText(/^Saved/)).toBeTruthy();
+    expect((await repository.load()).problems).toHaveLength(1);
+  });
+
+  it('imports a backup, and leaves everything alone if the file is wrong', async () => {
+    const { repository } = await setup();
+    addProblem('Two Sum');
+    back();
+    const [mine] = (await repository.load()).problems;
+    const pickFile = (text: string) =>
+      fireEvent.change(screen.getByLabelText('Backup file'), { target: { files: [new File([text], 'b.json')] } });
+
+    pickFile('{"hello": 1}');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/isn’t a LeetCode backup/));
+    expect((await repository.load()).problems).toEqual([mine]);
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    pickFile(createBackup([{ ...mine, tags: ['array'], updatedAt: mine.updatedAt + 60_000 }]));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/1 replaced/));
+    open('Two Sum');
+    expect(field('Tags').value).toBe('array');
+    confirm.mockRestore();
   });
 });

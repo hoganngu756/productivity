@@ -7,10 +7,15 @@ export interface LeetCodeData {
   language: Language;
 }
 
+/** Saves resolve to false when the data could not be stored. */
 export interface LeetCodeRepository {
   load(): Promise<LeetCodeData>;
-  saveProblems(problems: Problem[]): Promise<void>;
-  saveLanguage(language: Language): Promise<void>;
+  /** What is stored right now, or undefined when nothing readable is. */
+  loadProblems(): Promise<Problem[] | undefined>;
+  /** Calls back when another tab saves problems. Returns a function that stops it. */
+  onProblemsChanged(listener: () => void): () => void;
+  saveProblems(problems: Problem[]): Promise<boolean>;
+  saveLanguage(language: Language): Promise<boolean>;
 }
 
 const KEYS = { problems: 'leetcode.problems', language: 'leetcode.language' } as const;
@@ -24,6 +29,11 @@ export function createLeetCodeRepository(storage: StorageAdapter): LeetCodeRepos
       ]);
       return { problems: sanitizeProblems(problems), language: sanitizeLanguage(language) };
     },
+    async loadProblems() {
+      const problems = await storage.get<unknown>(KEYS.problems);
+      return Array.isArray(problems) ? sanitizeProblems(problems) : undefined;
+    },
+    onProblemsChanged: (listener) => storage.subscribe(KEYS.problems, listener),
     saveProblems: (problems) => storage.set(KEYS.problems, problems),
     saveLanguage: (language) => storage.set(KEYS.language, language),
   };

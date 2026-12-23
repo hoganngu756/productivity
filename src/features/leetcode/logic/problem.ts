@@ -160,6 +160,17 @@ export function moveSolution(solutions: readonly Solution[], from: number, to: n
 /** What to call a solution in the UI, even when its name has been cleared. */
 export const solutionName = (solution: Solution) => solution.name.trim() || 'Untitled';
 
+const SUPERSCRIPTS: Record<string, string> = {
+  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
+  n: 'ⁿ', m: 'ᵐ', k: 'ᵏ',
+};
+
+/** "O(n^2)" → "O(n²)". Exponents that aren't a plain number or a single n, m or k stay as typed. */
+export const formatComplexity = (text: string) =>
+  text.trim().replace(/(?:\^|\*\*)(\d+|[nmk])(?![\w(])/g, (_, exponent: string) =>
+    [...exponent].map((c) => SUPERSCRIPTS[c]).join(''),
+  );
+
 export function createSolution(name: string, language: Language, code = ''): Solution {
   return { id: newId(), name, time: '', space: '', approach: '', code, language };
 }
@@ -180,8 +191,9 @@ export function createProblem(fields: ParsedInput, now = Date.now(), language = 
   };
 }
 
+/** The edit time always moves forward: it is how tabs and backups tell copies of a problem apart. */
 export function applyPatch(problem: Problem, patch: ProblemPatch, now = Date.now()): Problem {
-  return { ...problem, ...patch, updatedAt: now };
+  return { ...problem, ...patch, updatedAt: Math.max(now, problem.updatedAt + 1) };
 }
 
 /** "Two pointers, DP ,, dp" → ["two pointers", "dp"]: lowercase, trimmed, no duplicates. */
@@ -247,9 +259,20 @@ export interface ProblemFilter {
 
 export const EMPTY_FILTER: ProblemFilter = { query: '', difficulty: 'all', status: 'all' };
 
-export const SORT_ORDERS = ['number', 'recent'] as const;
-export type SortOrder = (typeof SORT_ORDERS)[number];
-export const SORT_LABELS: Record<SortOrder, string> = { number: 'Number', recent: 'Last edited' };
+/** In table order. */
+export const SORT_COLUMNS = ['number', 'title', 'difficulty', 'status', 'edited'] as const;
+export type SortColumn = (typeof SORT_COLUMNS)[number];
+export const SORT_LABELS: Record<SortColumn, string> = {
+  number: 'Number',
+  title: 'Title',
+  difficulty: 'Difficulty',
+  status: 'Status',
+  edited: 'Edited',
+};
+export interface Sort {
+  column: SortColumn;
+  descending: boolean;
+}
 
 /** Search matches title, number, tags, notes and each solution's approach. */
 export function filterProblems(problems: readonly Problem[], filter: ProblemFilter): Problem[] {
@@ -268,23 +291,25 @@ export function filterProblems(problems: readonly Problem[], filter: ProblemFilt
     );
 }
 
-/**
- * "number": lowest number first; problems without one go last, by title.
- * "recent": most recently edited first, ranked by `editedAt` (id → epoch ms) when given, so the caller can
- * pass edit times from an earlier moment and keep the problem being typed in from jumping to the top.
- */
-export function sortProblems(problems: readonly Problem[], order: SortOrder, editedAt?: ReadonlyMap<string, number>): Problem[] {
-  const byTitle = (a: Problem, b: Problem) => a.title.localeCompare(b.title);
-  if (order === 'number') {
-    return [...problems].sort((a, b) => {
-      if (a.number != null && b.number != null) return a.number - b.number || byTitle(a, b);
-      if (a.number != null) return -1;
-      if (b.number != null) return 1;
-      return byTitle(a, b);
-    });
-  }
-  const time = (p: Problem) => editedAt?.get(p.id) ?? p.updatedAt;
-  return [...problems].sort((a, b) => time(b) - time(a));
+const byTitle = (a: Problem, b: Problem) => a.title.localeCompare(b.title);
+const compareBy: Record<SortColumn, (a: Problem, b: Problem) => number> = {
+  number: (a, b) => (a.number ?? 0) - (b.number ?? 0),
+  title: byTitle,
+  difficulty: (a, b) => DIFFICULTIES.indexOf(a.difficulty) - DIFFICULTIES.indexOf(b.difficulty),
+  status: (a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status),
+  edited: (a, b) => a.updatedAt - b.updatedAt,
+};
+/** Lowest number first; problems without one go last, by title. */
+const byNumber = (a: Problem, b: Problem) =>
+  Number(a.number == null) - Number(b.number == null) || compareBy.number(a, b) || byTitle(a, b);
+
+/** Ties go by number. Sorting by number keeps problems without one last in both directions. */
+export function sortProblems(problems: readonly Problem[], { column, descending }: Sort): Problem[] {
+  const sign = descending ? -1 : 1;
+  return [...problems].sort((a, b) => {
+    if (column === 'number' && (a.number == null || b.number == null)) return byNumber(a, b);
+    return sign * compareBy[column](a, b) || byNumber(a, b);
+  });
 }
 
 export function countSolved(problems: readonly Problem[]): Record<Difficulty, number> & { total: number } {

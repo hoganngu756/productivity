@@ -5,7 +5,7 @@ import { java } from '@codemirror/lang-java';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language';
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
 import { useEffect, useRef } from 'react';
@@ -19,6 +19,9 @@ const PARSERS: Record<Language, () => Extension> = {
   javascript: () => [javascript(), indentUnit.of('  ')],
   typescript: () => [javascript({ typescript: true }), indentUnit.of('  ')],
 };
+
+/** Marks text that came from outside, so it isn't reported back as an edit. */
+const external = Annotation.define<boolean>();
 
 /** Colors are design tokens, so they follow the light and dark themes by themselves. */
 const highlighting = HighlightStyle.define([
@@ -34,8 +37,8 @@ const highlighting = HighlightStyle.define([
 ]);
 
 /**
- * CodeMirror, wired to React. It owns its text after mounting: `value` is only the starting text, so give
- * it a key per problem. Escape, then Tab, leaves the editor; Tab alone indents.
+ * CodeMirror, wired to React. It owns its text; `value` only replaces it when it was changed elsewhere, such
+ * as in another tab. Give it a key per solution, so each has its own undo history. Escape, then Tab, leaves the editor; Tab alone indents.
  */
 export default function CodeEditor({ value, language, onChange }: CodeFieldProps) {
   const host = useRef<HTMLDivElement>(null);
@@ -62,7 +65,7 @@ export default function CodeEditor({ value, language, onChange }: CodeFieldProps
           keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.contentAttributes.of({ 'aria-label': 'Solution' }),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) latest.current.onChange(update.state.doc.toString());
+            if (update.docChanged && !update.transactions.some((tr) => tr.annotation(external))) latest.current.onChange(update.state.doc.toString());
           }),
         ],
       }),
@@ -73,6 +76,12 @@ export default function CodeEditor({ value, language, onChange }: CodeFieldProps
       view.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const editor = view.current;
+    if (!editor || editor.state.doc.toString() === value) return;
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value }, annotations: external.of(true) });
+  }, [value]);
 
   useEffect(() => {
     view.current?.dispatch({ effects: parser.current.reconfigure(PARSERS[language]()) });

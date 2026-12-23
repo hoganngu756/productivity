@@ -1,278 +1,184 @@
-import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
+import { LIST_HREF, useOpenProblem } from '../hooks/useOpenProblem';
 import { useProblems, type UseProblemsOptions } from '../hooks/useProblems';
-import {
-  DIFFICULTIES,
-  DIFFICULTY_LABELS,
-  EMPTY_FILTER,
-  SORT_LABELS,
-  SORT_ORDERS,
-  STATUSES,
-  STATUS_LABELS,
-  countSolved,
-  displayTitle,
-  filterProblems,
-  findExisting,
-  parseProblemInput,
-  sortProblems,
-  type Problem,
-  type ProblemFilter,
-  type SortOrder,
-} from '../logic/problem';
-import { ProblemEditor } from './ProblemEditor';
+import { backupFileName, createBackup, mergeBackup, readBackup } from '../logic/backup';
+import { EMPTY_FILTER, displayTitle, findExisting, type ParsedInput, type ProblemFilter, type Sort } from '../logic/problem';
+import { AddProblemDialog } from './AddProblemDialog';
+import { Menu } from './Menu';
+import { ProblemList } from './ProblemList';
+import { ProblemPage } from './ProblemPage';
 
-const editTimes = (problems: readonly Problem[]) => new Map(problems.map((p) => [p.id, p.updatedAt]));
+const count = (n: number) => `${n} ${n === 1 ? 'problem' : 'problems'}`;
 
-/**
- * Layout: a summary line and an add bar on top, then a list card (find) beside an editor card (work).
- * On narrow screens only one card shows at a time; `pane` says which.
- */
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  // Later, so the browser has started reading it.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Two screens: the list of problems, and one problem's page. The address says which. */
 export function LeetCodeFeature(props: UseProblemsOptions) {
-  const { problems, actions } = useProblems(props);
-  const [selectedId, setSelectedId] = useState<string | null>(problems[0]?.id ?? null);
-  const [draft, setDraft] = useState('');
+  const { problems, actions, saveFailed, retrySave } = useProblems(props);
+  const [openId, goTo] = useOpenProblem();
+  const problem = problems.find((p) => p.id === openId);
+  // Kept here so the list looks the same when you come back to it.
   const [filter, setFilter] = useState<ProblemFilter>(EMPTY_FILTER);
-  const [sort, setSort] = useState<SortOrder>('number');
-  const [pane, setPane] = useState<'list' | 'editor'>('list');
-  const [notice, setNotice] = useState('');
+  const [sort, setSort] = useState<Sort>({ column: 'number', descending: false });
+  const [adding, setAdding] = useState(false);
 
-  const listRef = useRef<HTMLUListElement>(null);
-  const detailRef = useRef<HTMLElement>(null);
-  const backRef = useRef<HTMLButtonElement>(null);
+  /** A message for one screen; it is gone once you leave that screen. */
+  const [notice, setNoticeFor] = useState<{ text: string; screen: string | null } | null>(null);
+  const setNotice = (text: string, screen: string | null = null) => setNoticeFor({ text, screen });
+  if (notice && notice.screen !== openId) setNoticeFor(null);
+
+  // Changing screens works like changing pages: a problem starts at its top, the list where you left it.
+  const root = useRef<HTMLDivElement>(null);
   const listScrollY = useRef(0);
-  /** What to do with scroll and focus once the next render is on screen. */
-  const afterRender = useRef<'open' | 'back' | 'reveal' | null>(null);
-
+  const rememberScroll = () => {
+    listScrollY.current = window.scrollY;
+  };
+  const shownId = useRef(openId);
   useLayoutEffect(() => {
-    const step = afterRender.current;
-    afterRender.current = null;
-    if (!step) return;
-    const list = listRef.current;
-    const row = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    const previous = shownId.current;
+    if (previous === openId) return;
+    shownId.current = openId;
+    window.scrollTo(0, openId === null ? listScrollY.current : 0);
+    const links = [...(root.current?.querySelectorAll<HTMLElement>('[data-problem]') ?? [])];
+    const cameFrom = openId === null ? links.find((a) => a.dataset.problem === previous) : undefined;
+    (cameFrom ?? root.current?.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
+  }, [openId]);
 
-    if (step === 'open') {
-      // The back button is only displayed when the panes take turns; side by side, nothing should move.
-      if (!backRef.current?.offsetParent) return;
-      detailRef.current?.scrollIntoView({ block: 'start' });
-      backRef.current.focus({ preventScroll: true });
-    } else if (step === 'back') {
-      window.scrollTo(0, listScrollY.current);
-      row?.focus({ preventScroll: true });
-      row?.scrollIntoView({ block: 'nearest' });
-    } else if (list && row) {
-      // Scroll inside the list only, so the page (and the add box) stays put.
-      const box = list.getBoundingClientRect();
-      const { top, bottom } = row.getBoundingClientRect();
-      if (top < box.top) list.scrollTop -= box.top - top;
-      else if (bottom > box.bottom) list.scrollTop += bottom - box.bottom;
+  const add = (fields: ParsedInput) => {
+    const existing = findExisting(problems, fields);
+    const { id } = existing ?? actions.add(fields);
+    setAdding(false);
+    rememberScroll();
+    goTo(id);
+    if (existing) setNotice(`You already track “${displayTitle(existing)}”, so it was opened instead.`, id);
+  };
+
+  const exportBackup = () => {
+    download(backupFileName(), createBackup(problems));
+    setNotice(`Exported ${count(problems.length)} to your downloads.`);
+  };
+
+  const filePicker = useRef<HTMLInputElement>(null);
+  // Reading the file takes a moment; merge into the problems as they are by then.
+  const latest = useRef(problems);
+  latest.current = problems;
+
+  const importBackup = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // So picking the same file again still counts as a change.
+    e.target.value = '';
+    if (!file) return;
+    const backup = readBackup(await file.text().catch(() => ''));
+    if ('error' in backup) return setNotice(`${backup.error} Nothing was changed.`);
+
+    const merge = mergeBackup(latest.current, backup.problems);
+    const skipped = backup.skipped > 0 ? ` ${count(backup.skipped)} in the file couldn’t be read.` : '';
+    if (merge.added + merge.updated === 0) {
+      return setNotice(`Nothing to import: you already have everything in that backup.${skipped}`);
     }
-  });
-
-  // "Recently edited" ranks by edit times taken when the sort, the selection or the set of problems last
-  // changed, not live: otherwise every keystroke moves the problem you're typing in to the top.
-  const rankKey = `${sort}|${selectedId}|${problems.map((p) => p.id).join(',')}`;
-  const [rank, setRank] = useState(() => ({ key: rankKey, editedAt: editTimes(problems) }));
-  if (rank.key !== rankKey) setRank({ key: rankKey, editedAt: editTimes(problems) });
-
-  const visible = useMemo(
-    () => sortProblems(filterProblems(problems, filter), sort, rank.editedAt),
-    [problems, filter, sort, rank.editedAt],
-  );
-  const solved = useMemo(() => countSolved(problems), [problems]);
-  const selected = problems.find((p) => p.id === selectedId) ?? null;
-  const selectedIsHidden = selected != null && !visible.includes(selected);
-  const hasProblems = problems.length > 0;
-  const isFiltered = filter.query.trim() !== '' || filter.difficulty !== 'all' || filter.status !== 'all';
-
-  const add = (e: FormEvent) => {
-    e.preventDefault();
-    const parsed = parseProblemInput(draft);
-    if (!parsed) return;
-    const existing = findExisting(problems, parsed);
-    const problem = existing ?? actions.add(parsed);
-    setNotice(existing ? `You already track “${displayTitle(existing)}”, so it was opened instead.` : '');
-    if (pane === 'list') listScrollY.current = window.scrollY;
-    afterRender.current = 'reveal';
-    setSelectedId(problem.id);
-    setFilter(EMPTY_FILTER);
-    setDraft('');
-    setPane('editor');
-  };
-
-  const open = (id: string) => {
-    if (pane === 'list') listScrollY.current = window.scrollY;
-    afterRender.current = 'open';
-    setNotice('');
-    setSelectedId(id);
-    setPane('editor');
-  };
-
-  const back = () => {
-    afterRender.current = 'back';
-    setPane('list');
+    const summary = `${count(merge.added)} added, ${merge.updated} replaced by a newer copy, ${merge.unchanged} already up to date.`;
+    if (merge.updated > 0 && !window.confirm(`Import this backup?\n\n${summary}`)) return;
+    actions.replaceAll(merge.problems);
+    setNotice(`Imported: ${summary}${skipped}`);
   };
 
   return (
-    <div className="leetcode" data-pane={pane}>
-      <div className="leetcode__top">
-        {hasProblems && (
-          <p className="leetcode__summary">
-            {solved.total} solved of {problems.length}
-            {' · '}
-            <span data-difficulty="easy">Easy {solved.easy}</span>
-            {' · '}
-            <span data-difficulty="medium">Medium {solved.medium}</span>
-            {' · '}
-            <span data-difficulty="hard">Hard {solved.hard}</span>
-          </p>
-        )}
-        <form className="leetcode__add" onSubmit={add}>
-          <input
-            aria-label="Add a problem"
-            placeholder="Paste a LeetCode link or a title"
-            value={draft}
-            onChange={(e) => {
-              setDraft(e.target.value);
-              setNotice('');
-            }}
-          />
-          <button type="submit" className="small-button" disabled={!draft.trim()}>
-            Add
-          </button>
-        </form>
-        <p className="leetcode__added" role="status">
-          {notice}
-        </p>
-      </div>
-
-      {!hasProblems ? (
-        <div className="leetcode__welcome">
-          <h2 className="leetcode__welcome-title">Track your first problem</h2>
+    <div ref={root} className="leetcode" data-screen={openId === null ? 'list' : 'problem'}>
+      {saveFailed && (
+        <div className="leetcode__alert" role="alert">
           <p>
-            Paste a LeetCode link into the box above, like <code>leetcode.com/problems/two-sum</code>, or type a title
-            such as <code>1. Two Sum</code>. A link fills in the title for you.
+            <strong>Your latest changes aren’t saved.</strong> The browser refused to store them; its storage may be
+            full or blocked. Export a backup before you close this page.
           </p>
-        </div>
-      ) : (
-        <div className="leetcode__body">
-          <section className="leetcode__list-card" aria-label="Find problems">
-            <div className="leetcode__filters">
-              <input
-                type="search"
-                aria-label="Search problems"
-                placeholder="Search title, #, tag, notes"
-                value={filter.query}
-                onChange={(e) => setFilter({ ...filter, query: e.target.value })}
-              />
-              <div className="leetcode__selects">
-                <select
-                  aria-label="Filter by difficulty"
-                  value={filter.difficulty}
-                  onChange={(e) => setFilter({ ...filter, difficulty: e.target.value as ProblemFilter['difficulty'] })}
-                >
-                  <option value="all">Difficulty</option>
-                  {DIFFICULTIES.map((d) => (
-                    <option key={d} value={d}>
-                      {DIFFICULTY_LABELS[d]}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter by status"
-                  value={filter.status}
-                  onChange={(e) => setFilter({ ...filter, status: e.target.value as ProblemFilter['status'] })}
-                >
-                  <option value="all">Status</option>
-                  {STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {STATUS_LABELS[s]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="leetcode__list-head">
-              <h2 className="leetcode__list-title">
-                Problems{' '}
-                <span className="leetcode__count">
-                  {isFiltered ? `${visible.length} of ${problems.length}` : problems.length}
-                </span>
-              </h2>
-              <label className="leetcode__sort">
-                <span>Sort</span>
-                <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as SortOrder)}>
-                  {SORT_ORDERS.map((o) => (
-                    <option key={o} value={o}>
-                      {SORT_LABELS[o]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {isFiltered && (
-              <button type="button" className="link-button leetcode__clear" onClick={() => setFilter(EMPTY_FILTER)}>
-                Clear filters
-              </button>
-            )}
-
-            {visible.length > 0 ? (
-              <ul ref={listRef} className="problem-list" aria-label="Problems">
-                {visible.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      className="problem-list__item"
-                      aria-current={p.id === selectedId}
-                      title={displayTitle(p)}
-                      onClick={() => open(p.id)}
-                    >
-                      <span className="problem-list__number">{p.number != null ? `${p.number}.` : ''}</span>
-                      <span className="problem-list__title">{displayTitle(p)}</span>
-                      <span className="problem-list__meta">
-                        <span data-difficulty={p.difficulty}>{DIFFICULTY_LABELS[p.difficulty]}</span>
-                        <span className="status-pill" data-status={p.status}>
-                          {STATUS_LABELS[p.status]}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="leetcode__empty">Nothing matches these filters.</p>
-            )}
-          </section>
-
-          <section ref={detailRef} className="leetcode__detail" aria-label="Selected problem">
-            <button ref={backRef} type="button" className="link-button leetcode__back" onClick={back}>
-              ← Problems
-            </button>
-            {selectedIsHidden && (
-              <p className="leetcode__notice">
-                This problem is hidden by your filters.{' '}
-                <button type="button" className="link-button" onClick={() => setFilter(EMPTY_FILTER)}>
-                  Show all problems
-                </button>
-              </p>
-            )}
-            {selected ? (
-              <ProblemEditor
-                key={selected.id}
-                problem={selected}
-                onChange={(patch) => actions.update(selected.id, patch)}
-                onLanguagePicked={actions.rememberLanguage}
-                onDelete={() => {
-                  actions.remove(selected.id);
-                  setSelectedId(null);
-                  setPane('list');
-                }}
-              />
-            ) : (
-              <p className="leetcode__placeholder">Pick a problem from the list to see its notes.</p>
-            )}
-          </section>
+          <button type="button" className="link-button" onClick={exportBackup}>
+            Export backup now
+          </button>
+          <button type="button" className="link-button" onClick={() => void retrySave()}>
+            Try again
+          </button>
         </div>
       )}
+      {openId !== null && (
+        <a className="leetcode__back" href={LIST_HREF}>
+          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+            <path d="M6.5 2 3.5 5l3 3" />
+          </svg>
+          Problems
+        </a>
+      )}
+      {openId === null && (
+        <header className="page-head">
+          <h1 tabIndex={-1}>Problems</h1>
+          <div className="page-head__actions">
+            <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
+              Add problem
+            </button>
+            <Menu
+              label="List options"
+              items={[
+                { label: 'Export backup', onSelect: exportBackup, disabled: problems.length === 0 },
+                { label: 'Import backup', onSelect: () => filePicker.current?.click() },
+              ]}
+            />
+            <input
+              ref={filePicker}
+              type="file"
+              accept=".json,application/json"
+              aria-label="Backup file"
+              hidden
+              onChange={(e) => void importBackup(e)}
+            />
+          </div>
+        </header>
+      )}
+      <p className="leetcode__notice" role="status">
+        {notice?.text}
+      </p>
+
+      {openId === null && problems.length > 0 && (
+        <ProblemList
+          problems={problems}
+          filter={filter}
+          onFilter={setFilter}
+          sort={sort}
+          onSort={setSort}
+          onOpen={rememberScroll}
+        />
+      )}
+      {openId === null && problems.length === 0 && (
+        <div className="leetcode__empty">
+          <h2>Track your first problem</h2>
+          <p>Add one with its LeetCode link, then keep your notes and solutions on its page.</p>
+        </div>
+      )}
+      {problem && (
+        <ProblemPage
+          key={problem.id}
+          problem={problem}
+          saved={!saveFailed}
+          onChange={(patch) => actions.update(problem.id, patch)}
+          onLanguagePicked={actions.rememberLanguage}
+          onDelete={() => {
+            actions.remove(problem.id);
+            goTo(null);
+          }}
+        />
+      )}
+      {openId !== null && !problem && (
+        <div className="leetcode__empty">
+          <h1 tabIndex={-1}>Problem not found</h1>
+          <p>This problem is no longer in your list.</p>
+        </div>
+      )}
+      {adding && <AddProblemDialog onAdd={add} onCancel={() => setAdding(false)} />}
     </div>
   );
 }

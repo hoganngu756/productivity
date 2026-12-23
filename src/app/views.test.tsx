@@ -1,0 +1,26 @@
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import { useView, viewFromHash } from './views';
+
+afterEach(cleanup);
+
+it('reads the view from the first part of the hash', () => {
+  expect(viewFromHash('#/leetcode')).toBe('leetcode');
+  expect(viewFromHash('#/leetcode/some-id')).toBe('leetcode');
+  expect(viewFromHash('#/nope')).toBe('timer');
+  expect(viewFromHash('')).toBe('timer');
+});
+
+it('links back to where you were in the other view, and to the start of the current one', () => {
+  const go = (hash: string) =>
+    act(() => {
+      window.location.hash = hash;
+      window.dispatchEvent(new Event('hashchange'));
+    });
+  go('#/leetcode/some-id');
+  const { result } = renderHook(() => useView());
+  expect(result.current.links.leetcode).toBe('#/leetcode');
+  go('#/timer');
+  expect(result.current.view).toBe('timer');
+  expect(result.current.links.leetcode).toBe('#/leetcode/some-id');
+});

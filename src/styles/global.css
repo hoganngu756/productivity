@@ -413,7 +413,7 @@ textarea {
 }
 
 /* ---------- LeetCode tracker ---------- */
-/* Spacing scale: 8 inside a group, 16 inside a card, 24 between regions. */
+/* Two screens on one set of parts: page head, buttons, menu, dialog, fields, tabs. Spacing: 8, 16, 24. */
 
 [data-difficulty='easy'] {
   --difficulty: var(--easy);
@@ -427,50 +427,238 @@ textarea {
   --difficulty: var(--hard);
 }
 
-.leetcode__summary [data-difficulty],
-.problem-list__meta [data-difficulty] {
-  color: var(--difficulty);
-  font-weight: 500;
-}
-
-.segmented__option[data-difficulty][aria-checked='true'] {
-  background: var(--difficulty);
-  color: var(--on-accent);
-}
-
-.segmented__option[data-status='solved'][aria-checked='true'] {
-  background: var(--easy);
-  color: var(--on-accent);
-}
-
-.segmented__option[data-status='review'][aria-checked='true'] {
-  background: var(--medium);
-  color: var(--on-accent);
-}
-
-.segmented--wrap {
-  flex-wrap: wrap;
-  border-radius: 18px;
-}
-
 .leetcode {
   --accent: var(--focus);
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 
+/* A page to read and write on: narrower than the table. */
+.leetcode[data-screen='problem'] {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.page-head h1 {
+  flex: 1 1 150px;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* Focused when a screen opens, so keyboards and screen readers start there. It isn't a control. */
+.leetcode h1:focus {
+  outline: none;
+}
+
+.page-head__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.leetcode__back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.leetcode__back:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.leetcode__back svg,
+.problems th svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.leetcode__notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 0.9rem;
+}
+
+/* Stays in the page while empty, so screen readers announce what appears in it. */
+.leetcode__notice:empty {
+  position: absolute;
+  padding: 0;
+}
+
+.leetcode__empty {
+  margin: 0;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.leetcode__empty :where(h1, h2) {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+
+.leetcode__empty p {
+  margin: 0;
+}
+
+/* The changes only exist in this page: meant to be noticed. */
+.leetcode__alert {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--hard);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+
+.leetcode__alert p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.leetcode__alert .link-button {
+  padding: 0;
+  color: var(--text);
+}
+
+/* ----- Buttons and menu ----- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--surface-2);
+}
+
+.button--primary {
+  /* A shade deeper than the accent: small text on it needs the contrast. */
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 92%, #000);
+  color: var(--on-accent);
+}
+
+.button--primary:hover {
+  background: color-mix(in srgb, var(--accent) 84%, #000);
+}
+
+.button:disabled {
+  border-color: transparent;
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: default;
+}
+
+.button--icon {
+  width: 40px;
+  padding: 0;
+}
+
+.menu {
+  position: relative;
+  flex: none;
+}
+
+.menu__list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.menu__item {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 0.9rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu__item:hover,
+.menu__item:focus {
+  background: var(--surface-2);
+}
+
+.menu__item:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu__item[data-danger] {
+  color: var(--hard);
+}
+
+.menu__item[aria-disabled='true'] {
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ----- Fields ----- */
+
 /* :where() keeps this at class-level specificity so per-field rules can override it. */
-.leetcode :where(input:not([type='checkbox']), select, textarea) {
+.leetcode :where(input, select, textarea) {
   width: 100%;
   min-width: 0;
+  min-height: 42px;
   padding: 8px 12px;
   border: 1px solid var(--field-border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
 }
 
-.leetcode :where(input, select, textarea)::placeholder {
+.leetcode :where(input, textarea)::placeholder {
   color: var(--muted);
 }
 
@@ -479,503 +667,364 @@ textarea {
   cursor: pointer;
 }
 
-/* ----- Top: summary + add bar ----- */
-
-.leetcode__top {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.leetcode__summary {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.leetcode__add {
-  display: flex;
-  gap: 8px;
-}
-
-.leetcode__add input {
-  height: 44px;
-  font-size: 1rem;
-}
-
-.small-button {
-  flex: none;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-/* Quiet until there's something to add, so it isn't the loudest thing on the page. */
-.small-button:disabled {
-  background: var(--surface-2);
-  color: var(--muted);
-  cursor: default;
-}
-
-.leetcode__added {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.leetcode__added:empty {
-  display: none;
-}
-
-/* ----- Body: list card + editor ----- */
-
-.leetcode__body {
-  display: grid;
-  /* minmax(0, …): long titles must not widen a column; they truncate instead. */
-  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-
-.leetcode__list-card {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
-  position: sticky;
-  top: 16px;
-}
-
-.leetcode__filters {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.leetcode__selects {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.leetcode__list-card :where(input, select) {
-  background: var(--bg);
-}
-
-.leetcode__list-head {
-  display: flex;
-  /* The sort menu drops to its own line when the count is too wide to share one. */
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.leetcode__list-title {
-  margin: 0;
-  white-space: nowrap;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-.leetcode__count {
-  margin-left: 4px;
-  text-transform: none;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  letter-spacing: 0;
-}
-
-.leetcode__sort {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.leetcode .leetcode__sort select {
-  width: auto;
-  min-height: 32px;
-  padding: 4px 8px;
-  font-size: 0.85rem;
-  color: var(--text);
-}
-
-.leetcode__clear {
-  align-self: flex-start;
-  padding: 0;
-  font-size: 0.85rem;
-}
-
-.leetcode__empty {
-  margin: 0;
-  padding: 8px 4px;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.problem-list {
-  list-style: none;
-  margin: 0 -8px;
-  padding: 0;
-  max-height: calc(100vh - 380px);
-  min-height: 160px;
-  overflow-y: auto;
-}
-
-.problem-list__item {
-  display: grid;
-  grid-template-columns: 5ch minmax(0, 1fr);
-  column-gap: 6px;
-  row-gap: 4px;
-  width: 100%;
-  padding: 10px 12px 10px 8px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.problem-list__item:hover {
-  background: var(--surface-2);
-}
-
-.problem-list__item[aria-current='true'] {
-  background: var(--surface-2);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-/* Fixed-width number column so every title starts at the same x. */
-.problem-list__number {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.problem-list__title {
-  min-width: 0;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.problem-list__meta {
-  grid-column: 2;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 0.8rem;
-}
-
-.status-pill {
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 40%, var(--surface));
-  color: var(--muted);
-}
-
-.status-pill[data-status='solved'],
-.status-pill[data-status='review'] {
-  box-shadow: none;
-}
-
-.status-pill[data-status='solved'] {
-  background: color-mix(in srgb, var(--easy) 12%, transparent);
-  color: var(--easy);
-}
-
-.status-pill[data-status='review'] {
-  background: color-mix(in srgb, var(--medium) 12%, transparent);
-  color: var(--medium);
-}
-
-/* ----- Detail column ----- */
-
-.leetcode__detail {
-  scroll-margin-top: 16px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* Only shown on narrow screens, where the list and editor take turns. */
-.leetcode__back {
-  display: none;
-  align-self: flex-start;
-  padding: 0;
-}
-
-.leetcode__notice {
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.leetcode__notice .link-button {
-  padding: 0;
-}
-
-.leetcode__placeholder,
-.leetcode__welcome {
-  margin: 0;
-  padding: 48px 32px;
-  text-align: center;
-  color: var(--muted);
-  border: 1px dashed var(--field-border);
-  border-radius: 20px;
-}
-
-.leetcode__welcome-title {
-  margin: 0 0 8px;
-  font-size: 1.1rem;
-  color: var(--text);
-}
-
-.leetcode__welcome p {
-  max-width: 48ch;
-  margin: 0 auto;
-}
-
-.leetcode__welcome code {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--surface-2);
-  font-family: var(--font-code);
-  font-size: 0.85em;
-  color: var(--text);
-  white-space: nowrap;
-}
-
-/* ----- Editor card ----- */
-
-.problem-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 24px 28px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  box-shadow: var(--shadow);
-}
-
-/* Inside the card, fields sit on --bg so they read as wells in the white surface. */
-.problem-editor :where(input, textarea) {
-  background: var(--bg);
-}
-
-.problem-editor__head {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-}
-
-/* Number and title read as a heading; a dashed underline on hover says they're editable. */
-.leetcode .problem-editor__number,
-.leetcode .problem-editor__title {
-  padding: 2px 4px;
-  border-color: transparent;
-  border-radius: 6px;
-  background: transparent;
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  cursor: text;
-}
-
-.leetcode .problem-editor__number {
-  /* As wide as the number it holds, so the title sits right after it. */
-  field-sizing: content;
-  width: auto;
-  flex: none;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.leetcode .problem-editor__title {
-  flex: 1;
-  field-sizing: content;
-  resize: none;
-}
-
-.leetcode .problem-editor__number:hover,
-.leetcode .problem-editor__title:hover {
-  border-bottom: 1px dashed var(--field-border);
-  border-radius: 6px 6px 0 0;
-}
-
-.leetcode .problem-editor__number:focus,
-.leetcode .problem-editor__title:focus {
-  border: 1px solid var(--field-border);
-  border-radius: 6px;
-  background: var(--bg);
-}
-
-.problem-editor__saved {
-  margin: 4px 0 0 5px;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-/* Labeled properties: label column + control column. */
-.problem-editor__props {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: center;
-  gap: 12px 20px;
-}
-
-.problem-editor__props > .segmented {
-  justify-self: start;
-}
-
-.problem-editor__link {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.problem-editor__link a {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text);
-  text-underline-offset: 3px;
-}
-
-.problem-editor__link .link-button {
-  flex: none;
-  padding: 0;
-  font-size: 0.85rem;
-}
-
-.leetcode .problem-editor__props input[aria-invalid='true'] {
+.leetcode input[aria-invalid='true'] {
   border-color: var(--hard);
 }
 
-.problem-editor__error {
-  margin: 4px 0 0;
-  font-size: 0.85rem;
-  color: var(--hard);
-}
-
-.problem-editor__rule {
-  margin: 0;
-  border: 0;
-  border-top: 1px solid var(--border);
+/* Grow with their content (where supported) instead of scrolling inside a fixed box. */
+.leetcode textarea {
+  display: block;
+  field-sizing: content;
+  resize: vertical;
+  line-height: 1.5;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.field__label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-.leetcode textarea {
-  resize: vertical;
-  line-height: 1.5;
-}
-
-/* Grow with their content (where supported) instead of scrolling inside a fixed box. */
-.leetcode .problem-editor__notes,
-.leetcode .problem-editor__code {
-  field-sizing: content;
-  min-height: calc(6lh + 18px);
-}
-
-.leetcode .problem-editor__code {
-  min-height: calc(5lh + 18px);
-  font-family: var(--font-code);
-  font-size: 0.85rem;
-  tab-size: 4;
-  white-space: pre;
-}
-
-/* ----- Solutions: tabs over one panel ----- */
-
-.solutions__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0 4px;
-  margin: 6px 0 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.solutions__tabs {
-  display: flex;
-  flex-wrap: wrap;
+  gap: 4px;
   min-width: 0;
 }
 
-.solutions__tab,
-.solutions__add {
-  min-height: 36px;
-  padding: 6px 12px;
+.field__label {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.field__hint,
+.field__error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.field__error {
+  color: var(--hard);
+}
+
+/* ----- Dialog ----- */
+
+.dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dialog__title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.dialog__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ----- List screen ----- */
+
+.problems__toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 160px;
+  gap: 8px;
+}
+
+.problems__count {
+  display: flex;
+  gap: 16px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.problems__count .link-button {
+  padding: 0;
+}
+
+.problems {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  border-spacing: 0;
+  background: var(--surface);
+}
+
+.problems :where(th, td) {
+  padding: 12px 16px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.problems th {
+  padding-block: 4px;
+  font-weight: 500;
+}
+
+.problems th button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0;
   border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.problems th button:hover,
+.problems th[aria-sort] button {
+  color: var(--text);
+}
+
+.problems th svg {
+  opacity: 0;
+}
+
+.problems th[aria-sort] svg {
+  opacity: 1;
+}
+
+.problems th[aria-sort='descending'] svg {
+  rotate: 180deg;
+}
+
+.problems td {
+  border-top: 1px solid var(--border);
+}
+
+.problems tbody tr {
+  position: relative;
+}
+
+.problems tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.problems tbody tr:last-child td:first-child {
+  border-bottom-left-radius: 11px;
+}
+
+.problems tbody tr:last-child td:last-child {
+  border-bottom-right-radius: 11px;
+}
+
+.problems td[data-column='number'] {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.problems td[data-column='title'] {
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.problems td a {
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* The link covers its row. */
+.problems td a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.problems td a:focus-visible {
+  outline: none;
+}
+
+.problems td a:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.problems td[data-difficulty] {
+  color: var(--difficulty);
+}
+
+.problems td[data-column='edited'] {
+  color: var(--muted);
+}
+
+/* Stands in for the difficulty and status columns on phones. */
+.problems__meta {
+  display: none;
+}
+
+/* Difficulty has the colors; status is told by shape and words, so the two never look alike. */
+.problems__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.status-icon__fill {
+  fill: currentColor;
+}
+
+.status-icon .status-icon__check {
+  stroke: var(--surface);
+}
+
+/* ----- Problem screen ----- */
+
+.problem {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.problem__properties {
+  display: grid;
+  grid-template-columns: 140px 160px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs__tab {
+  min-height: 40px;
+  margin-bottom: -1px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tabs__tab:hover {
+  color: var(--text);
+}
+
+.tabs__tab[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.tabs__count {
+  margin-left: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.8rem;
+}
+
+.leetcode .problem__notes {
+  min-height: calc(12lh + 18px);
+  padding: 12px 16px;
+  line-height: 1.6;
+}
+
+.problem__saved {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* ----- Solutions ----- */
+
+.solutions__bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.solutions__tabs {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.solutions__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  max-width: 280px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: transparent;
   color: var(--muted);
   font-size: 0.9rem;
   cursor: pointer;
 }
 
-.solutions__tab {
-  max-width: 200px;
-  /* Sits on the bar's own line. */
-  margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
+.solutions__tab:hover {
+  color: var(--text);
+}
+
+.solutions__tab[aria-selected='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.solutions__tab > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.solutions__tab:hover,
-.solutions__add:hover {
-  color: var(--text);
+.solutions__name {
+  font-weight: 500;
 }
 
-.solutions__tab[aria-selected='true'] {
-  border-bottom-color: var(--accent);
-  color: var(--text);
-  font-weight: 600;
+.solutions__time {
+  flex: none;
+  max-width: 160px;
+  color: var(--muted);
 }
 
-.solutions__tab:focus-visible {
-  outline-offset: -2px;
+.solutions__tab[data-dragging] {
+  opacity: 0.5;
+}
+
+/* Where a dragged tab would land. */
+.solutions__tab[data-drop='before'] {
+  box-shadow: -5px 0 0 -2px var(--accent);
+}
+
+.solutions__tab[data-drop='after'] {
+  box-shadow: 5px 0 0 -2px var(--accent);
 }
 
 .solutions__panel {
@@ -986,49 +1035,20 @@ textarea {
 
 .solutions__facts {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .leetcode .solutions__approach {
-  field-sizing: content;
   min-height: calc(2lh + 18px);
 }
 
-.solutions__tab[data-dragging] {
-  opacity: 0.5;
-}
-
-/* Where a dragged tab would land. */
-.solutions__tab[data-drop='before'] {
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.solutions__tab[data-drop='after'] {
-  box-shadow: inset -2px 0 0 var(--accent);
-}
-
-.solutions__actions {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 12px;
-}
-
-.solutions__actions button {
-  min-height: 32px;
-  padding: 0 4px;
-}
-
-.solutions__actions [aria-disabled='true'] {
-  opacity: 0.5;
-  color: var(--muted);
-  text-decoration: none;
-  cursor: default;
-}
-
-.solutions__delete {
-  margin-left: auto;
+.leetcode .problem-editor__code {
+  min-height: calc(8lh + 18px);
+  font-family: var(--font-code);
+  font-size: 0.85rem;
+  tab-size: 4;
+  white-space: pre;
 }
 
 .visually-hidden {
@@ -1040,24 +1060,11 @@ textarea {
   white-space: nowrap;
 }
 
-.problem-editor__code-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.leetcode .problem-editor__code-head select {
-  width: auto;
-  min-height: 32px;
-  padding: 4px 8px;
-  font-size: 0.85rem;
-}
-
 /* CodeMirror. Token colors are set in CodeEditor.tsx from the --code-* tokens. */
 .code-editor .cm-editor {
   border: 1px solid var(--field-border);
-  border-radius: 10px;
-  background: var(--bg);
+  border-radius: 8px;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.85rem;
 }
@@ -1068,20 +1075,20 @@ textarea {
 }
 
 .code-editor .cm-scroller {
-  border-radius: 9px;
+  border-radius: 7px;
   font-family: var(--font-code);
   line-height: 1.5;
 }
 
 .code-editor .cm-content {
-  min-height: calc(5lh + 18px);
+  min-height: calc(8lh + 18px);
   padding: 8px 0;
   caret-color: var(--text);
 }
 
 .code-editor .cm-editor .cm-gutters {
   border: 0;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--muted);
 }
 
@@ -1097,83 +1104,51 @@ textarea {
   background: color-mix(in srgb, var(--hard) 25%, transparent);
 }
 
-.problem-editor__footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: -8px;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.problem-editor__delete {
-  min-height: 32px;
-  padding: 0 4px;
-}
-
-.link-button--danger:hover {
-  color: var(--hard);
-}
-
-/* ----- Medium widths: slimmer list ----- */
-
-@media (max-width: 1080px) {
-  .leetcode__body {
-    grid-template-columns: 300px minmax(0, 1fr);
-  }
-}
-
-/* ----- Narrow: one card at a time ----- */
-
-@media (max-width: 900px) {
-  .leetcode__body {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 640px) {
+  .problems__toolbar {
+    grid-template-columns: 1fr 1fr;
   }
 
-  .leetcode__list-card {
-    position: static;
+  .problems__toolbar > :first-child {
+    grid-column: 1 / -1;
   }
 
-  .problem-list {
-    max-height: none;
+  .problems :where(th, td) {
+    padding-inline: 10px;
   }
 
-  .leetcode[data-pane='list'] .leetcode__detail,
-  .leetcode[data-pane='editor'] .leetcode__list-card {
+  .problems [data-column='difficulty'],
+  .problems [data-column='status'] {
     display: none;
   }
 
-  .leetcode__back {
-    display: inline-block;
+  .problems__meta {
+    display: flex;
+    gap: 12px;
+    margin-top: 2px;
+    font-size: 0.85rem;
   }
 
-  .problem-editor {
-    padding: 20px;
-  }
-}
-
-@media (max-width: 480px) {
-  .problem-editor__props {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
+  .problems__meta [data-difficulty] {
+    color: var(--difficulty);
   }
 
-  .problem-editor__props > .field__label:not(:first-child) {
-    margin-top: 10px;
-  }
-
+  .problem__properties,
   .solutions__facts {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
+  .problem__properties > :last-child,
   .solutions__facts > :first-child {
     grid-column: 1 / -1;
   }
 
-  /* Four statuses don't fit on one line: a tidy 2×2 grid instead of a ragged wrap. */
-  .segmented--wrap {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+  .solutions__bar {
+    flex-wrap: wrap;
+  }
+
+  .solutions__tabs {
+    flex-basis: 100%;
   }
 }
 

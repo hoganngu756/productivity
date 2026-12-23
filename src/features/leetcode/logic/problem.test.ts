@@ -6,6 +6,7 @@ import {
   EMPTY_FILTER,
   filterProblems,
   findExisting,
+  formatComplexity,
   moveSolution,
   nextSolutionName,
   normalizeUrl,
@@ -151,23 +152,46 @@ describe('filterProblems', () => {
     expect(ids(filterProblems(list, { ...EMPTY_FILTER, status: 'solved' }))).toEqual(['1']);
   });
 
-  it('sorts by number, with unnumbered problems last by title', () => {
+  it('sorts by number, with unnumbered problems last in both directions', () => {
     const withNumbers = [
       problem({ id: 'b', title: 'B', number: null }),
       problem({ id: '42', title: 'Trap', number: 42 }),
       problem({ id: 'a', title: 'A', number: null }),
       problem({ id: '1', title: 'Two Sum', number: 1 }),
     ];
-    expect(ids(sortProblems(withNumbers, 'number'))).toEqual(['1', '42', 'a', 'b']);
+    expect(ids(sortProblems(withNumbers, { column: 'number', descending: false }))).toEqual(['1', '42', 'a', 'b']);
+    expect(ids(sortProblems(withNumbers, { column: 'number', descending: true }))).toEqual(['42', '1', 'a', 'b']);
   });
 
-  it('sorts by last edit, newest first, or by the edit times it is given', () => {
-    expect(ids(sortProblems(list, 'recent'))).toEqual(['2', '3', '1']);
-    const earlier = new Map([['1', 9], ['2', 3], ['3', 2]]);
-    expect(ids(sortProblems(list, 'recent', earlier))).toEqual(['1', '2', '3']);
+  it('sorts by difficulty and status in their own order, not alphabetically', () => {
+    const mixed = [
+      problem({ id: 'h', number: 1, difficulty: 'hard', status: 'solved' }),
+      problem({ id: 'e2', number: 3, difficulty: 'easy', status: 'review' }),
+      problem({ id: 'm', number: 4, difficulty: 'medium', status: 'todo' }),
+      problem({ id: 'e1', number: 2, difficulty: 'easy', status: 'attempted' }),
+    ];
+    expect(ids(sortProblems(mixed, { column: 'difficulty', descending: false }))).toEqual(['e1', 'e2', 'm', 'h']);
+    expect(ids(sortProblems(mixed, { column: 'status', descending: false }))).toEqual(['m', 'e1', 'h', 'e2']);
+  });
+
+  it('sorts by title and by last edit', () => {
+    const byEdit = ids(sortProblems(list, { column: 'edited', descending: true }));
+    expect(byEdit).toEqual(['2', '3', '1']);
+    expect(ids(sortProblems(list, { column: 'edited', descending: false }))).toEqual([...byEdit].reverse());
+    const titled = [problem({ id: 'z', title: 'zeta' }), problem({ id: 'a', title: 'Alpha' })];
+    expect(ids(sortProblems(titled, { column: 'title', descending: false }))).toEqual(['a', 'z']);
   });
 
   it('counts solved problems by difficulty', () => {
     expect(countSolved(list)).toEqual({ easy: 1, medium: 0, hard: 0, total: 1 });
   });
+});
+
+it('writes complexity with real exponents', () => {
+  expect(formatComplexity(' O(n^2) ')).toBe('O(n²)');
+  expect(formatComplexity('O(2^n * n^10)')).toBe('O(2ⁿ * n¹⁰)');
+  expect(formatComplexity('O(n**3)')).toBe('O(n³)');
+  // No superscript for these: left as typed.
+  expect(formatComplexity('O(n^(k+1))')).toBe('O(n^(k+1))');
+  expect(formatComplexity('O(n^log)')).toBe('O(n^log)');
 });
