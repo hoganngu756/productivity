@@ -4,9 +4,12 @@ import {
   createProblem,
   EMPTY_FILTER,
   filterProblems,
+  findExisting,
+  normalizeUrl,
   parseProblemInput,
   parseTags,
   sanitizeProblems,
+  sortProblems,
   titleFromSlug,
   type Problem,
 } from './problem';
@@ -41,6 +44,35 @@ describe('titleFromSlug', () => {
   });
 });
 
+describe('normalizeUrl', () => {
+  it('keeps web addresses and adds a missing https://', () => {
+    expect(normalizeUrl(' https://leetcode.com/problems/two-sum/ ')).toBe('https://leetcode.com/problems/two-sum/');
+    expect(normalizeUrl('leetcode.com/problems/two-sum')).toBe('https://leetcode.com/problems/two-sum');
+    expect(normalizeUrl('  ')).toBe('');
+  });
+
+  it('rejects anything that is not a web address', () => {
+    for (const bad of ['not a link', 'two-sum', 'javascript:alert(1)', 'javascript://a.com/%0aalert(1)', 'mailto:a@b.com']) {
+      expect(normalizeUrl(bad), bad).toBeNull();
+    }
+  });
+});
+
+describe('findExisting', () => {
+  const list = [
+    problem({ id: 'a', title: 'Two Sum', number: 1 }),
+    problem({ id: 'b', title: '3Sum', url: 'https://leetcode.com/problems/3sum/description/' }),
+  ];
+  const find = (text: string) => findExisting(list, parseProblemInput(text)!)?.id;
+
+  it('matches on link or number, not on title alone', () => {
+    expect(find('https://leetcode.com/problems/3sum/')).toBe('b');
+    expect(find('1. Two Sum')).toBe('a');
+    expect(find('Two Sum')).toBeUndefined();
+    expect(find('https://leetcode.com/problems/3sum-closest/')).toBeUndefined();
+  });
+});
+
 describe('parseTags', () => {
   it('lowercases, trims and dedupes', () => {
     expect(parseTags('Two Pointers, DP ,, dp, ')).toEqual(['two pointers', 'dp']);
@@ -64,8 +96,8 @@ describe('filterProblems', () => {
   ];
   const ids = (ps: Problem[]) => ps.map((p) => p.id);
 
-  it('sorts by last edit, newest first', () => {
-    expect(ids(filterProblems(list, EMPTY_FILTER))).toEqual(['2', '3', '1']);
+  it('keeps everything with an empty filter', () => {
+    expect(ids(filterProblems(list, EMPTY_FILTER))).toEqual(['1', '2', '3']);
   });
 
   it('searches title, exact number, tags and notes', () => {
@@ -78,6 +110,22 @@ describe('filterProblems', () => {
   it('filters by difficulty and status', () => {
     expect(ids(filterProblems(list, { ...EMPTY_FILTER, difficulty: 'hard' }))).toEqual(['3']);
     expect(ids(filterProblems(list, { ...EMPTY_FILTER, status: 'solved' }))).toEqual(['1']);
+  });
+
+  it('sorts by number, with unnumbered problems last by title', () => {
+    const withNumbers = [
+      problem({ id: 'b', title: 'B', number: null }),
+      problem({ id: '42', title: 'Trap', number: 42 }),
+      problem({ id: 'a', title: 'A', number: null }),
+      problem({ id: '1', title: 'Two Sum', number: 1 }),
+    ];
+    expect(ids(sortProblems(withNumbers, 'number'))).toEqual(['1', '42', 'a', 'b']);
+  });
+
+  it('sorts by last edit, newest first, or by the edit times it is given', () => {
+    expect(ids(sortProblems(list, 'recent'))).toEqual(['2', '3', '1']);
+    const earlier = new Map([['1', 9], ['2', 3], ['3', 2]]);
+    expect(ids(sortProblems(list, 'recent', earlier))).toEqual(['1', '2', '3']);
   });
 
   it('counts solved problems by difficulty', () => {

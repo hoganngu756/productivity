@@ -79,6 +79,35 @@ export function parseProblemInput(input: string): ParsedInput | null {
   return { title: text, url: '', number: null };
 }
 
+/**
+ * Cleans up a typed link: adds https:// when there's no scheme. Empty stays empty; anything that isn't a
+ * web address (plain words, javascript:, mailto:) gives null.
+ */
+export function normalizeUrl(input: string): string | null {
+  const text = input.trim();
+  if (!text) return '';
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);
+    const isWeb = url.protocol === 'https:' || url.protocol === 'http:';
+    return isWeb && url.hostname.includes('.') && !url.username ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+const slugOf = (url: string) => url.match(/leetcode\.(?:com|cn)\/problems\/([a-z0-9-]+)/i)?.[1].toLowerCase();
+
+/** The problem already tracked under the same LeetCode link or number, if any. Titles alone may repeat. */
+export function findExisting(problems: readonly Problem[], fields: ParsedInput): Problem | undefined {
+  const slug = slugOf(fields.url);
+  return problems.find(
+    (p) => (slug != null && slugOf(p.url) === slug) || (fields.number != null && p.number === fields.number),
+  );
+}
+
+/** What to call a problem in the UI, even when its title has been cleared. */
+export const displayTitle = (problem: Problem) => problem.title.trim() || 'Untitled';
+
 function newId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
@@ -147,7 +176,11 @@ export interface ProblemFilter {
 
 export const EMPTY_FILTER: ProblemFilter = { query: '', difficulty: 'all', status: 'all' };
 
-/** Search matches title, number, tags and notes. Most recently edited first. */
+export const SORT_ORDERS = ['number', 'recent'] as const;
+export type SortOrder = (typeof SORT_ORDERS)[number];
+export const SORT_LABELS: Record<SortOrder, string> = { number: 'Number', recent: 'Last edited' };
+
+/** Search matches title, number, tags and notes. */
 export function filterProblems(problems: readonly Problem[], filter: ProblemFilter): Problem[] {
   const q = filter.query.trim().toLowerCase();
   return problems
@@ -160,8 +193,26 @@ export function filterProblems(problems: readonly Problem[], filter: ProblemFilt
         String(p.number ?? '') === q ||
         p.tags.some((t) => t.includes(q)) ||
         p.notes.toLowerCase().includes(q),
-    )
-    .sort((a, b) => b.updatedAt - a.updatedAt);
+    );
+}
+
+/**
+ * "number": lowest number first; problems without one go last, by title.
+ * "recent": most recently edited first, ranked by `editedAt` (id → epoch ms) when given, so the caller can
+ * pass edit times from an earlier moment and keep the problem being typed in from jumping to the top.
+ */
+export function sortProblems(problems: readonly Problem[], order: SortOrder, editedAt?: ReadonlyMap<string, number>): Problem[] {
+  const byTitle = (a: Problem, b: Problem) => a.title.localeCompare(b.title);
+  if (order === 'number') {
+    return [...problems].sort((a, b) => {
+      if (a.number != null && b.number != null) return a.number - b.number || byTitle(a, b);
+      if (a.number != null) return -1;
+      if (b.number != null) return 1;
+      return byTitle(a, b);
+    });
+  }
+  const time = (p: Problem) => editedAt?.get(p.id) ?? p.updatedAt;
+  return [...problems].sort((a, b) => time(b) - time(a));
 }
 
 export function countSolved(problems: readonly Problem[]): Record<Difficulty, number> & { total: number } {

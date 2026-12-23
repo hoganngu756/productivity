@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   DIFFICULTIES,
   DIFFICULTY_LABELS,
   STATUSES,
   STATUS_LABELS,
+  displayTitle,
   parseTags,
   type Problem,
   type ProblemPatch,
 } from '../logic/problem';
+import { LinkField } from './LinkField';
 
 interface Props {
   problem: Problem;
@@ -19,32 +21,70 @@ function formatDate(epochMs: number) {
   return new Date(epochMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+/** "just now", "5 min ago", "3 h ago", then the date. */
+export function formatEdited(epochMs: number, now: number): string {
+  const minutes = Math.floor((now - epochMs) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`;
+  return formatDate(epochMs);
+}
+
+/** The current time, refreshed every 30 s, so "edited 5 min ago" stays true while the page sits open. */
+function useNow() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
+
 /** Render with key={problem.id} so the tag draft resets when you switch problems. */
 export function ProblemEditor({ problem, onChange, onDelete }: Props) {
   // Typed as text so "dp, " keeps its trailing comma while you type.
   const [tagDraft, setTagDraft] = useState(problem.tags.join(', '));
+  // Re-render on edits too, so "just now" shows straight after typing.
+  const now = Math.max(useNow(), problem.updatedAt);
 
   return (
     <article className="problem-editor" aria-label="Problem notes">
-      <div className="problem-editor__head">
-        <input
-          className="problem-editor__number"
-          type="number"
-          min={1}
-          placeholder="#"
-          aria-label="Problem number"
-          value={problem.number ?? ''}
-          onChange={(e) => onChange({ number: e.target.value === '' ? null : Number(e.target.value) })}
-        />
-        <input
-          className="problem-editor__title"
-          aria-label="Title"
-          value={problem.title}
-          onChange={(e) => onChange({ title: e.target.value })}
-        />
-      </div>
+      <header className="problem-editor__header">
+        <div className="problem-editor__head">
+          <input
+            className="problem-editor__number"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            placeholder="#"
+            aria-label="Problem number"
+            value={problem.number ?? ''}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '');
+              onChange({ number: digits === '' ? null : Number(digits) });
+            }}
+          />
+          {/* A one-row textarea so long titles wrap instead of being cut off. Enter does nothing. */}
+          <textarea
+            className="problem-editor__title"
+            aria-label="Title"
+            placeholder="Untitled"
+            rows={1}
+            value={problem.title}
+            onChange={(e) => onChange({ title: e.target.value.replace(/\s*\n\s*/g, ' ') })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault();
+            }}
+          />
+        </div>
+        <p className="problem-editor__saved">
+          Saved · edited {formatEdited(problem.updatedAt, now)}
+        </p>
+      </header>
 
-      <div className="problem-editor__fields">
+      <div className="problem-editor__props">
+        <span className="field__label" aria-hidden="true">
+          Difficulty
+        </span>
         <div className="segmented" role="radiogroup" aria-label="Difficulty">
           {DIFFICULTIES.map((d) => (
             <button
@@ -61,34 +101,32 @@ export function ProblemEditor({ problem, onChange, onDelete }: Props) {
           ))}
         </div>
 
-        <label className="field field--inline">
-          <span className="field__label">Status</span>
-          <select value={problem.status} onChange={(e) => onChange({ status: e.target.value as Problem['status'] })}>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <span className="field__label" aria-hidden="true">
+          Status
+        </span>
+        <div className="segmented segmented--wrap" role="radiogroup" aria-label="Status">
+          {STATUSES.map((st) => (
+            <button
+              key={st}
+              type="button"
+              role="radio"
+              aria-checked={problem.status === st}
+              className="segmented__option"
+              data-status={st}
+              onClick={() => onChange({ status: st })}
+            >
+              {STATUS_LABELS[st]}
+            </button>
+          ))}
+        </div>
+
+        <span className="field__label" aria-hidden="true">
+          Link
+        </span>
+        <LinkField url={problem.url} onChange={(url) => onChange({ url })} />
       </div>
 
-      <label className="field">
-        <span className="field__label">Link</span>
-        <span className="field__row">
-          <input
-            type="url"
-            placeholder="https://leetcode.com/problems/…"
-            value={problem.url}
-            onChange={(e) => onChange({ url: e.target.value })}
-          />
-          {problem.url && (
-            <a className="link-button" href={problem.url} target="_blank" rel="noreferrer">
-              Open
-            </a>
-          )}
-        </span>
-      </label>
+      <hr className="problem-editor__rule" />
 
       <label className="field">
         <span className="field__label">Tags</span>
@@ -106,7 +144,7 @@ export function ProblemEditor({ problem, onChange, onDelete }: Props) {
         <span className="field__label">Notes</span>
         <textarea
           className="problem-editor__notes"
-          rows={10}
+          rows={6}
           placeholder="Approach, key insight, complexity, what tripped you up…"
           value={problem.notes}
           onChange={(e) => onChange({ notes: e.target.value })}
@@ -117,7 +155,7 @@ export function ProblemEditor({ problem, onChange, onDelete }: Props) {
         <span className="field__label">Solution</span>
         <textarea
           className="problem-editor__code"
-          rows={10}
+          rows={5}
           spellCheck={false}
           placeholder="Paste your code"
           value={problem.solution}
@@ -134,18 +172,18 @@ export function ProblemEditor({ problem, onChange, onDelete }: Props) {
         />
       </label>
 
+      <hr className="problem-editor__rule" />
+
       <footer className="problem-editor__footer">
-        <span>
-          Added {formatDate(problem.createdAt)} · Edited {formatDate(problem.updatedAt)}
-        </span>
+        <span>Added {formatDate(problem.createdAt)}</span>
         <button
           type="button"
-          className="link-button link-button--danger"
+          className="link-button link-button--danger problem-editor__delete"
           onClick={() => {
-            if (window.confirm(`Delete "${problem.title}" and its notes?`)) onDelete();
+            if (window.confirm(`Delete "${displayTitle(problem)}" and its notes?`)) onDelete();
           }}
         >
-          Delete
+          Delete problem
         </button>
       </footer>
     </article>

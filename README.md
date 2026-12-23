@@ -30,7 +30,7 @@ npm run preview  # serve the production build
 
 Switch views with **Timer / LeetCode** in the header (or go to `#/leetcode`). The timer keeps running while you're on the tracker, but Space only starts and pauses it on the Timer view.
 
-- **Add** a problem by pasting its LeetCode link (the title is filled in from the URL), typing `1. Two Sum`, or typing any title.
+- **Add** a problem by pasting its LeetCode link (the title is filled in from the URL), typing `1. Two Sum`, or typing any title. A link or number you already track opens the existing problem.
 - Each problem has a number, link, difficulty, status (To do, Attempted, Solved, Needs review), tags, notes and a separate box for your solution code (Tab indents). Everything saves as you type.
 - Search matches title, exact number, tags and notes. Filter by difficulty and status. The list is ordered by last edit.
 

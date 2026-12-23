@@ -20,9 +20,13 @@
   --long-break: #3b6db3;
   --on-accent: #ffffff;
 
-  --easy: #2a8c7f;
-  --medium: #b7791f;
-  --hard: #c8553d;
+  /* Dark enough for small text (≥4.5:1) on every light background they sit on, including a tinted
+     status pill on a selected row, and for white text on them. */
+  --easy: #1f695f;
+  --medium: #805516;
+  --hard: #9a412f;
+  /* Field outlines: at least 3:1 against both --bg and --surface. */
+  --field-border: #958b7e;
   --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
@@ -45,6 +49,7 @@
     --easy: #4bb8a8;
     --medium: #e0a94a;
     --hard: #e27a62;
+    --field-border: #766e62;
   }
 }
 
@@ -66,4 +71,5 @@
   --easy: #4bb8a8;
   --medium: #e0a94a;
   --hard: #e27a62;
+  --field-border: #766e62;
 }
