@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   DIFFICULTIES,
   DIFFICULTY_LABELS,
-  LANGUAGES,
-  LANGUAGE_LABELS,
   STATUSES,
   STATUS_LABELS,
   displayTitle,
@@ -12,12 +10,13 @@ import {
   type Problem,
   type ProblemPatch,
 } from '../logic/problem';
-import { CodeField } from './CodeField';
 import { LinkField } from './LinkField';
+import { SolutionsField } from './SolutionsField';
 
 interface Props {
   problem: Problem;
   onChange: (patch: ProblemPatch) => void;
+  onLanguagePicked: (language: Language) => void;
   onDelete: () => void;
 }
 
@@ -45,7 +44,7 @@ function useNow() {
 }
 
 /** Render with key={problem.id} so the tag draft resets when you switch problems. */
-export function ProblemEditor({ problem, onChange, onDelete }: Props) {
+export function ProblemEditor({ problem, onChange, onLanguagePicked, onDelete }: Props) {
   // Typed as text so "dp, " keeps its trailing comma while you type.
   const [tagDraft, setTagDraft] = useState(problem.tags.join(', '));
   // Re-render on edits too, so "just now" shows straight after typing.
@@ -149,35 +148,19 @@ export function ProblemEditor({ problem, onChange, onDelete }: Props) {
         <textarea
           className="problem-editor__notes"
           rows={6}
-          placeholder="Approach, key insight, complexity, what tripped you up…"
+          placeholder="Key insight, what tripped you up, what to remember…"
           value={problem.notes}
           onChange={(e) => onChange({ notes: e.target.value })}
         />
       </label>
 
-      <div className="field">
-        <div className="problem-editor__code-head">
-          <span className="field__label" aria-hidden="true">
-            Solution
-          </span>
-          <select
-            aria-label="Solution language"
-            value={problem.language}
-            onChange={(e) => onChange({ language: e.target.value as Language })}
-          >
-            {LANGUAGES.map((l) => (
-              <option key={l} value={l}>
-                {LANGUAGE_LABELS[l]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <CodeField
-          value={problem.solution}
-          language={problem.language}
-          onChange={(solution) => onChange({ solution })}
-        />
-      </div>
+      <hr className="problem-editor__rule" />
+
+      <SolutionsField
+        solutions={problem.solutions}
+        onChange={(solutions) => onChange({ solutions })}
+        onLanguagePicked={onLanguagePicked}
+      />
 
       <hr className="problem-editor__rule" />
 
@@ -187,7 +170,7 @@ export function ProblemEditor({ problem, onChange, onDelete }: Props) {
           type="button"
           className="link-button link-button--danger problem-editor__delete"
           onClick={() => {
-            if (window.confirm(`Delete "${displayTitle(problem)}" and its notes?`)) onDelete();
+            if (window.confirm(`Delete "${displayTitle(problem)}" with its notes and solutions?`)) onDelete();
           }}
         >
           Delete problem

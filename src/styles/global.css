@@ -925,6 +925,121 @@ textarea {
   white-space: pre;
 }
 
+/* ----- Solutions: tabs over one panel ----- */
+
+.solutions__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 4px;
+  margin: 6px 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.solutions__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.solutions__tab,
+.solutions__add {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.solutions__tab {
+  max-width: 200px;
+  /* Sits on the bar's own line. */
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.solutions__tab:hover,
+.solutions__add:hover {
+  color: var(--text);
+}
+
+.solutions__tab[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.solutions__tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.solutions__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.solutions__facts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.leetcode .solutions__approach {
+  field-sizing: content;
+  min-height: calc(2lh + 18px);
+}
+
+.solutions__tab[data-dragging] {
+  opacity: 0.5;
+}
+
+/* Where a dragged tab would land. */
+.solutions__tab[data-drop='before'] {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.solutions__tab[data-drop='after'] {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+
+.solutions__actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.solutions__actions button {
+  min-height: 32px;
+  padding: 0 4px;
+}
+
+.solutions__actions [aria-disabled='true'] {
+  opacity: 0.5;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.solutions__delete {
+  margin-left: auto;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .problem-editor__code-head {
   display: flex;
   align-items: center;
@@ -1045,6 +1160,14 @@ textarea {
 
   .problem-editor__props > .field__label:not(:first-child) {
     margin-top: 10px;
+  }
+
+  .solutions__facts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .solutions__facts > :first-child {
+    grid-column: 1 / -1;
   }
 
   /* Four statuses don't fit on one line: a tidy 2×2 grid instead of a ragged wrap. */

@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   countSolved,
   createProblem,
+  createSolution,
   EMPTY_FILTER,
   filterProblems,
   findExisting,
+  moveSolution,
+  nextSolutionName,
   normalizeUrl,
   parseProblemInput,
   parseTags,
@@ -83,8 +86,44 @@ describe('sanitizeProblems', () => {
   it('drops malformed entries and fills missing fields', () => {
     const result = sanitizeProblems([null, { title: 'no id' }, { id: 'a', title: 'A', difficulty: 'insane', createdAt: 5 }]);
     expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ id: 'a', difficulty: 'medium', status: 'todo', tags: [], notes: '', language: 'python', updatedAt: 5 });
+    expect(result[0]).toMatchObject({ id: 'a', difficulty: 'medium', status: 'todo', tags: [], notes: '', updatedAt: 5 });
+    expect(result[0].solutions).toMatchObject([{ name: 'Brute force', code: '', language: 'python' }]);
     expect(sanitizeProblems('garbage')).toEqual([]);
+  });
+});
+
+describe('solutions', () => {
+  it('turns a solution saved in the old format into the first tab, code untouched', () => {
+    const code = 'class A {\n\tint f() { return 1; }\n}\n';
+    const [p] = sanitizeProblems([{ id: 'a', title: 'A', solution: code, language: 'java' }]);
+    expect(p.solutions).toMatchObject([{ name: 'Solution', code, language: 'java' }]);
+    // Saving and loading the converted problem changes nothing.
+    expect(sanitizeProblems(JSON.parse(JSON.stringify([p])))).toEqual([p]);
+  });
+
+  it('never drops code because other fields are damaged', () => {
+    const [p] = sanitizeProblems([{ id: 'a', title: 'A', solutions: [null, { code: 'x = 1', language: 'cobol' }] }]);
+    expect(p.solutions).toMatchObject([{ name: '', code: 'x = 1', language: 'python' }]);
+    expect(p.solutions[0].id).toBeTruthy();
+  });
+
+  it('suggests brute force, better, optimal, then numbers', () => {
+    const names = ['Solution'];
+    const next = () => nextSolutionName(names.map((name) => createSolution(name, 'python')));
+    for (let i = 0; i < 5; i++) names.push(next());
+    expect(names).toEqual(['Solution', 'Brute force', 'Better', 'Optimal', 'Solution 5', 'Solution 6']);
+  });
+
+  it('moves a solution without touching the others or the original list', () => {
+    const list = ['a', 'b', 'c'].map((name) => createSolution(name, 'python'));
+    const order = (from: number, to: number) => moveSolution(list, from, to).map((s) => s.name).join('');
+    expect([order(0, 2), order(2, 0), order(1, 2), order(1, 1)]).toEqual(['bca', 'cab', 'acb', 'abc']);
+    expect(list.map((s) => s.name).join('')).toBe('abc');
+  });
+
+  it('finds problems by approach', () => {
+    const p = problem({ solutions: [{ ...createSolution('Optimal', 'python'), approach: 'Monotonic stack' }] });
+    expect(filterProblems([p], { ...EMPTY_FILTER, query: 'monotonic' })).toHaveLength(1);
   });
 });
 

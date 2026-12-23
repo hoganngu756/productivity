@@ -170,7 +170,7 @@ describe('LeetCodeFeature', () => {
     await waitFor(() => expect(document.querySelector('.cm-content')).toBeTruthy());
     const editor = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
     act(() => editor.dispatch({ changes: { from: 0, insert: 'def f():\n    return 1' } }));
-    expect((await repository.load()).problems[0].solution).toBe('def f():\n    return 1');
+    expect((await repository.load()).problems[0].solutions[0].code).toBe('def f():\n    return 1');
     const keyword = [...document.querySelectorAll('.cm-line span')].find((el) => el.textContent === 'def');
     expect(keyword?.className).toBeTruthy();
 
@@ -178,5 +178,53 @@ describe('LeetCodeFeature', () => {
     addProblem('LRU Cache');
     expect(language().value).toBe('java');
     expect((await repository.load()).language).toBe('java');
+  });
+
+  it('keeps several solutions per problem, each with its own fields', async () => {
+    const { repository } = await setup();
+    addProblem('Two Sum');
+    const field = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
+    const tabNames = () => screen.getAllByRole('tab').map((t) => t.textContent);
+    fireEvent.change(field('Time'), { target: { value: 'O(n^2)' } });
+    // The only solution can't be deleted.
+    expect(screen.queryByRole('button', { name: 'Delete solution' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add solution' }));
+    expect(document.activeElement).toBe(field('Name'));
+    expect(field('Time').value).toBe('');
+    fireEvent.change(field('Name'), { target: { value: 'Hash map' } });
+    fireEvent.change(field('Time'), { target: { value: 'O(n)' } });
+    expect(tabNames()).toEqual(['Brute force', 'Hash map']);
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Hash map' }), { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Brute force' }));
+    expect(field('Time').value).toBe('O(n^2)');
+    expect((await repository.load()).problems[0].solutions).toMatchObject([
+      { name: 'Brute force', time: 'O(n^2)' },
+      { name: 'Hash map', time: 'O(n)' },
+    ]);
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete solution' }));
+    expect(tabNames()).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete solution' }));
+    expect(tabNames()).toEqual(['Hash map']);
+    confirm.mockRestore();
+  });
+
+  it('reorders solutions and stays on the one being moved', async () => {
+    const { repository } = await setup();
+    addProblem('Two Sum');
+    fireEvent.click(screen.getByRole('button', { name: 'Add solution' }));
+    const saved = async () => (await repository.load()).problems[0].solutions.map((s) => s.name);
+    expect(await saved()).toEqual(['Brute force', 'Better']);
+
+    const left = screen.getByRole('button', { name: /Move left/ });
+    fireEvent.click(left);
+    expect(await saved()).toEqual(['Better', 'Brute force']);
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Better');
+    expect(left.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(left);
+    expect(await saved()).toEqual(['Better', 'Brute force']);
   });
 });

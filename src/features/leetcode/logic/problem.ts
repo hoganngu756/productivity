@@ -22,6 +22,20 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
 };
 export const DEFAULT_LANGUAGE: Language = 'python';
 
+/** One way to solve a problem. */
+export interface Solution {
+  id: string;
+  name: string;
+  /** Complexity as typed, e.g. "O(n log n)". */
+  time: string;
+  space: string;
+  /** The idea behind it, in a line or two. */
+  approach: string;
+  code: string;
+  /** Decides the syntax highlighting. */
+  language: Language;
+}
+
 export interface Problem {
   id: string;
   /** LeetCode's problem number, if known. */
@@ -31,12 +45,10 @@ export interface Problem {
   difficulty: Difficulty;
   status: Status;
   tags: string[];
-  /** Free-form notes: approach, insights, mistakes. */
+  /** Free-form notes on the whole problem: insights, mistakes. */
   notes: string;
-  /** Your code, kept separate from the notes. */
-  solution: string;
-  /** What the solution is written in; decides its syntax highlighting. */
-  language: Language;
+  /** In tab order. Never empty. */
+  solutions: Solution[];
   /** Epoch ms. */
   createdAt: number;
   updatedAt: number;
@@ -129,6 +141,29 @@ function newId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** Names suggested for new solutions, in order. */
+const SOLUTION_NAMES = ['Brute force', 'Better', 'Optimal'];
+
+export function nextSolutionName(solutions: readonly Solution[]): string {
+  const used = new Set(solutions.map((s) => s.name.trim().toLowerCase()));
+  const numbered = Array.from({ length: solutions.length + 1 }, (_, i) => `Solution ${solutions.length + 1 + i}`);
+  return [...SOLUTION_NAMES, ...numbered].find((name) => !used.has(name.toLowerCase()))!;
+}
+
+/** The same solutions with the one at `from` moved to position `to`. */
+export function moveSolution(solutions: readonly Solution[], from: number, to: number): Solution[] {
+  const moved = [...solutions];
+  moved.splice(to, 0, ...moved.splice(from, 1));
+  return moved;
+}
+
+/** What to call a solution in the UI, even when its name has been cleared. */
+export const solutionName = (solution: Solution) => solution.name.trim() || 'Untitled';
+
+export function createSolution(name: string, language: Language, code = ''): Solution {
+  return { id: newId(), name, time: '', space: '', approach: '', code, language };
+}
+
 export function createProblem(fields: ParsedInput, now = Date.now(), language = DEFAULT_LANGUAGE): Problem {
   return {
     id: newId(),
@@ -139,8 +174,7 @@ export function createProblem(fields: ParsedInput, now = Date.now(), language = 
     status: 'todo',
     tags: [],
     notes: '',
-    solution: '',
-    language,
+    solutions: [createSolution(SOLUTION_NAMES[0], language)],
     createdAt: now,
     updatedAt: now,
   };
@@ -157,6 +191,27 @@ export function parseTags(text: string): string[] {
     .map((t) => t.trim().toLowerCase())
     .filter(Boolean);
   return [...new Set(tags)];
+}
+
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+
+/** Problems saved before there were several solutions have one `solution` string and its `language`. */
+function sanitizeSolutions(p: { solutions?: unknown; solution?: unknown; language?: unknown }): Solution[] {
+  const saved = (Array.isArray(p.solutions) ? p.solutions : [])
+    .filter((s): s is Partial<Solution> => typeof s === 'object' && s !== null)
+    .map((s) => ({
+      id: text(s.id) || newId(),
+      name: text(s.name),
+      time: text(s.time),
+      space: text(s.space),
+      approach: text(s.approach),
+      code: text(s.code),
+      language: sanitizeLanguage(s.language),
+    }));
+  if (saved.length > 0) return saved;
+
+  const code = text(p.solution);
+  return [createSolution(code.trim() ? 'Solution' : SOLUTION_NAMES[0], sanitizeLanguage(p.language), code)];
 }
 
 /** Drops anything in storage that isn't a well-formed problem, and fills fields added in later versions. */
@@ -176,8 +231,7 @@ export function sanitizeProblems(raw: unknown): Problem[] {
         status: isStatus(p.status) ? p.status : 'todo',
         tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === 'string') : [],
         notes: typeof p.notes === 'string' ? p.notes : '',
-        solution: typeof p.solution === 'string' ? p.solution : '',
-        language: sanitizeLanguage(p.language),
+        solutions: sanitizeSolutions(p),
         createdAt,
         updatedAt: typeof p.updatedAt === 'number' ? p.updatedAt : createdAt,
       },
@@ -197,7 +251,7 @@ export const SORT_ORDERS = ['number', 'recent'] as const;
 export type SortOrder = (typeof SORT_ORDERS)[number];
 export const SORT_LABELS: Record<SortOrder, string> = { number: 'Number', recent: 'Last edited' };
 
-/** Search matches title, number, tags and notes. */
+/** Search matches title, number, tags, notes and each solution's approach. */
 export function filterProblems(problems: readonly Problem[], filter: ProblemFilter): Problem[] {
   const q = filter.query.trim().toLowerCase();
   return problems
@@ -209,7 +263,8 @@ export function filterProblems(problems: readonly Problem[], filter: ProblemFilt
         p.title.toLowerCase().includes(q) ||
         String(p.number ?? '') === q ||
         p.tags.some((t) => t.includes(q)) ||
-        p.notes.toLowerCase().includes(q),
+        p.notes.toLowerCase().includes(q) ||
+        p.solutions.some((s) => s.approach.toLowerCase().includes(q)),
     );
 }
 

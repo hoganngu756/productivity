@@ -260,6 +260,7 @@ export function LeetCodeFeature(props: UseProblemsOptions) {
                 key={selected.id}
                 problem={selected}
                 onChange={(patch) => actions.update(selected.id, patch)}
+                onLanguagePicked={actions.rememberLanguage}
                 onDelete={() => {
                   actions.remove(selected.id);
                   setSelectedId(null);

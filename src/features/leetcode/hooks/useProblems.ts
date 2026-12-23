@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { applyPatch, createProblem, type ParsedInput, type Problem, type ProblemPatch } from '../logic/problem';
+import { applyPatch, createProblem, type Language, type ParsedInput, type Problem, type ProblemPatch } from '../logic/problem';
 import type { LeetCodeData, LeetCodeRepository } from '../services/repository';
 
 export interface UseProblemsOptions {
@@ -27,11 +27,12 @@ export function useProblems({ initial, repository }: UseProblemsOptions) {
         return problem;
       },
       update(id: string, patch: ProblemPatch) {
-        if (patch.language) {
-          lastLanguage.current = patch.language;
-          void repository.saveLanguage(patch.language);
-        }
         setProblems((ps) => ps.map((p) => (p.id === id ? applyPatch(p, patch) : p)));
+      },
+      /** New problems start with the language picked last. */
+      rememberLanguage(language: Language) {
+        lastLanguage.current = language;
+        void repository.saveLanguage(language);
       },
       remove(id: string) {
         setProblems((ps) => ps.filter((p) => p.id !== id));
