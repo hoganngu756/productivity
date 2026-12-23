@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { LeetCodeFeature, type LeetCodeData, type LeetCodeRepository } from '../features/leetcode';
 import { TimerFeature, type TimerData, type TimerRepository } from '../features/timer';
 import { THEMES, useTheme, type ThemePreference } from './theme';
@@ -15,6 +16,9 @@ interface Props {
 export function App({ initialTheme, timer, leetcode }: Props) {
   const [theme, setTheme] = useTheme(initialTheme);
   const view = useView();
+  // Mounted on first visit, so the timer view never loads the code editor.
+  const [leetcodeVisited, setLeetcodeVisited] = useState(view === 'leetcode');
+  if (view === 'leetcode' && !leetcodeVisited) setLeetcodeVisited(true);
 
   return (
     <div className="app" data-view={view}>
@@ -48,7 +52,7 @@ export function App({ initialTheme, timer, leetcode }: Props) {
           <TimerFeature initial={timer.initial} repository={timer.repository} active={view === 'timer'} />
         </div>
         <div hidden={view !== 'leetcode'}>
-          <LeetCodeFeature initial={leetcode.initial} repository={leetcode.repository} />
+          {leetcodeVisited && <LeetCodeFeature initial={leetcode.initial} repository={leetcode.repository} />}
         </div>
       </main>
     </div>

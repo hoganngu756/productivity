@@ -11,6 +11,7 @@ export interface UseProblemsOptions {
 export function useProblems({ initial, repository }: UseProblemsOptions) {
   const [problems, setProblems] = useState<Problem[]>(initial.problems);
 
+  const lastLanguage = useRef(initial.language);
   const loaded = useRef(problems);
   useEffect(() => {
     // Don't write back what was just loaded.
@@ -21,18 +22,22 @@ export function useProblems({ initial, repository }: UseProblemsOptions) {
   const actions = useMemo(
     () => ({
       add(fields: ParsedInput): Problem {
-        const problem = createProblem(fields);
+        const problem = createProblem(fields, Date.now(), lastLanguage.current);
         setProblems((ps) => [problem, ...ps]);
         return problem;
       },
       update(id: string, patch: ProblemPatch) {
+        if (patch.language) {
+          lastLanguage.current = patch.language;
+          void repository.saveLanguage(patch.language);
+        }
         setProblems((ps) => ps.map((p) => (p.id === id ? applyPatch(p, patch) : p)));
       },
       remove(id: string) {
         setProblems((ps) => ps.filter((p) => p.id !== id));
       },
     }),
-    [],
+    [repository],
   );
 
   return { problems, actions };

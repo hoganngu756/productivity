@@ -28,6 +28,14 @@
   /* Field outlines: at least 3:1 against both --bg and --surface. */
   --field-border: #958b7e;
   --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Solution highlighting: at least 4.5:1 against --bg. */
+  --code-keyword: #a03a2a;
+  --code-string: #3f6b2f;
+  --code-number: #805516;
+  --code-comment: #6c655d;
+  --code-function: #2f5c9e;
+  --code-type: #1f695f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -50,6 +58,14 @@
     --medium: #e0a94a;
     --hard: #e27a62;
     --field-border: #766e62;
+
+    /* Solution highlighting: at least 4.5:1 against --bg. */
+    --code-keyword: #e28a74;
+    --code-string: #a3c585;
+    --code-number: #e0a94a;
+    --code-comment: #a39b91;
+    --code-function: #8fb3ea;
+    --code-type: #4bb8a8;
   }
 }
 
@@ -72,4 +88,12 @@
   --medium: #e0a94a;
   --hard: #e27a62;
   --field-border: #766e62;
+
+  /* Solution highlighting: at least 4.5:1 against --bg. */
+  --code-keyword: #e28a74;
+  --code-string: #a3c585;
+  --code-number: #e0a94a;
+  --code-comment: #a39b91;
+  --code-function: #8fb3ea;
+  --code-type: #4bb8a8;
 }

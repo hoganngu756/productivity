@@ -925,6 +925,63 @@ textarea {
   white-space: pre;
 }
 
+.problem-editor__code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.leetcode .problem-editor__code-head select {
+  width: auto;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+}
+
+/* CodeMirror. Token colors are set in CodeEditor.tsx from the --code-* tokens. */
+.code-editor .cm-editor {
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.code-editor .cm-editor.cm-focused {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.code-editor .cm-scroller {
+  border-radius: 9px;
+  font-family: var(--font-code);
+  line-height: 1.5;
+}
+
+.code-editor .cm-content {
+  min-height: calc(5lh + 18px);
+  padding: 8px 0;
+  caret-color: var(--text);
+}
+
+.code-editor .cm-editor .cm-gutters {
+  border: 0;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.code-editor .cm-editor .cm-placeholder {
+  color: var(--muted);
+}
+
+.code-editor .cm-editor.cm-focused .cm-matchingBracket {
+  background: color-mix(in srgb, var(--code-type) 25%, transparent);
+}
+
+.code-editor .cm-editor.cm-focused .cm-nonmatchingBracket {
+  background: color-mix(in srgb, var(--hard) 25%, transparent);
+}
+
 .problem-editor__footer {
   display: flex;
   justify-content: space-between;

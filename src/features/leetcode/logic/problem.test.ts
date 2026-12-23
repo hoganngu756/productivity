@@ -83,7 +83,7 @@ describe('sanitizeProblems', () => {
   it('drops malformed entries and fills missing fields', () => {
     const result = sanitizeProblems([null, { title: 'no id' }, { id: 'a', title: 'A', difficulty: 'insane', createdAt: 5 }]);
     expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ id: 'a', difficulty: 'medium', status: 'todo', tags: [], notes: '', updatedAt: 5 });
+    expect(result[0]).toMatchObject({ id: 'a', difficulty: 'medium', status: 'todo', tags: [], notes: '', language: 'python', updatedAt: 5 });
     expect(sanitizeProblems('garbage')).toEqual([]);
   });
 });

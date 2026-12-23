@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { EditorView } from '@codemirror/view';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../../lib/storage';
 import { createLeetCodeRepository } from '../services/repository';
@@ -158,5 +159,24 @@ describe('LeetCodeFeature', () => {
     addProblem('LRU Cache');
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: '' } });
     expect(within(screen.getByRole('list', { name: 'Problems' })).getByText('Untitled')).toBeTruthy();
+  });
+
+  it('highlights the solution, saves edits as plain text, and remembers the language', async () => {
+    const { repository } = await setup();
+    addProblem('Two Sum');
+    const language = () => screen.getByRole('combobox', { name: 'Solution language' }) as HTMLSelectElement;
+    expect(language().value).toBe('python');
+
+    await waitFor(() => expect(document.querySelector('.cm-content')).toBeTruthy());
+    const editor = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
+    act(() => editor.dispatch({ changes: { from: 0, insert: 'def f():\n    return 1' } }));
+    expect((await repository.load()).problems[0].solution).toBe('def f():\n    return 1');
+    const keyword = [...document.querySelectorAll('.cm-line span')].find((el) => el.textContent === 'def');
+    expect(keyword?.className).toBeTruthy();
+
+    fireEvent.change(language(), { target: { value: 'java' } });
+    addProblem('LRU Cache');
+    expect(language().value).toBe('java');
+    expect((await repository.load()).language).toBe('java');
   });
 });

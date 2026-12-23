@@ -11,6 +11,17 @@ export const STATUS_LABELS: Record<Status, string> = {
   review: 'Needs review',
 };
 
+export const LANGUAGES = ['python', 'java', 'cpp', 'javascript', 'typescript'] as const;
+export type Language = (typeof LANGUAGES)[number];
+export const LANGUAGE_LABELS: Record<Language, string> = {
+  python: 'Python',
+  java: 'Java',
+  cpp: 'C++',
+  javascript: 'JavaScript',
+  typescript: 'TypeScript',
+};
+export const DEFAULT_LANGUAGE: Language = 'python';
+
 export interface Problem {
   id: string;
   /** LeetCode's problem number, if known. */
@@ -24,6 +35,8 @@ export interface Problem {
   notes: string;
   /** Your code, kept separate from the notes. */
   solution: string;
+  /** What the solution is written in; decides its syntax highlighting. */
+  language: Language;
   /** Epoch ms. */
   createdAt: number;
   updatedAt: number;
@@ -32,6 +45,8 @@ export interface Problem {
 export type ProblemPatch = Partial<Omit<Problem, 'id' | 'createdAt' | 'updatedAt'>>;
 
 const isDifficulty = (v: unknown): v is Difficulty => DIFFICULTIES.includes(v as Difficulty);
+const isLanguage = (v: unknown): v is Language => LANGUAGES.includes(v as Language);
+export const sanitizeLanguage = (v: unknown): Language => (isLanguage(v) ? v : DEFAULT_LANGUAGE);
 const isStatus = (v: unknown): v is Status => STATUSES.includes(v as Status);
 
 /** Words LeetCode leaves lowercase in titles (except as the first word). */
@@ -114,7 +129,7 @@ function newId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function createProblem(fields: ParsedInput, now = Date.now()): Problem {
+export function createProblem(fields: ParsedInput, now = Date.now(), language = DEFAULT_LANGUAGE): Problem {
   return {
     id: newId(),
     number: fields.number,
@@ -125,6 +140,7 @@ export function createProblem(fields: ParsedInput, now = Date.now()): Problem {
     tags: [],
     notes: '',
     solution: '',
+    language,
     createdAt: now,
     updatedAt: now,
   };
@@ -161,6 +177,7 @@ export function sanitizeProblems(raw: unknown): Problem[] {
         tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === 'string') : [],
         notes: typeof p.notes === 'string' ? p.notes : '',
         solution: typeof p.solution === 'string' ? p.solution : '',
+        language: sanitizeLanguage(p.language),
         createdAt,
         updatedAt: typeof p.updatedAt === 'number' ? p.updatedAt : createdAt,
       },

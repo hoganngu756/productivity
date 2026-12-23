@@ -2,13 +2,17 @@ import { useEffect, useState } from 'react';
 import {
   DIFFICULTIES,
   DIFFICULTY_LABELS,
+  LANGUAGES,
+  LANGUAGE_LABELS,
   STATUSES,
   STATUS_LABELS,
   displayTitle,
   parseTags,
+  type Language,
   type Problem,
   type ProblemPatch,
 } from '../logic/problem';
+import { CodeField } from './CodeField';
 import { LinkField } from './LinkField';
 
 interface Props {
@@ -151,26 +155,29 @@ export function ProblemEditor({ problem, onChange, onDelete }: Props) {
         />
       </label>
 
-      <label className="field">
-        <span className="field__label">Solution</span>
-        <textarea
-          className="problem-editor__code"
-          rows={5}
-          spellCheck={false}
-          placeholder="Paste your code"
+      <div className="field">
+        <div className="problem-editor__code-head">
+          <span className="field__label" aria-hidden="true">
+            Solution
+          </span>
+          <select
+            aria-label="Solution language"
+            value={problem.language}
+            onChange={(e) => onChange({ language: e.target.value as Language })}
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l} value={l}>
+                {LANGUAGE_LABELS[l]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <CodeField
           value={problem.solution}
-          onChange={(e) => onChange({ solution: e.target.value })}
-          onKeyDown={(e) => {
-            // Tab indents instead of leaving the box.
-            if (e.key !== 'Tab' || e.shiftKey) return;
-            e.preventDefault();
-            const el = e.currentTarget;
-            const { selectionStart: start, selectionEnd: end, value } = el;
-            onChange({ solution: value.slice(0, start) + '    ' + value.slice(end) });
-            requestAnimationFrame(() => el.setSelectionRange(start + 4, start + 4));
-          }}
+          language={problem.language}
+          onChange={(solution) => onChange({ solution })}
         />
-      </label>
+      </div>
 
       <hr className="problem-editor__rule" />
 
