@@ -2,39 +2,45 @@ import { useEffect, useRef, useState } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { Menu, type MenuItem } from '../../../components/Menu';
 import { SaveAlert } from '../../../components/SaveAlert';
-import { useFilePicker } from '../../../components/useFilePicker';
-import { mergeItems } from '../../../lib/backup';
-import { download } from '../../../lib/download';
+import { useBackup } from '../../../components/useBackup';
 import { useNotice } from '../../../lib/useNotice';
 import { useScreens } from '../../../lib/useScreens';
-import { useNotes, type UseNotesOptions } from '../hooks/useNotes';
-import { topicHref, useNotesAddress } from '../hooks/useNotesAddress';
-import { backupFileName, createBackup, readBackup } from '../logic/backup';
-import { isEmpty, sortTopics, type Topic } from '../logic/note';
+import type { NotesState } from '../hooks/useNotes';
+import { TEMPLATES_HREF, topicHref, useNotesAddress } from '../hooks/useNotesAddress';
+import { noteTitle, sortTopics, type Topic } from '../logic/note';
+import { isBlank, isUnstarted } from '../logic/template';
+import { DeletedScreen } from './DeletedScreen';
 import { NoteList } from './NoteList';
 import { NotePage } from './NotePage';
+import { TemplateDialog } from './TemplateDialog';
+import { TemplateList, TemplatePage } from './TemplateScreens';
 import { TopicDialog } from './TopicDialog';
 import { TopicList } from './TopicList';
 
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** Two screens: the notes of a topic, or of all topics, and one note's page. The address says which. */
-export function NotesFeature(props: UseNotesOptions) {
-  const { topics: unsorted, notes, latest, actions, saveFailed, retrySave } = useNotes(props);
+export function NotesFeature({ data }: { data: NotesState }) {
+  const { topics: unsorted, notes, deleted, templates, latest, actions, saveFailed, retrySave } = data;
   const topics = sortTopics(unsorted);
-  const { noteId, topicId, goToTopic, goToNote } = useNotesAddress();
+  const { noteId, topicId, onTemplates, templateId, onDeleted, goToTopic, goToNote, goToTemplate, goToDeleted } = useNotesAddress();
+  /** Null is a list of notes. */
+  const screen = onTemplates ? `templates/${templateId ?? ''}` : onDeleted ? 'deleted' : noteId;
   const note = notes.find((n) => n.id === noteId);
+  const deletedNote = deleted.notes.find((n) => n.id === noteId);
+  const template = templates.find((t) => t.id === templateId);
   // An address with a deleted topic shows all notes.
   const topic = topics.find((t) => t.id === topicId);
   const [query, setQuery] = useState('');
   /** The open topic dialog: for renaming `topic`, or for adding one without it. */
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [dialog, setDialog] = useState<{ topic?: Topic } | null>(null);
-  const [notice, setNotice] = useNotice(noteId);
-  const { root, rememberScroll } = useScreens(noteId);
+  const [notice, setNotice] = useNotice(screen);
+  const { root, rememberScroll } = useScreens(screen);
 
   /** Whether the note was opened from all notes, which is then where its back link goes. */
   const [fromAll, setFromAll] = useState(false);
-  if (noteId === null && fromAll !== !topic) setFromAll(!topic);
+  if (screen === null && fromAll !== !topic) setFromAll(!topic);
   const noteTopic = topics.find((t) => t.id === note?.topicId);
   const backTopic = fromAll ? undefined : noteTopic;
   const back = { href: topicHref(backTopic?.id ?? null), label: backTopic?.name ?? 'All notes' };
@@ -46,7 +52,15 @@ export function NotesFeature(props: UseNotesOptions) {
     shownNote.current = noteId;
     if (left === noteId) return;
     const leftNote = latest().notes.find((n) => n.id === left);
-    if (leftNote && isEmpty(leftNote)) actions.removeNote(leftNote.id);
+    if (leftNote && !leftNote.title.trim() && isUnstarted(leftNote, latest().templates)) actions.eraseNote(leftNote.id);
+  });
+  const shownTemplate = useRef(templateId);
+  useEffect(() => {
+    const left = shownTemplate.current;
+    shownTemplate.current = templateId;
+    if (left === templateId) return;
+    const leftTemplate = latest().templates.find((t) => t.id === left);
+    if (leftTemplate && !leftTemplate.name.trim() && isBlank(leftTemplate)) actions.removeTemplate(leftTemplate.id);
   });
 
   const addNote = () => {
@@ -58,41 +72,20 @@ export function NotesFeature(props: UseNotesOptions) {
   const removeTopic = (target: Topic) => {
     const size = notes.filter((n) => n.topicId === target.id).length;
     const withNotes = size > 0 ? ` and its ${count(size, 'note')}` : '';
-    if (!window.confirm(`Delete the topic "${target.name}"${withNotes}?`)) return;
+    if (!window.confirm(`Delete the topic "${target.name}"${withNotes}? You can restore it for 30 days.`)) return;
     actions.removeTopic(target.id);
     if (target.id === topic?.id) goToTopic(null);
     // The menu this came from may be gone.
     root.current?.querySelector('h1')?.focus({ preventScroll: true });
   };
 
-  const exportBackup = () => {
-    download(backupFileName(), createBackup(topics, notes));
-    setNotice(`Exported ${count(notes.length, 'note')} to your downloads.`, noteId);
+  const restored = (name: string) => {
+    setNotice(`Restored “${name}”.`, screen);
+    // The button this came from is gone.
+    root.current?.querySelector('h1')?.focus({ preventScroll: true });
   };
 
-  const filePicker = useFilePicker('Backup file', (text) => {
-    const backup = readBackup(text);
-    if ('error' in backup) return setNotice(`${backup.error} Nothing was changed.`);
-    const now = latest();
-    const mergedTopics = mergeItems(now.topics, backup.topics);
-    const mergedNotes = mergeItems(now.notes, backup.notes);
-    const skipped = backup.skipped > 0 ? ` ${count(backup.skipped, 'entry', 'entries')} couldn’t be read.` : '';
-    const replaced = mergedNotes.updated + mergedTopics.updated;
-    if (mergedNotes.added + mergedTopics.added + replaced === 0) {
-      return setNotice(`Nothing to import: you already have everything in that backup.${skipped}`);
-    }
-    const summary = [
-      `${count(mergedNotes.added, 'note')} added`,
-      mergedTopics.added > 0 && `${count(mergedTopics.added, 'topic')} added`,
-      `${replaced} replaced by a newer copy`,
-      `${mergedNotes.unchanged} already up to date`,
-    ]
-      .filter(Boolean)
-      .join(', ');
-    if (replaced > 0 && !window.confirm(`Import this backup?\n\n${summary}.`)) return;
-    actions.replaceAll(mergedTopics.items, mergedNotes.items);
-    setNotice(`Imported: ${summary}.${skipped}`);
-  });
+  const { exportBackup, importBackup, input: backupInput } = useBackup((text) => setNotice(text, screen));
 
   const topicItems: MenuItem[] = topic
     ? [
@@ -102,10 +95,10 @@ export function NotesFeature(props: UseNotesOptions) {
     : [];
 
   return (
-    <div ref={root} className="page" data-width={noteId === null ? 'wide' : 'reading'}>
+    <div ref={root} className="page" data-width={screen === null ? 'wide' : 'reading'}>
       {saveFailed && <SaveAlert onExport={exportBackup} onRetry={() => void retrySave()} />}
 
-      {noteId === null ? (
+      {screen === null ? (
         <div className="notes">
           <TopicList
             topics={topics}
@@ -127,12 +120,14 @@ export function NotesFeature(props: UseNotesOptions) {
                 <Menu
                   label="Notes options"
                   items={[
-                    { label: 'Export backup', onSelect: exportBackup, disabled: notes.length === 0 },
-                    { label: 'Import backup', onSelect: filePicker.open },
+                    { label: 'Export backup', onSelect: exportBackup },
+                    { label: 'Import backup', onSelect: importBackup },
+                    { label: 'Edit templates', onSelect: () => goToTemplate(null) },
+                    { label: 'Recently deleted', onSelect: goToDeleted },
                     ...topicItems,
                   ]}
                 />
-                {filePicker.input}
+                {backupInput}
               </div>
             </header>
             <p className="page__notice" role="status">
@@ -144,6 +139,7 @@ export function NotesFeature(props: UseNotesOptions) {
               topicId={topic?.id ?? null}
               query={query}
               onQuery={setQuery}
+              onPin={(n) => actions.updateNote(n.id, { pinned: !n.pinned })}
               onOpen={rememberScroll}
             />
           </section>
@@ -154,14 +150,61 @@ export function NotesFeature(props: UseNotesOptions) {
         </p>
       )}
 
+      {onDeleted && (
+        <DeletedScreen
+          topics={deleted.topics}
+          notes={deleted.notes}
+          liveTopics={topics}
+          onRestoreTopic={(t) => {
+            actions.restoreTopic(t);
+            restored(t.name);
+          }}
+          onRestoreNote={(n) => {
+            actions.restoreNote(n.id);
+            restored(noteTitle(n));
+          }}
+          onEmpty={() => {
+            actions.emptyDeleted();
+            root.current?.querySelector('h1')?.focus({ preventScroll: true });
+          }}
+        />
+      )}
+      {onTemplates && templateId === null && (
+        <TemplateList templates={templates} topics={topics} onAdd={() => goToTemplate(actions.addTemplate().id)} />
+      )}
+      {template && (
+        <TemplatePage
+          key={template.id}
+          template={template}
+          topics={topics}
+          saved={!saveFailed}
+          onChange={(patch) => actions.updateTemplate(template.id, patch)}
+          onDelete={() => {
+            actions.removeTemplate(template.id);
+            goToTemplate(null);
+          }}
+        />
+      )}
+      {templateId !== null && !template && (
+        <>
+          <BackLink href={TEMPLATES_HREF}>Templates</BackLink>
+          <div className="page__empty">
+            <h1 tabIndex={-1}>Template not found</h1>
+            <p>This template is no longer here.</p>
+          </div>
+        </>
+      )}
+
       {note && (
         <NotePage
           key={note.id}
           note={note}
           topics={topics}
+          templates={templates}
           back={back}
           saved={!saveFailed}
           onChange={(patch) => actions.updateNote(note.id, patch)}
+          onSaveAsTemplate={() => setSavingTemplate(true)}
           onDelete={() => {
             actions.removeNote(note.id);
             goToTopic(backTopic?.id ?? null);
@@ -172,12 +215,29 @@ export function NotesFeature(props: UseNotesOptions) {
         <>
           <BackLink href={topicHref(null)}>All notes</BackLink>
           <div className="page__empty">
-            <h1 tabIndex={-1}>Note not found</h1>
-            <p>This note is no longer here.</p>
+            <h1 tabIndex={-1}>{deletedNote ? 'Note deleted' : 'Note not found'}</h1>
+            <p>{deletedNote ? `“${noteTitle(deletedNote)}” was deleted.` : 'This note is no longer here.'}</p>
+            {deletedNote && (
+              <button type="button" className="button" onClick={() => actions.restoreNote(deletedNote.id)}>
+                Restore note
+              </button>
+            )}
           </div>
         </>
       )}
 
+      {savingTemplate && note && (
+        <TemplateDialog
+          suggestion={note.title.trim()}
+          onCancel={() => setSavingTemplate(false)}
+          onSubmit={(name) => {
+            const { topicId: of, body, doc } = note;
+            actions.addTemplate({ name, topicId: of, body, doc });
+            setSavingTemplate(false);
+            setNotice(`Saved “${name}” as a template. New notes now offer it.`, screen);
+          }}
+        />
+      )}
       {dialog && (
         <TopicDialog
           topics={topics}

@@ -2,10 +2,12 @@ import type { Editor } from '@tiptap/core';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLocalStorageAdapter } from '../../../lib/storage';
-import { createBackup } from '../logic/backup';
+import { useNotes, type UseNotesOptions } from '../hooks/useNotes';
 import { createNote } from '../logic/note';
 import { createNotesRepository } from '../services/repository';
 import { NotesFeature } from './NotesFeature';
+
+const Feature = (props: UseNotesOptions) => <NotesFeature data={useNotes(props)} />;
 
 beforeEach(() => {
   localStorage.clear();
@@ -19,7 +21,7 @@ afterEach(() => {
 const repository = () => createNotesRepository(createLocalStorageAdapter());
 async function start() {
   const repo = repository();
-  const { container } = render(<NotesFeature initial={await repo.load()} repository={repo} />);
+  const { container } = render(<Feature initial={await repo.load()} repository={repo} />);
   return within(container);
 }
 const settle = () => act(() => new Promise((r) => setTimeout(r, 5)));
@@ -138,7 +140,7 @@ describe('NotesFeature', () => {
     remove();
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
-    expect((await saved()).notes).toEqual([]);
+    expect((await saved()).notes.filter((n) => n.deletedAt === null)).toEqual([]);
   });
 
   it('adds and renames topics, but not two with the same name', async () => {
@@ -169,9 +171,9 @@ describe('NotesFeature', () => {
     expect(confirm.mock.calls[0][0]).toMatch(/2 notes/);
     expect(heading()).toBe('All notes');
     const { topics: left, notes } = await saved();
-    expect(notes).toEqual([]);
+    expect(notes.every((n) => n.deletedAt !== null)).toBe(true);
     // Starter topics are only for an empty start.
-    expect(left.map((t) => t.id)).toEqual(['leetcode', 'data-structures', 'ai-assisted-coding']);
+    expect(left.filter((t) => t.deletedAt === null).map((t) => t.id)).toEqual(['leetcode', 'data-structures', 'ai-assisted-coding']);
   });
 
   it('renames and deletes any topic from its own menu, without opening it', async () => {
@@ -230,7 +232,7 @@ describe('NotesFeature', () => {
     await writeNote('Mine');
     const { topics: now, notes } = await saved();
     await repository().notes.save([...notes, { ...createNote('leetcode', 5), title: 'Theirs' }]);
-    await repository().topics.save([...now, { id: 'x', name: 'Extra', position: 9, createdAt: 9, updatedAt: 9 }]);
+    await repository().topics.save([...now, { id: 'x', name: 'Extra', position: 9, deletedAt: null, createdAt: 9, updatedAt: 9 }]);
     for (const key of ['notes.notes', 'notes.topics']) {
       window.dispatchEvent(new StorageEvent('storage', { key: `productivity:${key}` }));
     }
@@ -245,20 +247,6 @@ describe('NotesFeature', () => {
     expect(screen.getByText(/no longer/)).toBeTruthy();
   });
 
-  it('imports a backup without removing anything', async () => {
-    await start();
-    await writeNote('Mine');
-    const pick = (text: string) =>
-      fireEvent.change(screen.getByLabelText('Backup file'), { target: { files: [new File([text], 'b.json')] } });
-    pick('{}');
-    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/isn’t a notes backup/));
-    const topic = { id: 'sql', name: 'SQL', position: 9, createdAt: 9, updatedAt: 9 };
-    pick(createBackup([topic], [{ ...createNote('sql', 5), title: 'Joins' }]));
-    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/1 note added/));
-    expect(listed()).toEqual(['Mine', 'Joins']);
-    expect(topics()).toContain('SQL 1');
-  });
-
   it('warns when notes cannot be saved', async () => {
     await start();
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -268,5 +256,193 @@ describe('NotesFeature', () => {
     type('Title', 'Lost?');
     expect((await screen.findByRole('alert')).textContent).toMatch(/aren’t saved/);
     expect(screen.getByText(/^Not saved/)).toBeTruthy();
+  });
+
+  it('keeps pinned notes at the top, from the list or the note', async () => {
+    await start();
+    for (const title of ['One', 'Two', 'Three']) await writeNote(title);
+    expect(listed()).toEqual(['Three', 'Two', 'One']);
+    click('button', 'Pin One');
+    expect(listed()).toEqual(['One', 'Three', 'Two']);
+    expect(screen.getByRole('button', { name: 'Pin One', pressed: true })).toBeTruthy();
+    follow('Three');
+    type('Title', 'Three!');
+    back();
+    expect(listed()).toEqual(['One', 'Three!', 'Two']);
+    follow('Two');
+    click('button', 'Note options');
+    click('menuitem', 'Pin note');
+    back();
+    expect(listed()).toEqual(['Two', 'One', 'Three!']);
+    expect((await saved()).notes.filter((n) => n.pinned)).toHaveLength(2);
+    follow('Two');
+    click('button', 'Note options');
+    click('menuitem', 'Unpin note');
+    back();
+    expect(listed()[0]).toBe('One');
+  });
+
+  describe('recently deleted', () => {
+    const deleted = () => screen.queryAllByRole('listitem').map((li) => li.querySelector('.note-list__name')?.textContent);
+    beforeEach(() => void vi.spyOn(window, 'confirm').mockReturnValue(true));
+    const deleteOpenNote = () => {
+      click('button', 'Note options');
+      click('menuitem', 'Delete note');
+    };
+
+    it('brings a deleted note back', async () => {
+      await start();
+      await writeNote('Heaps', 'Smallest on top');
+      follow('Heaps');
+      const address = window.location.hash;
+      deleteOpenNote();
+      expect(screen.getByText('No notes here yet')).toBeTruthy();
+      go(address);
+      expect(heading()).toBe('Note deleted');
+      go('#/notes');
+      choose('Recently deleted');
+      expect(heading()).toBe('Recently deleted');
+      expect(deleted()).toEqual(['Heaps']);
+      expect(screen.getByRole('listitem').textContent).toMatch(/Smallest on top.*30 days left/);
+      click('button', 'Restore Heaps');
+      expect(screen.getByRole('status').textContent).toMatch(/Restored “Heaps”/);
+      expect(screen.getByText('Nothing deleted')).toBeTruthy();
+      back();
+      expect(listed()).toEqual(['Heaps']);
+      expect((await saved()).notes[0]).toMatchObject({ title: 'Heaps', deletedAt: null });
+    });
+
+    it('brings a topic back with the notes that went with it, and the others stay deleted', async () => {
+      await start();
+      follow(/^Data structures/);
+      await writeNote('Early');
+      follow('Early');
+      deleteOpenNote();
+      await settle();
+      await writeNote('Trees');
+      await writeNote('Graphs');
+      choose('Delete topic');
+      expect(topics()).not.toContain('Data structures 2');
+      choose('Recently deleted');
+      expect(deleted().sort()).toEqual(['Data structures', 'Early']);
+      expect(screen.getByText(/Topic with 2 notes/)).toBeTruthy();
+      click('button', 'Restore Data structures');
+      expect(deleted()).toEqual(['Early']);
+      back();
+      // In its old place.
+      expect(topics()[2]).toBe('Data structures 2');
+      expect(listed().sort()).toEqual(['Graphs', 'Trees']);
+    });
+
+    it('deletes everything for good, and on its own after 30 days', async () => {
+      await start();
+      await writeNote('One');
+      follow('One');
+      deleteOpenNote();
+      choose('Recently deleted');
+      click('button', 'Delete all for good');
+      expect(screen.getByText('Nothing deleted')).toBeTruthy();
+      expect((await saved()).notes).toEqual([]);
+      cleanup();
+      await repository().notes.save([{ ...createNote('leetcode', 1), title: 'Old', deletedAt: 1 }]);
+      go('#/notes/deleted');
+      await start();
+      expect(screen.getByText('Nothing deleted')).toBeTruthy();
+      expect((await saved()).notes).toEqual([]);
+    });
+
+    it('moves topics around a deleted one', async () => {
+      await start();
+      follow(/^Data structures/);
+      choose('Delete topic');
+      click('button', 'System design options');
+      click('menuitem', 'Move up');
+      expect(topics().slice(1)).toEqual(['LeetCode 0', 'System design 0', 'AI-assisted coding 0']);
+    });
+  });
+
+  describe('templates', () => {
+    const offered = () =>
+      within(screen.getByRole('group', { name: 'Start with' })).getAllByRole('button').map((b) => b.textContent);
+
+    it('starts a note from a template, which can be swapped until you write', async () => {
+      await start();
+      follow(/^System design/);
+      click('button', 'New note');
+      expect(offered()).toEqual(['System design', 'Data structure', 'Pattern', 'AI workflow']);
+      const box = await screen.findByRole('textbox', { name: 'Note' });
+      click('button', 'System design');
+      expect(within(box).getByRole('heading', { name: 'Trade-offs' })).toBeTruthy();
+      expect(within(box).getByText('Requests per second').closest('td')).toBeTruthy();
+      click('button', 'Data structure');
+      expect(screen.getByRole('button', { name: 'Data structure', pressed: true })).toBeTruthy();
+      expect(within(box).queryByRole('heading', { name: 'Trade-offs' })).toBeNull();
+      expect(within(box).getByRole('heading', { name: 'Pitfalls' })).toBeTruthy();
+      // Pressing it again takes it back.
+      click('button', 'Data structure');
+      expect(box.textContent).toBe('');
+      click('button', 'Pattern');
+      await write('Two ends move inward. ');
+      expect(screen.queryByRole('group', { name: 'Start with' })).toBeNull();
+      type('Title', 'Two pointers');
+      expect((await saved()).notes[0].body).toMatch(/The idea[^]*Common mistakes/);
+    });
+
+    it('removes a note left with nothing but its template', async () => {
+      await start();
+      click('button', 'New note');
+      click('button', 'Pattern');
+      back();
+      expect((await saved()).notes).toEqual([]);
+    });
+
+    it('saves a note as a template, then edits and deletes it', async () => {
+      await start();
+      click('button', 'New note');
+      type('Title', 'Graph notes');
+      await write('<h2>Edges</h2>');
+      click('button', 'Note options');
+      click('menuitem', 'Save as template');
+      const dialog = within(screen.getByRole('dialog', { name: 'Save as template' }));
+      expect((dialog.getByRole('textbox') as HTMLInputElement).value).toBe('Graph notes');
+      fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Graph' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      expect(screen.getByRole('status').textContent).toMatch(/template/);
+      expect((await saved()).templates).toHaveLength(5);
+
+      back();
+      choose('Edit templates');
+      expect(heading()).toBe('Templates');
+      follow('Graph');
+      expect(field('Name').value).toBe('Graph');
+      type('Name', 'Graphs');
+      const box = await screen.findByRole('textbox', { name: 'Template' });
+      act(() => void (box as unknown as { editor: Editor }).editor.commands.setContent('<h2>Nodes</h2>'));
+      go('#/notes');
+      // Notes made before keep their text.
+      expect((await saved()).notes[0].body).toBe('Edges');
+      click('button', 'New note');
+      expect(offered()).toContain('Graphs');
+      click('button', 'Graphs');
+      expect((await screen.findByRole('textbox', { name: 'Note' })).textContent).toBe('Nodes');
+
+      go('#/notes/templates');
+      follow('Graphs');
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      click('button', 'Template options');
+      click('menuitem', 'Delete template');
+      expect(heading()).toBe('Templates');
+      expect(screen.queryByRole('link', { name: 'Graphs' })).toBeNull();
+      expect((await saved()).templates).toHaveLength(4);
+    });
+
+    it('keeps no template that was left empty', async () => {
+      await start();
+      go('#/notes/templates');
+      click('button', 'New template');
+      expect(document.activeElement).toBe(field('Name'));
+      back();
+      expect((await saved()).templates).toHaveLength(4);
+    });
   });
 });

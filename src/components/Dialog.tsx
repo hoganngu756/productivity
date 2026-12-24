@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useRef, type FormEvent, type ReactNode } from 'react';
+import { useId, type FormEvent, type ReactNode } from 'react';
+import { useModal } from './useModal';
 
 interface Props {
   title: string;
@@ -11,27 +12,13 @@ interface Props {
 
 /** A modal form. Escape and Cancel close it; focus goes back to where it was. */
 export function Dialog({ title, submitLabel, submitDisabled, onSubmit, onCancel, children }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  useLayoutEffect(() => {
-    const el = dialog.current!;
-    const before = document.activeElement;
-    el.showModal();
-    return () => {
-      el.close();
-      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
-    };
-  }, []);
 
   return (
     <dialog
-      ref={dialog}
+      {...useModal(onCancel)}
       className="dialog"
       aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault();
-        onCancel();
-      }}
     >
       <form
         noValidate

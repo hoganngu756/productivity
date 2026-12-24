@@ -1,26 +1,32 @@
 import { useRef, useState } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { Menu } from '../../../components/Menu';
+import { LinkedFrom } from '../../../components/LinkedFrom';
 import { RichTextField } from '../../../components/richText/RichTextField';
 import { formatEdited } from '../../../lib/edited';
+import { pageKey } from '../../../lib/pages';
 import { useNow } from '../../../lib/useNow';
-import { isEmpty, noteTitle, type Note, type Topic } from '../logic/note';
+import { noteTitle, type Note, type Topic } from '../logic/note';
+import { blankContent, isBlank, isUnstarted, sortTemplates, templateName, usesTemplate, type Template } from '../logic/template';
 
 interface Props {
   note: Note;
   /** In display order. */
   topics: Topic[];
+  templates: Template[];
   back: { href: string; label: string };
   /** False when the browser refused to store the latest changes. */
   saved: boolean;
-  onChange: (patch: Partial<Pick<Note, 'title' | 'body' | 'doc' | 'topicId'>>) => void;
+  onChange: (patch: Partial<Pick<Note, 'title' | 'body' | 'doc' | 'topicId' | 'pinned'>>) => void;
+  onSaveAsTemplate: () => void;
   onDelete: () => void;
 }
 
 /** One note. Render with key={note.id}. */
-export function NotePage({ note, topics, back, saved, onChange, onDelete }: Props) {
+export function NotePage({ note, topics, templates, back, saved, onChange, onSaveAsTemplate, onDelete }: Props) {
+  const page = pageKey({ kind: 'note', id: note.id });
   const root = useRef<HTMLElement>(null);
-  const [isNew] = useState(isEmpty(note));
+  const [isNew] = useState(!note.title.trim() && isBlank(note));
   const now = Math.max(useNow(), note.updatedAt);
   const hasTopic = topics.some((t) => t.id === note.topicId);
 
@@ -31,11 +37,13 @@ export function NotePage({ note, topics, back, saved, onChange, onDelete }: Prop
         <Menu
           label="Note options"
           items={[
+            { label: note.pinned ? 'Unpin note' : 'Pin note', onSelect: () => onChange({ pinned: !note.pinned }) },
+            { label: 'Save as template', onSelect: onSaveAsTemplate, disabled: isBlank(note) },
             {
               label: 'Delete note',
               danger: true,
               onSelect: () => {
-                if (window.confirm(`Delete "${noteTitle(note)}"?`)) onDelete();
+                if (window.confirm(`Delete "${noteTitle(note)}"? You can restore it for 30 days.`)) onDelete();
               },
             },
           ]}
@@ -71,13 +79,37 @@ export function NotePage({ note, topics, back, saved, onChange, onDelete }: Prop
         </label>
       </div>
 
+      {/* Until you write something, one template can be swapped for another. */}
+      {templates.length > 0 && isUnstarted(note, templates) && (
+        <div className="template-choice" role="group" aria-label="Start with">
+          <span aria-hidden="true">Start with</span>
+          {sortTemplates(templates, note.topicId).map((t) => {
+            const used = !isBlank(note) && usesTemplate(note, t);
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className="button"
+                aria-pressed={used}
+                onClick={() => onChange(used ? blankContent : { body: t.body, doc: t.doc })}
+              >
+                {templateName(t)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <RichTextField
         label="Note"
         text={note.body}
         doc={note.doc}
         oldFormat="markdown"
+        page={page}
         onChange={({ text, doc }) => onChange({ body: text, doc })}
       />
+
+      <LinkedFrom page={page} />
 
       <p className="page__saved">
         {saved ? 'Saved' : 'Not saved'}, last edited {formatEdited(note.updatedAt, now)}

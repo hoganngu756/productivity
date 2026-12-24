@@ -1,4 +1,6 @@
-import { useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { withEdit } from '../../../lib/sync';
+import { dropExpired, isLive, mergeLive } from '../../../lib/trash';
 import { useSyncedList } from '../../../lib/useSyncedList';
 import { applyPatch, createProblem, type Language, type ParsedInput, type Problem, type ProblemPatch } from '../logic/problem';
 import type { LeetCodeData, LeetCodeRepository } from '../services/repository';
@@ -18,7 +20,7 @@ export function useProblems({ initial, repository }: UseProblemsOptions) {
     }),
     [repository],
   );
-  const { items, latest, change, saveFailed, retrySave } = useSyncedList(initial.problems, store);
+  const { items, latest: latestAll, change, saveFailed, retrySave } = useSyncedList(initial.problems, store);
   const lastLanguage = useRef(initial.language);
 
   const actions = useMemo(
@@ -36,13 +38,33 @@ export function useProblems({ initial, repository }: UseProblemsOptions) {
         lastLanguage.current = language;
         void repository.saveLanguage(language);
       },
-      replaceAll: (next: Problem[]) => change(() => next),
+      /** Adds those from a backup. */
+      merge: (problems: Problem[]) => change((mine) => mergeLive(mine, problems)),
       remove(id: string) {
-        change((ps) => ps.filter((p) => p.id !== id));
+        change((ps) => ps.map((p) => (p.id === id ? withEdit(p, { deletedAt: Date.now() }) : p)));
       },
+      restore(id: string) {
+        change((ps) => ps.map((p) => (p.id === id ? withEdit(p, { deletedAt: null }) : p)));
+      },
+      /** Erases everything that was deleted. */
+      emptyDeleted: () => change((ps) => ps.filter(isLive)),
     }),
     [repository, change],
   );
 
-  return { problems: items, latest, actions, saveFailed, retrySave };
+  useEffect(() => {
+    if (dropExpired(latestAll()) !== latestAll()) change((ps) => dropExpired(ps));
+  }, [latestAll, change]);
+
+  /** Without what was deleted. */
+  const latest = useCallback(() => latestAll().filter(isLive), [latestAll]);
+  const problems = useMemo(() => items.filter(isLive), [items]);
+  const deleted = useMemo(() => items.filter((p) => !isLive(p)), [items]);
+
+  return useMemo(
+    () => ({ problems, deleted, latest, actions, saveFailed, retrySave }),
+    [problems, deleted, latest, actions, saveFailed, retrySave],
+  );
 }
+
+export type ProblemsData = ReturnType<typeof useProblems>;

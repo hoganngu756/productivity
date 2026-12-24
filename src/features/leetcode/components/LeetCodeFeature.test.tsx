@@ -3,15 +3,18 @@ import type { Editor } from '@tiptap/core';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../../lib/storage';
-import { createBackup } from '../logic/backup';
+import { useProblems, type UseProblemsOptions } from '../hooks/useProblems';
+import { createProblem } from '../logic/problem';
 import { createLeetCodeRepository } from '../services/repository';
 import { LeetCodeFeature } from './LeetCodeFeature';
+
+const Feature = (props: UseProblemsOptions) => <LeetCodeFeature data={useProblems(props)} />;
 
 async function setup() {
   const storage = createMemoryAdapter();
   const repository = createLeetCodeRepository(storage);
   const initial = await repository.load();
-  render(<LeetCodeFeature initial={initial} repository={repository} />);
+  render(<Feature initial={initial} repository={repository} />);
   // Saving takes a moment; read what's stored once it's done.
   const load = async () => {
     await act(() => new Promise((r) => setTimeout(r, 5)));
@@ -180,8 +183,73 @@ describe('LeetCodeFeature', () => {
     expect(heading()).toBe('Two Sum');
     choose('Problem options', 'Delete problem');
     expect(heading()).toBe('Problems');
-    expect((await repository.load()).problems).toEqual([]);
+    expect((await repository.load()).problems.filter((p) => p.deletedAt === null)).toEqual([]);
     confirm.mockRestore();
+  });
+
+  describe('recently deleted', () => {
+    const deleteOpen = () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      choose('Problem options', 'Delete problem');
+      confirm.mockRestore();
+    };
+    const goHash = (hash: string) =>
+      act(() => {
+        window.location.hash = hash;
+        window.dispatchEvent(new Event('hashchange'));
+      });
+
+    it('brings a deleted problem back, from the list or its old address', async () => {
+      const { repository } = await setup();
+      addProblem('Two Sum');
+      const address = window.location.hash;
+      type('Tags', 'array');
+      deleteOpen();
+      expect(screen.getByText('Track your first problem')).toBeTruthy();
+      choose('List options', 'Recently deleted');
+      expect(heading()).toBe('Recently deleted');
+      expect(screen.getByRole('listitem').textContent).toMatch(/Two Sum.*30 days left/);
+      click('button', 'Restore Two Sum');
+      expect(screen.getByRole('status').textContent).toMatch(/Restored “Two Sum”/);
+      expect(screen.getByText('Nothing deleted')).toBeTruthy();
+      back();
+      expect(rows()).toEqual(['Two Sum']);
+      expect((await repository.load()).problems[0]).toMatchObject({ tags: ['array'], deletedAt: null });
+
+      open('Two Sum');
+      deleteOpen();
+      goHash(address);
+      expect(heading()).toBe('Problem deleted');
+      click('button', 'Restore problem');
+      expect(heading()).toBe('Two Sum');
+    });
+
+    it('restores a deleted problem instead of adding it a second time', async () => {
+      const { repository } = await setup();
+      addProblem('https://leetcode.com/problems/two-sum/');
+      type('Tags', 'array');
+      deleteOpen();
+      addProblem('https://leetcode.com/problems/two-sum/');
+      expect(screen.getByRole('status').textContent).toMatch(/deleted.*restored/);
+      expect(field('Tags').value).toBe('array');
+      expect((await repository.load()).problems).toHaveLength(1);
+    });
+
+    it('deletes for good when asked, and after 30 days', async () => {
+      const { repository } = await setup();
+      addProblem('Two Sum');
+      deleteOpen();
+      choose('List options', 'Recently deleted');
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      click('button', 'Delete all for good');
+      confirm.mockRestore();
+      expect((await repository.load()).problems).toEqual([]);
+      cleanup();
+      const old = { ...createProblem({ title: 'Old', url: '', number: null }, 1), deletedAt: 1 };
+      await repository.saveProblems([old]);
+      render(<Feature initial={await repository.load()} repository={repository} />);
+      expect((await repository.load()).problems).toEqual([]);
+    });
   });
 
   it('says so when the address leads to a problem that is gone', async () => {
@@ -286,7 +354,7 @@ describe('LeetCodeFeature', () => {
   it('says when changes could not be saved, and recovers', async () => {
     const repository = createLeetCodeRepository(createMemoryAdapter());
     const save = vi.spyOn(repository, 'saveProblems').mockResolvedValue(false);
-    render(<LeetCodeFeature initial={await repository.load()} repository={repository} />);
+    render(<Feature initial={await repository.load()} repository={repository} />);
     addProblem('Two Sum');
     expect((await screen.findByRole('alert')).textContent).toMatch(/aren’t saved/);
     expect(screen.getByText(/^Not saved/)).toBeTruthy();
@@ -297,25 +365,5 @@ describe('LeetCodeFeature', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(screen.getByText(/^Saved/)).toBeTruthy();
     expect((await repository.load()).problems).toHaveLength(1);
-  });
-
-  it('imports a backup, and leaves everything alone if the file is wrong', async () => {
-    const { repository } = await setup();
-    addProblem('Two Sum');
-    back();
-    const [mine] = (await repository.load()).problems;
-    const pickFile = (text: string) =>
-      fireEvent.change(screen.getByLabelText('Backup file'), { target: { files: [new File([text], 'b.json')] } });
-
-    pickFile('{"hello": 1}');
-    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/isn’t a LeetCode backup/));
-    expect((await repository.load()).problems).toEqual([mine]);
-
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    pickFile(createBackup([{ ...mine, tags: ['array'], updatedAt: mine.updatedAt + 60_000 }]));
-    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/1 replaced/));
-    open('Two Sum');
-    expect(field('Tags').value).toBe('array');
-    confirm.mockRestore();
   });
 });

@@ -3,8 +3,11 @@ import type { Editor } from '@tiptap/core';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createLocalStorageAdapter } from '../../../lib/storage';
+import { useProblems, type UseProblemsOptions } from '../hooks/useProblems';
 import { createLeetCodeRepository } from '../services/repository';
 import { LeetCodeFeature } from './LeetCodeFeature';
+
+const Feature = (props: UseProblemsOptions) => <LeetCodeFeature data={useProblems(props)} />;
 
 const KEY = 'productivity:leetcode.problems';
 const repository = () => createLeetCodeRepository(createLocalStorageAdapter());
@@ -18,7 +21,7 @@ afterEach(cleanup);
 /** Its own state and repository over the shared localStorage, like a real tab. */
 async function openTab() {
   const repo = repository();
-  const { container } = render(<LeetCodeFeature initial={await repo.load()} repository={repo} />);
+  const { container } = render(<Feature initial={await repo.load()} repository={repo} />);
   return within(container);
 }
 type Tab = Awaited<ReturnType<typeof openTab>>;

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { STARTER_TOPICS, createNote, createTopic, filterNotes, isEmpty, moveTopic, noteTitle, sanitizeNotes, sanitizeTopics, sortTopics, type Note } from './note';
+import { STARTER_TOPICS, createNote, createTopic, filterNotes, moveTopic, noteTitle, sanitizeNotes, sanitizeTopics, sortTopics, type Note } from './note';
+import { isBlank } from './template';
 
 const note = (patch: Partial<Note>): Note => ({ ...createNote('leetcode', 1000), ...patch });
 const titles = (notes: Note[]) => notes.map((n) => n.title);
@@ -30,9 +31,9 @@ it('calls a note without a title Untitled', () => {
 });
 
 it('drops damaged entries from storage and fills in missing fields', () => {
-  expect(sanitizeTopics([{ id: 'a', name: 'A' }, { id: 1 }, null])).toEqual([{ id: 'a', name: 'A', position: 0, createdAt: 0, updatedAt: 0 }]);
+  expect(sanitizeTopics([{ id: 'a', name: 'A' }, { id: 1 }, null])).toEqual([{ id: 'a', name: 'A', position: 0, deletedAt: null, createdAt: 0, updatedAt: 0 }]);
   expect(sanitizeNotes([{ id: 'n', title: 'N' }, 'x', { title: 'no id' }])).toEqual([
-    { id: 'n', topicId: '', title: 'N', body: '', doc: null, createdAt: 0, updatedAt: 0 },
+    { id: 'n', topicId: '', title: 'N', pinned: false, body: '', doc: null, deletedAt: null, createdAt: 0, updatedAt: 0 },
   ]);
   expect(sanitizeNotes('nope')).toEqual([]);
 });
@@ -67,7 +68,7 @@ it('keeps the order of topics saved before they could be moved', () => {
 
 it('knows an empty note from one holding only a table or line', () => {
   const doc = (...content: unknown[]) => ({ type: 'doc' as const, content });
-  expect(isEmpty(note({}))).toBe(true);
-  expect(isEmpty(note({ doc: doc({ type: 'paragraph' }) }))).toBe(true);
-  expect(isEmpty(note({ doc: doc({ type: 'horizontalRule' }) }))).toBe(false);
+  expect(isBlank(note({}))).toBe(true);
+  expect(isBlank(note({ doc: doc({ type: 'paragraph' }) }))).toBe(true);
+  expect(isBlank(note({ doc: doc({ type: 'horizontalRule' }) }))).toBe(false);
 });

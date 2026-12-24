@@ -35,7 +35,48 @@ function decorate(doc: Node): DecorationSet {
   return DecorationSet.create(doc, decorations);
 }
 
-/** Colors code blocks like the code editor does. Only for display; nothing is added to the text. */
+const svg = (path: string) =>
+  `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="${path}" /></svg>`;
+const COPY = svg('M7.5 7.5h9v9h-9zM12.5 7.5v-4h-9v9h4');
+const DONE = svg('m4 10.5 4 4 8-9');
+
+/** The block with a button that copies its code. */
+function codeBlockView() {
+  const dom = document.createElement('pre');
+  const contentDOM = document.createElement('code');
+  const button = document.createElement('button');
+  let timer = 0;
+  const show = (label: string, icon: string) => {
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.innerHTML = icon;
+  };
+  show('Copy code', COPY);
+  button.type = 'button';
+  button.contentEditable = 'false';
+  // Leaves the cursor where it is.
+  button.addEventListener('mousedown', (e) => e.preventDefault());
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(contentDOM.textContent ?? '');
+      show('Copied', DONE);
+    } catch {
+      show('Couldn’t copy', COPY);
+    }
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => show('Copy code', COPY), 2000);
+  });
+  dom.append(button, contentDOM);
+  return {
+    dom,
+    contentDOM,
+    ignoreMutation: (mutation: { target: globalThis.Node }) => button.contains(mutation.target),
+    stopEvent: (e: Event) => button.contains(e.target as globalThis.Node),
+    destroy: () => window.clearTimeout(timer),
+  };
+}
+
+/** Colors code blocks like the code editor does, and adds a copy button. Only for display; nothing is added to the text. */
 export const CodeColors = Extension.create({
   name: 'codeColors',
   addProseMirrorPlugins() {
@@ -47,7 +88,7 @@ export const CodeColors = Extension.create({
           init: (_, { doc }) => decorate(doc),
           apply: (tr, old) => (tr.docChanged ? decorate(tr.doc) : old),
         },
-        props: { decorations: (state) => key.getState(state) },
+        props: { decorations: (state) => key.getState(state), nodeViews: { codeBlock: codeBlockView } },
       }),
     ];
   },

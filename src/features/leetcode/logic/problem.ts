@@ -1,7 +1,9 @@
 import { newId } from '../../../lib/id';
 import { LANGUAGES, LANGUAGE_LABELS, type Language } from '../../../lib/languages';
+import { linksIn, type Page } from '../../../lib/pages';
 import { sanitizeDoc, type RichDoc } from '../../../lib/richDoc';
 import { withEdit } from '../../../lib/sync';
+import { isLive, type Deletable } from '../../../lib/trash';
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -33,7 +35,7 @@ export interface Solution {
   language: Language;
 }
 
-export interface Problem {
+export interface Problem extends Deletable {
   id: string;
   /** LeetCode's problem number, if known. */
   number: number | null;
@@ -53,7 +55,7 @@ export interface Problem {
   updatedAt: number;
 }
 
-export type ProblemPatch = Partial<Omit<Problem, 'id' | 'createdAt' | 'updatedAt'>>;
+export type ProblemPatch = Partial<Omit<Problem, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>>;
 
 const isDifficulty = (v: unknown): v is Difficulty => DIFFICULTIES.includes(v as Difficulty);
 const isLanguage = (v: unknown): v is Language => LANGUAGES.includes(v as Language);
@@ -120,6 +122,15 @@ export function findExisting(problems: readonly Problem[], fields: ParsedInput):
 /** What to call a problem in the UI, even when its title has been cleared. */
 export const displayTitle = (problem: Problem) => problem.title.trim() || 'Untitled';
 
+/** What the rest of the app can link to. */
+export const problemPages = (problems: readonly Problem[]): Page[] =>
+  problems.filter(isLive).map((p) => ({
+    kind: 'problem',
+    id: p.id,
+    title: p.number != null && p.title.trim() ? `${p.number}. ${p.title}` : p.title,
+    links: linksIn(p.notesDoc),
+  }));
+
 /** Names suggested for new solutions, in order. */
 const SOLUTION_NAMES = ['Brute force', 'Better', 'Optimal'];
 
@@ -166,6 +177,7 @@ export function createProblem(fields: ParsedInput, now = Date.now(), language = 
     notes: '',
     notesDoc: null,
     solutions: [createSolution(SOLUTION_NAMES[0], language)],
+    deletedAt: null,
     createdAt: now,
     updatedAt: now,
   };
@@ -224,6 +236,7 @@ export function sanitizeProblems(raw: unknown): Problem[] {
         notes: typeof p.notes === 'string' ? p.notes : '',
         notesDoc: sanitizeDoc(p.notesDoc),
         solutions: sanitizeSolutions(p),
+        deletedAt: typeof p.deletedAt === 'number' && Number.isFinite(p.deletedAt) ? p.deletedAt : null,
         createdAt,
         updatedAt: typeof p.updatedAt === 'number' ? p.updatedAt : createdAt,
       },

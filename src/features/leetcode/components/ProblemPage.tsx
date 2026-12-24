@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { LinkedFrom } from '../../../components/LinkedFrom';
 import { Menu } from '../../../components/Menu';
 import { RichTextField } from '../../../components/richText/RichTextField';
 import { Tabs, tabPanelProps } from '../../../components/Tabs';
 import { formatEdited } from '../../../lib/edited';
+import { pageKey } from '../../../lib/pages';
 import { useNow } from '../../../lib/useNow';
 import {
   DIFFICULTIES,
@@ -34,6 +36,7 @@ type Tab = 'notes' | 'solutions';
 
 /** One problem: its properties, then notes or solutions. Render with key={problem.id}. */
 export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDelete }: Props) {
+  const page = pageKey({ kind: 'problem', id: problem.id });
   const [tab, setTab] = useState<Tab>('notes');
   // Mounted on first visit and then kept, so the chosen solution and its undo history survive a look at the notes.
   const [solutionsVisited, setSolutionsVisited] = useState(false);
@@ -77,7 +80,7 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
                 label: 'Delete problem',
                 danger: true,
                 onSelect: () => {
-                  if (window.confirm(`Delete "${displayTitle(problem)}" with its notes and solutions?`)) onDelete();
+                  if (window.confirm(`Delete "${displayTitle(problem)}" with its notes and solutions? You can restore it for 30 days.`)) onDelete();
                 },
               },
             ]}
@@ -136,6 +139,7 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
           placeholder="The key insight, what tripped you up, what to remember"
           text={problem.notes}
           doc={problem.notesDoc}
+          page={page}
           onChange={({ text, doc }) => onChange({ notes: text, notesDoc: doc })}
         />
       </div>
@@ -148,6 +152,8 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
           />
         )}
       </div>
+
+      <LinkedFrom page={page} />
 
       <p className="page__saved">
         {saved ? 'Saved' : 'Not saved'}, last edited {formatEdited(problem.updatedAt, now)}

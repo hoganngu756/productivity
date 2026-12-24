@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { useButtonSounds, useSpaceToToggle, useTimer, type UseTimerOptions } from '../hooks/useTimer';
+import { useCallback, useImperativeHandle, useState, type Ref } from 'react';
+import { useButtonSounds, useSpaceToToggle, useTimer, type TimerHandle, type UseTimerOptions } from '../hooks/useTimer';
 import { playClick } from '../services/chime';
 import { formatClock } from '../logic/title';
 import { PhaseTabs } from './PhaseTabs';
@@ -18,10 +18,12 @@ function isToday(epochMs: number) {
 interface Props extends UseTimerOptions {
   /** False while another view is showing: the timer keeps running, but Space no longer toggles it. */
   active?: boolean;
+  handleRef?: Ref<TimerHandle>;
 }
 
-export function TimerFeature({ active = true, ...props }: Props) {
-  const { settings, state, sessions, remainingMs, title, actions } = useTimer(props);
+export function TimerFeature({ active = true, handleRef, ...props }: Props) {
+  const { settings, state, sessions, remainingMs, title, actions, handle } = useTimer(props);
+  useImperativeHandle(handleRef, () => handle, [handle]);
   const [showSettings, setShowSettings] = useState(false);
   useButtonSounds(settings.buttonSounds);
   // Space acts as the Start/Pause button, so it clicks too.

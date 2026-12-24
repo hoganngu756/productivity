@@ -37,6 +37,17 @@ function isSessionRecord(value: unknown): value is SessionRecord {
   return !!r && isPhase(r.phase) && typeof r.completedAt === 'number' && typeof r.durationMs === 'number';
 }
 
+export const sanitizeSessions = (raw: unknown): SessionRecord[] => (Array.isArray(raw) ? raw.filter(isSessionRecord) : []);
+
+/** Adds sessions from a backup, oldest first. `added` counts those that weren't here and still fit in the log. */
+export function mergeSessions(mine: readonly SessionRecord[], theirs: readonly SessionRecord[]) {
+  const key = (s: SessionRecord) => `${s.phase} ${s.completedAt}`;
+  const known = new Set(mine.map(key));
+  const all = new Map([...theirs, ...mine].map((s) => [key(s), s]));
+  const sessions = [...all.values()].sort((a, b) => a.completedAt - b.completedAt).slice(-MAX_SESSIONS);
+  return { sessions, added: sessions.filter((s) => !known.has(key(s))).length };
+}
+
 export function createTimerRepository(storage: StorageAdapter): TimerRepository {
   return {
     async load() {
@@ -49,7 +60,7 @@ export function createTimerRepository(storage: StorageAdapter): TimerRepository 
       return {
         settings,
         state: restoreTimerState(rawState, settings),
-        sessions: Array.isArray(rawSessions) ? rawSessions.filter(isSessionRecord) : [],
+        sessions: sanitizeSessions(rawSessions),
       };
     },
     saveSettings: (settings) => storage.set(KEYS.settings, settings),

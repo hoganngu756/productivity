@@ -1,68 +1,59 @@
 import { useState } from 'react';
 import { BackLink } from '../../../components/BackLink';
+import { DeletedList } from '../../../components/DeletedList';
 import { Menu } from '../../../components/Menu';
 import { SaveAlert } from '../../../components/SaveAlert';
-import { useFilePicker } from '../../../components/useFilePicker';
-import { download } from '../../../lib/download';
+import { useBackup } from '../../../components/useBackup';
 import { useNotice } from '../../../lib/useNotice';
 import { useScreens } from '../../../lib/useScreens';
 import { LIST_HREF, useOpenProblem } from '../hooks/useOpenProblem';
-import { useProblems, type UseProblemsOptions } from '../hooks/useProblems';
-import { backupFileName, createBackup, mergeBackup, readBackup } from '../logic/backup';
+import type { ProblemsData } from '../hooks/useProblems';
 import { EMPTY_FILTER, displayTitle, findExisting, type ParsedInput, type ProblemFilter, type Sort } from '../logic/problem';
 import { AddProblemDialog } from './AddProblemDialog';
 import { ProblemList } from './ProblemList';
 import { ProblemPage } from './ProblemPage';
 
-const count = (n: number) => `${n} ${n === 1 ? 'problem' : 'problems'}`;
+const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** Two screens: the list of problems, and one problem's page. The address says which. */
-export function LeetCodeFeature(props: UseProblemsOptions) {
-  const { problems, latest, actions, saveFailed, retrySave } = useProblems(props);
-  const [openId, goTo] = useOpenProblem();
+export function LeetCodeFeature({ data }: { data: ProblemsData }) {
+  const { problems, deleted, actions, saveFailed, retrySave } = data;
+  const { openId, onDeleted, goTo, goToDeleted } = useOpenProblem();
+  /** Null is the list. */
+  const screen = onDeleted ? 'deleted' : openId;
   const problem = problems.find((p) => p.id === openId);
+  const deletedProblem = deleted.find((p) => p.id === openId);
   // Kept here so the list looks the same when you come back to it.
   const [filter, setFilter] = useState<ProblemFilter>(EMPTY_FILTER);
   const [sort, setSort] = useState<Sort>({ column: 'number', descending: false });
   const [adding, setAdding] = useState(false);
 
-  const [notice, setNotice] = useNotice(openId);
-  const { root, rememberScroll } = useScreens(openId);
+  const [notice, setNotice] = useNotice(screen);
+  const { root, rememberScroll } = useScreens(screen);
 
   const add = (fields: ParsedInput) => {
     const existing = findExisting(problems, fields);
-    const { id } = existing ?? actions.add(fields);
+    // Adding it afresh would leave its notes behind.
+    const before = existing ? undefined : findExisting(deleted, fields);
+    if (before) actions.restore(before.id);
+    const { id } = existing ?? before ?? actions.add(fields);
     setAdding(false);
     rememberScroll();
     goTo(id);
     if (existing) setNotice(`You already track “${displayTitle(existing)}”, so it was opened instead.`, id);
+    if (before) setNotice(`You deleted “${displayTitle(before)}” before, so it was restored with its notes and solutions.`, id);
   };
 
-  const exportBackup = () => {
-    download(backupFileName(), createBackup(problems));
-    setNotice(`Exported ${count(problems.length)} to your downloads.`);
-  };
+  /** For when the button that was pressed is gone. */
+  const focusHeading = () => root.current?.querySelector('h1')?.focus({ preventScroll: true });
 
-  const filePicker = useFilePicker('Backup file', (text) => {
-    const backup = readBackup(text);
-    if ('error' in backup) return setNotice(`${backup.error} Nothing was changed.`);
-
-    const merge = mergeBackup(latest(), backup.problems);
-    const skipped = backup.skipped > 0 ? ` ${count(backup.skipped)} in the file couldn’t be read.` : '';
-    if (merge.added + merge.updated === 0) {
-      return setNotice(`Nothing to import: you already have everything in that backup.${skipped}`);
-    }
-    const summary = `${count(merge.added)} added, ${merge.updated} replaced by a newer copy, ${merge.unchanged} already up to date.`;
-    if (merge.updated > 0 && !window.confirm(`Import this backup?\n\n${summary}`)) return;
-    actions.replaceAll(merge.problems);
-    setNotice(`Imported: ${summary}${skipped}`);
-  });
+  const { exportBackup, importBackup, input: backupInput } = useBackup((text) => setNotice(text, screen));
 
   return (
-    <div ref={root} className="page" data-width={openId === null ? 'wide' : 'reading'}>
+    <div ref={root} className="page" data-width={screen === null ? 'wide' : 'reading'}>
       {saveFailed && <SaveAlert onExport={exportBackup} onRetry={() => void retrySave()} />}
-      {openId !== null && <BackLink href={LIST_HREF}>Problems</BackLink>}
-      {openId === null && (
+      {screen !== null && <BackLink href={LIST_HREF}>Problems</BackLink>}
+      {screen === null && (
         <header className="page-head">
           <h1 tabIndex={-1}>Problems</h1>
           <div className="page-head__actions">
@@ -72,11 +63,12 @@ export function LeetCodeFeature(props: UseProblemsOptions) {
             <Menu
               label="List options"
               items={[
-                { label: 'Export backup', onSelect: exportBackup, disabled: problems.length === 0 },
-                { label: 'Import backup', onSelect: () => filePicker.open() },
+                { label: 'Export backup', onSelect: exportBackup },
+                { label: 'Import backup', onSelect: importBackup },
+                { label: 'Recently deleted', onSelect: goToDeleted },
               ]}
             />
-            {filePicker.input}
+            {backupInput}
           </div>
         </header>
       )}
@@ -84,7 +76,7 @@ export function LeetCodeFeature(props: UseProblemsOptions) {
         {notice}
       </p>
 
-      {openId === null && problems.length > 0 && (
+      {screen === null && problems.length > 0 && (
         <ProblemList
           problems={problems}
           filter={filter}
@@ -94,11 +86,31 @@ export function LeetCodeFeature(props: UseProblemsOptions) {
           onOpen={rememberScroll}
         />
       )}
-      {openId === null && problems.length === 0 && (
+      {screen === null && problems.length === 0 && (
         <div className="page__empty">
           <h2>Track your first problem</h2>
           <p>Add one with its LeetCode link, then keep your notes and solutions on its page.</p>
         </div>
+      )}
+      {onDeleted && (
+        <DeletedList
+          what="Problems"
+          rows={deleted.map((p) => ({
+            item: p,
+            name: displayTitle(p),
+            detail: count(p.solutions.length, 'solution'),
+            text: p.notes.split('\n')[0],
+            restore: () => {
+              actions.restore(p.id);
+              setNotice(`Restored “${displayTitle(p)}”.`, screen);
+              focusHeading();
+            },
+          }))}
+          onEmpty={() => {
+            actions.emptyDeleted();
+            focusHeading();
+          }}
+        />
       )}
       {problem && (
         <ProblemPage
@@ -115,8 +127,13 @@ export function LeetCodeFeature(props: UseProblemsOptions) {
       )}
       {openId !== null && !problem && (
         <div className="page__empty">
-          <h1 tabIndex={-1}>Problem not found</h1>
-          <p>This problem is no longer in your list.</p>
+          <h1 tabIndex={-1}>{deletedProblem ? 'Problem deleted' : 'Problem not found'}</h1>
+          <p>{deletedProblem ? `“${displayTitle(deletedProblem)}” was deleted.` : 'This problem is no longer in your list.'}</p>
+          {deletedProblem && (
+            <button type="button" className="button" onClick={() => actions.restore(deletedProblem.id)}>
+              Restore problem
+            </button>
+          )}
         </div>
       )}
       {adding && <AddProblemDialog onAdd={add} onCancel={() => setAdding(false)} />}

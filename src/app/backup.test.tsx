@@ -1,0 +1,200 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createLeetCodeRepository } from '../features/leetcode';
+import { createNotesRepository } from '../features/notes';
+import { createTimerRepository } from '../features/timer';
+import { download } from '../lib/download';
+import { createImageStore, createMemoryRecords } from '../lib/images';
+import { createMemoryAdapter } from '../lib/storage';
+import { App } from './App';
+
+vi.mock('../lib/download', () => ({ download: vi.fn() }));
+beforeEach(() => history.replaceState(null, '', '#/timer'));
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+});
+
+const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+const doc = (...ids: string[]) => ({
+  type: 'doc',
+  content: [paragraph('Hi'), ...ids.map((id) => ({ type: 'picture', attrs: { id } })), { type: 'paragraph' }],
+});
+const NOTE = { id: 'n', topicId: 'leetcode', title: 'Heaps', body: 'Hi', doc: doc('pic'), createdAt: 1, updatedAt: 5 };
+const PROBLEM = { id: 'p', title: 'Two Sum', number: 1, notesDoc: doc('pic2'), createdAt: 1, updatedAt: 5 };
+const SESSION = { phase: 'focus', completedAt: 1000, durationMs: 60_000 };
+
+async function start(data: Record<string, unknown> = {}, pictures: Record<string, string> = {}) {
+  const storage = createMemoryAdapter();
+  for (const [key, value] of Object.entries(data)) await storage.set(key, value);
+  const images = createImageStore(createMemoryRecords());
+  for (const [id, text] of Object.entries(pictures)) await images.put(id, new Blob([text], { type: 'image/png' }));
+  const timer = createTimerRepository(storage);
+  const leetcode = createLeetCodeRepository(storage);
+  const notes = createNotesRepository(storage);
+  render(
+    <App
+      initialTheme="light"
+      timer={{ initial: await timer.load(), repository: timer }}
+      leetcode={{ initial: await leetcode.load(), repository: leetcode }}
+      notes={{ initial: await notes.load(), repository: notes }}
+      images={images}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  const load = async () => {
+    await act(() => new Promise((r) => setTimeout(r, 10)));
+    return { ...(await notes.load()), ...(await leetcode.load()), ...(await timer.load()) };
+  };
+  return { images, load };
+}
+const FULL = {
+  'notes.notes': [NOTE],
+  'leetcode.problems': [PROBLEM],
+  'timer.settings': { durations: { focus: 50 } },
+  'timer.sessions': [SESSION],
+};
+
+async function exported() {
+  fireEvent.click(screen.getByRole('button', { name: 'Export backup' }));
+  await waitFor(() => expect(download).toHaveBeenCalled());
+  return vi.mocked(download).mock.lastCall![1];
+}
+const pickFile = (text: string) =>
+  fireEvent.change(screen.getByLabelText('Backup file'), { target: { files: [new File([text], 'b.json')] } });
+const says = (text: RegExp) => waitFor(() => expect(screen.getByRole('status').textContent).toMatch(text));
+
+it('puts everything in one file, and brings it all back in an empty browser', async () => {
+  await start(FULL, { pic: 'one', pic2: 'two', unused: 'three' });
+  const file = await exported();
+  await says(/1 note, 1 problem, 2 images, 1 timer session/);
+  expect(JSON.parse(file).images).toHaveLength(2);
+  cleanup();
+
+  const { images, load } = await start();
+  pickFile(file);
+  await says(/^Imported: 1 note, 1 problem, 2 images and 1 timer session added/);
+  const data = await load();
+  expect(data.notes[0]).toMatchObject(NOTE);
+  expect(data.problems[0]).toMatchObject({ title: 'Two Sum', notesDoc: doc('pic2') });
+  expect(data.sessions).toEqual([SESSION]);
+  expect(data.settings.durations.focus).toBe(50);
+  expect((await images.get('pic'))?.type).toBe('image/png');
+  expect(await (await images.get('pic2'))?.text()).toBe('two');
+
+  // A view that wasn't open yet shows it too.
+  act(() => {
+    window.location.hash = '#/notes';
+    window.dispatchEvent(new Event('hashchange'));
+  });
+  expect(screen.getByRole('link', { name: /Heaps/ })).toBeTruthy();
+});
+
+it('adds to what is here: the newer copy wins, and your own settings stay', async () => {
+  await start(FULL, { pic: 'one', pic2: 'two' });
+  const file = await exported();
+  cleanup();
+  const { images, load } = await start({
+    'notes.notes': [{ ...NOTE, title: 'Old', updatedAt: 2 }, { ...NOTE, id: 'mine', title: 'Mine', doc: null }],
+    'leetcode.problems': [{ ...PROBLEM, title: 'Newer', updatedAt: 9 }],
+    'timer.settings': { durations: { focus: 40 } },
+    'timer.sessions': [SESSION, { ...SESSION, completedAt: 2000 }],
+  });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  pickFile(file);
+  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+  expect((await load()).notes.map((n) => n.title).sort()).toEqual(['Mine', 'Old']);
+
+  pickFile(file);
+  await says(/^Imported: .*1 replaced by a newer copy/);
+  const data = await load();
+  expect(data.notes.map((n) => n.title).sort()).toEqual(['Heaps', 'Mine']);
+  expect(data.problems[0].title).toBe('Newer');
+  expect(data.settings.durations.focus).toBe(40);
+  expect(data.sessions.map((s) => s.completedAt)).toEqual([1000, 2000]);
+  expect(await images.get('pic')).toBeTruthy();
+  pickFile(file);
+  await says(/Nothing to import/);
+});
+
+it('brings back an image that went missing, even when the notes are up to date', async () => {
+  await start(FULL, { pic: 'one', pic2: 'two' });
+  const file = await exported();
+  cleanup();
+  const { images } = await start(FULL, { pic2: 'two' });
+  pickFile(file);
+  await says(/^Imported: 1 image added/);
+  expect(await images.get('pic')).toBeTruthy();
+});
+
+it('still reads the separate backups from before', async () => {
+  const { load } = await start();
+  pickFile(JSON.stringify({ kind: 'productivity.notes', version: 1, topics: [], notes: [{ id: 'n', topicId: 'a', title: 'N', body: '# Hi' }] }));
+  await says(/1 note added/);
+  pickFile(
+    JSON.stringify({ kind: 'productivity.notes', version: 3, topics: [{ id: 't', name: 'SQL' }], notes: [], reviews: [{ id: 'n/q' }] }),
+  );
+  await says(/1 topic added/);
+  pickFile(JSON.stringify({ kind: 'productivity.leetcode', version: 1, problems: [{ id: 'a', title: 'A', notes: 'l1\nl2' }, { nope: 1 }] }));
+  await says(/1 problem added.*1 entry couldn’t be read/);
+  const data = await load();
+  expect(data.notes[0]).toMatchObject({ body: '# Hi', doc: null });
+  expect(data.problems[0]).toMatchObject({ notes: 'l1\nl2', notesDoc: null });
+});
+
+it('refuses other files, newer ones, and images that are not images', async () => {
+  const { images } = await start();
+  for (const bad of ['', 'hello', 'null', '[]', '{"notes": []}', '{"kind":"productivity.backup","version":1}']) {
+    pickFile(bad);
+    await says(/isn’t a backup from this app. Nothing was changed/);
+  }
+  pickFile(JSON.stringify({ kind: 'productivity.leetcode', version: 99, problems: [] }));
+  await says(/newer version/);
+  const file = {
+    kind: 'productivity.backup', version: 1, topics: [], notes: [NOTE], problems: [], timer: {},
+    images: [{ id: 'pic', type: 'image/svg+xml', data: btoa('<svg onload="alert(1)"/>') }],
+  };
+  pickFile(JSON.stringify(file));
+  await says(/1 note added.*1 entry couldn’t be read/);
+  expect(await images.get('pic')).toBeUndefined();
+});
+
+it('says which images are missing from an export', async () => {
+  await start(FULL, { pic: 'one' });
+  await exported();
+  await says(/1 image couldn’t be found/);
+});
+
+it('includes templates and their images, and keeps the ones here when a file has none', async () => {
+  const mine = { id: 't', name: 'Graph', topicId: null, body: 'Hi', doc: doc('pic'), createdAt: 1, updatedAt: 5 };
+  await start({ 'notes.templates': [mine] }, { pic: 'one' });
+  const file = await exported();
+  cleanup();
+  const { images, load } = await start();
+  pickFile(file);
+  await says(/^Imported: 1 template and 1 image added/);
+  expect((await load()).templates).toContainEqual(mine);
+  expect(await images.get('pic')).toBeTruthy();
+  const { templates: _, ...older } = JSON.parse(file);
+  pickFile(JSON.stringify({ ...older, version: 1 }));
+  await says(/Nothing to import/);
+  expect((await load()).templates).toHaveLength(5);
+});
+
+it('brings back notes and problems deleted since the backup, but does not export deleted ones', async () => {
+  await start(FULL, { pic: 'one', pic2: 'two' });
+  const file = await exported();
+  cleanup();
+  const { load } = await start({
+    ...FULL,
+    'notes.notes': [{ ...NOTE, updatedAt: 20, deletedAt: Date.now() }],
+    'leetcode.problems': [{ ...PROBLEM, updatedAt: 20, deletedAt: Date.now() }],
+  });
+  const without = JSON.parse(await exported());
+  expect([without.notes, without.problems]).toEqual([[], []]);
+  pickFile(file);
+  await says(/^Imported: 1 note, 1 problem.* added/);
+  const data = await load();
+  expect([data.notes[0].deletedAt, data.problems[0].deletedAt]).toEqual([null, null]);
+});

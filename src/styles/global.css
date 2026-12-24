@@ -53,6 +53,148 @@ textarea {
   justify-self: end;
 }
 
+.app__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.search-button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.search-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.search-button kbd {
+  font: inherit;
+}
+
+/* ---------- Search everything ---------- */
+
+.dialog.search {
+  width: min(640px, calc(100vw - 32px));
+  /* Near the top, so it stays put while the results change. */
+  margin-top: 12vh;
+  padding: 0;
+  overflow: hidden;
+}
+
+.search__content {
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+}
+
+.search__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.search__bar input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 1.05rem;
+}
+
+.search__note {
+  margin: 0;
+  padding: 12px 16px 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.search__note[role='status'] {
+  padding-block: 16px;
+}
+
+.search__note:has(.visually-hidden) {
+  padding: 0;
+}
+
+.search__results {
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.search__results:empty {
+  display: none;
+}
+
+.search__results li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  align-items: baseline;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.search__results li:hover {
+  background: var(--bg);
+}
+
+.search__results li[aria-selected='true'] {
+  background: var(--surface-2);
+}
+
+.search__title {
+  overflow-wrap: anywhere;
+}
+
+.search__kind {
+  max-width: 220px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search__snippet {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.search__results mark {
+  background: none;
+  color: var(--text);
+  font-weight: 700;
+}
+
 .app__brand {
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -311,6 +453,22 @@ textarea {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
+}
+
+.settings__text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.settings__text:empty {
+  display: none;
+}
+
+.settings__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .settings__grid {
@@ -1363,6 +1521,61 @@ textarea {
   text-align: right;
 }
 
+.note-list__pin {
+  /* Above the link that covers the row. */
+  position: relative;
+  z-index: 1;
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -8px -6px -16px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.note-list li:hover .note-list__pin,
+.note-list__pin:focus-visible,
+.note-list__pin[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.note-list__pin:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.note-list__pin svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.note-list__pin[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.note-list__pin[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+/* Without a pointer to hover with, notes are pinned from their own page. */
+@media (hover: none) {
+  .note-list__pin[aria-pressed='false'] {
+    display: none;
+  }
+}
+
 .note {
   display: flex;
   flex-direction: column;
@@ -1385,6 +1598,34 @@ textarea {
   gap: 16px;
 }
 
+.template-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.template-choice > span {
+  margin-right: 4px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.template-choice .button {
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.template-choice .button[aria-pressed='true'] {
+  background: var(--surface-2);
+  border-color: var(--text);
+}
+
+.template-hint {
+  margin: 0;
+  color: var(--muted);
+}
+
 .rich-editor__loading {
   min-height: 400px;
   margin: 0;
@@ -1396,6 +1637,104 @@ textarea {
 }
 
 /* The toolbar and the text share one box, outlined like the other fields. */
+.rich-editor-frame {
+  position: relative;
+}
+
+.outline {
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+}
+
+/* In the margin, staying in view while the text scrolls. */
+.outline--beside {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 24px);
+  width: 192px;
+  margin: 0;
+}
+
+.outline--beside > div {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.outline__title {
+  margin: 0 0 4px;
+  padding: 0 8px;
+  font-weight: 600;
+}
+
+.outline summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.outline ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outline button {
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.outline button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.outline button:focus-visible {
+  outline-offset: -2px;
+}
+
+.deleted li {
+  align-items: center;
+}
+
+.note-list.deleted li:hover {
+  background: none;
+}
+
+.deleted li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-list__name {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.deleted__text,
+.deleted__detail {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.deleted__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .rich-editor {
   border: 1px solid var(--field-border);
   border-radius: 8px;
@@ -1422,7 +1761,8 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  /* Leaves room for one more control, so the text doesn't jump down when it appears. */
+  gap: 4px 8px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
   border-radius: 7px 7px 0 0;
@@ -1464,6 +1804,11 @@ textarea {
 .toolbar__button:hover,
 .toolbar .button--icon:hover {
   background: var(--surface-2);
+}
+
+.toolbar__button:disabled {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .toolbar__button[aria-pressed='true'],
@@ -1580,19 +1925,74 @@ textarea {
 }
 
 .rich-text pre {
+  position: relative;
   padding: 12px 16px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
   line-height: 1.5;
-  overflow-x: auto;
 }
 
 .rich-text pre code {
   /* Long lines scroll, as in the code editor. */
   white-space: pre;
+  display: block;
+  overflow-x: auto;
   padding: 0;
   background: none;
+}
+
+.rich-text pre > button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.rich-text pre > button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.rich-text pre > button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rich-text .math {
+  padding: 0 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.rich-text .math:hover {
+  background: var(--surface-2);
+}
+
+.rich-text .math math,
+.math-preview math {
+  font-size: 1.1em;
+}
+
+.math-preview {
+  min-height: 56px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  overflow-x: auto;
 }
 
 .rich-text blockquote {
@@ -1601,6 +2001,39 @@ textarea {
 }
 
 /* Scrolls by itself when it is wider than the page. */
+.rich-text [data-callout] {
+  --callout: var(--code-function);
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--callout) 10%, var(--surface));
+}
+
+.rich-text [data-callout='idea'] {
+  --callout: var(--easy);
+}
+
+.rich-text [data-callout='mistake'] {
+  --callout: var(--hard);
+}
+
+.rich-text .callout__label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--callout);
+  font-size: 0.85rem;
+  font-weight: 600;
+  user-select: none;
+}
+
+.rich-text [data-callout-text] > :first-child {
+  margin-top: 0;
+}
+
+.rich-text [data-callout-text] > :last-child {
+  margin-bottom: 0;
+}
+
 .rich-text .tableWrapper {
   overflow-x: auto;
 }
@@ -1628,11 +2061,224 @@ textarea {
   background: color-mix(in srgb, var(--accent) 16%, var(--surface));
 }
 
+/* Links to notes and problems. */
+.rich-text .page-link {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rich-text .page-link:hover {
+  text-decoration: underline;
+}
+
+.rich-text .page-link[data-missing] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* Collapsible sections. */
+.rich-text [data-type='details'] {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+
+.rich-text [data-type='details'] > button {
+  flex: none;
+  width: 24px;
+  height: 1.65em;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.rich-text [data-type='details'] > button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.rich-text [data-type='details'] > button::before {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: auto;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateX(-1px) rotate(-45deg);
+}
+
+.rich-text [data-type='details'].is-open > button::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.rich-text [data-type='details'] > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.rich-text summary {
+  display: block;
+  font-weight: 600;
+}
+
+.rich-text summary:has(> br:only-child)::before {
+  content: 'Section heading';
+  float: left;
+  height: 0;
+  color: var(--muted);
+  font-weight: 400;
+  pointer-events: none;
+}
+
+.rich-text [data-type='detailsContent'] {
+  padding-top: 8px;
+}
+
+.rich-text [data-type='detailsContent'] > :last-child {
+  margin-bottom: 0;
+}
+
+.popup-menu {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  min-width: 200px;
+  max-width: min(420px, calc(100vw - 32px));
+  max-height: 320px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  list-style: none;
+}
+
+.popup-menu li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.popup-menu li:hover,
+.popup-menu li[aria-selected='true'] {
+  background: var(--surface-2);
+}
+
+.popup-menu__detail {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.linked-from h2 {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.linked-from ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linked-from li {
+  padding: 4px 0;
+}
+
+.linked-from a {
+  color: var(--text);
+  text-underline-offset: 3px;
+}
+
+.linked-from span {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .rich-text img {
   max-width: 100%;
 }
 
-.rich-text .ProseMirror-selectednode {
+.rich-text .picture {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px 0;
+}
+
+.rich-text .picture img {
+  display: block;
+  height: auto;
+  border-radius: 6px;
+}
+
+/* Resized: the picture sets the width and the image fills it. */
+.rich-text .picture[style*='width'] img {
+  width: 100%;
+}
+
+.rich-text .picture__handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  cursor: ew-resize;
+  touch-action: none;
+  opacity: 0;
+}
+
+.rich-text .picture__handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 6px;
+  height: min(48px, 60%);
+  transform: translateY(-50%);
+  border: 1px solid var(--surface);
+  border-radius: 4px;
+  background: var(--text);
+}
+
+.rich-text .picture:hover .picture__handle,
+.rich-text .picture.ProseMirror-selectednode .picture__handle {
+  opacity: 1;
+}
+
+.rich-text .picture__missing {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--field-border);
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+.rich-editor__problem {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--hard);
+}
+
+.rich-editor:focus-within .ProseMirror-selectednode {
   outline: 2px solid var(--accent);
 }
 
@@ -1745,12 +2391,35 @@ textarea {
   background: var(--surface);
 }
 
-@media (max-width: 520px) {
+@media (max-width: 600px) {
   /* Too narrow for three columns: wrap, with the theme switch on its own row. */
   .app__header {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
+  }
+
+  .app__tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .search__kind {
+    max-width: 130px;
+  }
+}
+
+/* Room for the icon only beside the view switch. */
+@media (min-width: 601px) and (max-width: 940px) {
+  .search-button :where(span, kbd) {
+    display: none;
+  }
+}
+
+/* No keyboard to use it with. */
+@media (hover: none) {
+  .search-button kbd {
+    display: none;
   }
 }
 

@@ -1,8 +1,10 @@
 import { newId } from '../../../lib/id';
+import { linksIn, type Page } from '../../../lib/pages';
 import { sanitizeDoc, type RichDoc } from '../../../lib/richDoc';
 import { withEdit } from '../../../lib/sync';
+import { isLive, type Deletable } from '../../../lib/trash';
 
-export interface Topic {
+export interface Topic extends Deletable {
   id: string;
   name: string;
   /** Topics are listed lowest first. Only the order matters, so a topic can move without touching the others. */
@@ -12,11 +14,13 @@ export interface Topic {
   updatedAt: number;
 }
 
-export interface Note {
+export interface Note extends Deletable {
   id: string;
   /** May name a topic that no longer exists; the note is then only under "All notes". */
   topicId: string;
   title: string;
+  /** Listed above the others. */
+  pinned: boolean;
   /** The text without formatting, for search. In notes from before the rich text editor, Markdown. */
   body: string;
   /** The formatted text. Null in notes from before the rich text editor, until they are edited. */
@@ -27,10 +31,10 @@ export interface Note {
 
 /** Used while nothing is stored. The ids are fixed so that two browser tabs, or a backup, never double them. */
 export const STARTER_TOPICS: Topic[] = [
-  { id: 'leetcode', name: 'LeetCode', position: 0, createdAt: 0, updatedAt: 0 },
-  { id: 'data-structures', name: 'Data structures', position: 1, createdAt: 0, updatedAt: 0 },
-  { id: 'ai-assisted-coding', name: 'AI-assisted coding', position: 2, createdAt: 0, updatedAt: 0 },
-  { id: 'system-design', name: 'System design', position: 3, createdAt: 0, updatedAt: 0 },
+  { id: 'leetcode', name: 'LeetCode', position: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },
+  { id: 'data-structures', name: 'Data structures', position: 1, deletedAt: null, createdAt: 0, updatedAt: 0 },
+  { id: 'ai-assisted-coding', name: 'AI-assisted coding', position: 2, deletedAt: null, createdAt: 0, updatedAt: 0 },
+  { id: 'system-design', name: 'System design', position: 3, deletedAt: null, createdAt: 0, updatedAt: 0 },
 ];
 
 /** Goes after all of `topics`. */
@@ -38,6 +42,7 @@ export const createTopic = (name: string, topics: readonly Topic[], now = Date.n
   id: newId(),
   name,
   position: Math.max(-1, ...topics.map((t) => t.position)) + 1,
+  deletedAt: null,
   createdAt: now,
   updatedAt: now,
 });
@@ -46,21 +51,18 @@ export const createNote = (topicId: string, now = Date.now()): Note => ({
   id: newId(),
   topicId,
   title: '',
+  pinned: false,
   body: '',
   doc: null,
+  deletedAt: null,
   createdAt: now,
   updatedAt: now,
 });
 
 export const noteTitle = (note: Note) => note.title.trim() || 'Untitled';
-/** Nothing typed and nothing inserted, such as a table or a line. */
-export const isEmpty = (note: Note) =>
-  !note.title.trim() &&
-  !note.body.trim() &&
-  (note.doc?.content ?? []).every((node) => {
-    const { type, content } = node as { type?: unknown; content?: unknown[] };
-    return type === 'paragraph' && !content?.length;
-  });
+/** What the rest of the app can link to. */
+export const notePages = (notes: readonly Note[]): Page[] =>
+  notes.filter(isLive).map(({ id, title, doc }) => ({ kind: 'note', id, title, links: linksIn(doc) }));
 
 export const sortTopics = (topics: readonly Topic[]) =>
   [...topics].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -80,17 +82,21 @@ export function moveTopic(topics: readonly Topic[], from: number, to: number): T
   return order.map((t, i) => (t.position === i ? t : withEdit(t, { position: i })));
 }
 
+/** Whether a note was deleted because its topic was, rather than on its own. */
+export const deletedWith = (topic: Topic, note: Note) =>
+  note.topicId === topic.id && note.deletedAt !== null && note.deletedAt === topic.deletedAt;
+
 /** Whether another topic already has this name, ignoring case. */
 export const nameTaken = (topics: readonly Topic[], name: string, except?: string) =>
   topics.some((t) => t.id !== except && t.name.toLowerCase() === name.trim().toLowerCase());
 
-/** Matches titles and text, newest edit first. A null topic means all of them. */
+/** Matches titles and text, pinned notes first and then the newest edit. A null topic means all of them. */
 export function filterNotes(notes: readonly Note[], topicId: string | null, query: string): Note[] {
   const q = query.trim().toLowerCase();
   return notes
     .filter((n) => topicId === null || n.topicId === topicId)
     .filter((n) => n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q))
-    .sort((a, b) => b.updatedAt - a.updatedAt);
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -101,6 +107,7 @@ const entries = (raw: unknown) =>
     (v): v is Record<string, unknown> & { id: string } => typeof v === 'object' && v !== null && typeof v.id === 'string',
   );
 const times = (v: Record<string, unknown>) => ({
+  deletedAt: typeof v.deletedAt === 'number' && Number.isFinite(v.deletedAt) ? v.deletedAt : null,
   createdAt: time(v.createdAt),
   updatedAt: time(v.updatedAt ?? v.createdAt),
 });
@@ -119,6 +126,7 @@ export const sanitizeNotes = (raw: unknown): Note[] =>
     id: v.id,
     topicId: text(v.topicId),
     title: text(v.title),
+    pinned: v.pinned === true,
     body: text(v.body),
     doc: sanitizeDoc(v.doc),
     ...times(v),

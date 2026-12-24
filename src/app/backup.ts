@@ -1,0 +1,90 @@
+import { sanitizeProblems, type Problem } from '../features/leetcode';
+import { sanitizeNotes, sanitizeTemplates, sanitizeTopics, type Note, type Template, type Topic } from '../features/notes';
+import { sanitizeSessions, sanitizeSettings, type SessionRecord, type TimerSettings } from '../features/timer';
+import { fromBase64, toBase64 } from '../lib/base64';
+import { IMAGE_TYPES, imagesIn } from '../lib/images';
+
+export interface BackupData {
+  topics: Topic[];
+  notes: Note[];
+  templates: Template[];
+  problems: Problem[];
+  sessions: SessionRecord[];
+  /** Null in files from before the timer was backed up. */
+  settings: TimerSettings | null;
+}
+
+const KIND = 'productivity.backup';
+/** The newest version of each kind of file; version 2 of a backup added templates, and version 3 callouts and pinned notes. The other two are from when notes and LeetCode had their own backups. */
+const VERSIONS: Record<string, number> = { [KIND]: 3, 'productivity.notes': 5, 'productivity.leetcode': 4 };
+/** The lists a file of each kind must have. */
+const LISTS: Record<string, string[]> = {
+  [KIND]: ['topics', 'notes', 'problems', 'images'],
+  'productivity.notes': ['topics', 'notes'],
+  'productivity.leetcode': ['problems'],
+};
+
+/** Ids of all images in use. */
+export const usedImages = ({ notes, templates, problems }: Pick<BackupData, 'notes' | 'templates' | 'problems'>) =>
+  new Set([...notes.map((n) => n.doc), ...templates.map((t) => t.doc), ...problems.map((p) => p.notesDoc)].flatMap(imagesIn));
+
+export async function writeBackup(data: BackupData, images: ReadonlyMap<string, Blob>, now = Date.now()): Promise<string> {
+  const { topics, notes, templates, problems, sessions, settings } = data;
+  const pictures = [];
+  for (const [id, blob] of images) pictures.push({ id, type: blob.type, data: await toBase64(blob) });
+  return JSON.stringify({
+    kind: KIND,
+    version: VERSIONS[KIND],
+    exportedAt: new Date(now).toISOString(),
+    topics,
+    notes,
+    templates,
+    problems,
+    timer: { settings, sessions },
+    images: pictures,
+  });
+}
+
+/** What a backup file holds, or why it can't be used. `skipped` counts entries too damaged to read. */
+export function readBackup(
+  text: string,
+): { data: BackupData; images: Map<string, Blob>; skipped: number } | { error: string } {
+  const wrongFile = { error: 'That file isn’t a backup from this app.' };
+  let raw: Record<string, unknown> | null;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return wrongFile;
+  }
+  const kind = raw?.kind;
+  if (!raw || typeof kind !== 'string' || !Object.hasOwn(VERSIONS, kind)) return wrongFile;
+  if (typeof raw.version !== 'number' || raw.version > VERSIONS[kind]) {
+    return { error: 'That backup was made by a newer version of this app.' };
+  }
+  if (!LISTS[kind].every((key) => Array.isArray(raw[key]))) return wrongFile;
+
+  const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+  const timer = (kind === KIND && raw.timer ? raw.timer : {}) as { settings?: unknown; sessions?: unknown };
+  const data: BackupData = {
+    topics: sanitizeTopics(list(raw.topics)),
+    notes: sanitizeNotes(list(raw.notes)),
+    templates: sanitizeTemplates(list(raw.templates)),
+    problems: sanitizeProblems(list(raw.problems)),
+    sessions: sanitizeSessions(timer.sessions),
+    settings: timer.settings ? sanitizeSettings(timer.settings) : null,
+  };
+  const images = new Map<string, Blob>();
+  for (const entry of list(raw.images)) {
+    const { id, type, data: base64 } = (entry ?? {}) as Record<string, unknown>;
+    if (typeof id !== 'string' || typeof base64 !== 'string' || !IMAGE_TYPES.includes(type as string)) continue;
+    try {
+      images.set(id, fromBase64(base64, type as string));
+    } catch {
+      // Damaged, so it counts as skipped.
+    }
+  }
+  const found = [raw.topics, raw.notes, raw.templates, raw.problems, raw.images, timer.sessions].reduce<number>((n, v) => n + list(v).length, 0);
+  const read =
+    data.topics.length + data.notes.length + data.templates.length + data.problems.length + data.sessions.length + images.size;
+  return { data, images, skipped: found - read };
+}

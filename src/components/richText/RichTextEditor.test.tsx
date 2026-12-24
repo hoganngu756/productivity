@@ -1,8 +1,13 @@
 import type { Editor } from '@tiptap/core';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RichDoc } from '../../lib/richDoc';
+import { ImagesContext, createImageStore, createMemoryRecords } from '../../lib/images';
+import { prepareImage } from '../../lib/prepareImage';
 import RichTextEditor from './RichTextEditor';
+
+// Reading pictures takes a real browser.
+vi.mock('../../lib/prepareImage', () => ({ prepareImage: vi.fn() }));
 
 afterEach(cleanup);
 
@@ -152,6 +157,236 @@ describe('RichTextEditor', () => {
     click('Table options');
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete table' }));
     expect(rows()).toBe(0);
+  });
+
+  it('opens the question blocks notes used to have as ordinary text, keeping all formatting', () => {
+    const text = (t: string, ...marks: string[]) => ({ type: 'text', text: t, marks: marks.map((type) => ({ type })) });
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 2 }, content: [text('Heaps')] },
+        {
+          type: 'question',
+          attrs: { id: 'q' },
+          content: [
+            { type: 'questionPrompt', content: [text('Cost of '), text('push', 'bold')] },
+            { type: 'questionAnswer', content: [{ type: 'codeBlock', attrs: { language: 'python' }, content: [text('log(n)')] }] },
+          ],
+        },
+        { type: 'paragraph', content: [text('after')] },
+      ],
+    } as unknown as RichDoc;
+    const { box, onChange } = open('plain', doc);
+    expect([...box.children].map((el) => `${el.tagName} ${el.textContent}`)).toEqual([
+      'H2 Heaps',
+      'P Cost of push',
+      'PRE log(n)',
+      'P after',
+    ]);
+    expect(box.querySelector('strong')?.textContent).toBe('push');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('folds text into a section with a heading, and back', () => {
+    const { box, editor, last } = open('hidden part');
+    click('Collapsible section');
+    act(() => void editor.commands.insertContent('Proof'));
+    expect(box.querySelector('summary, [data-type="details"] summary')?.textContent).toBe('Proof');
+    const section = box.querySelector('[data-type="detailsContent"]') as HTMLElement;
+    expect(section.textContent).toBe('hidden part');
+    // Open while you write it.
+    expect(section.hidden).toBe(false);
+    const saves = JSON.stringify(last().doc);
+    fireEvent.click(within(box).getByRole('button', { name: 'Collapse section' }));
+    expect(section.hidden).toBe(true);
+    // Opening and closing isn't an edit.
+    expect(JSON.stringify(last().doc)).toBe(saves);
+    expect(last().text).toBe('Proof\nhidden part');
+    click('Collapsible section');
+    expect([...box.children].map((el) => el.textContent).slice(0, 2)).toEqual(['Proof', 'hidden part']);
+  });
+
+  it('shows a link to a deleted page by its last title', () => {
+    const doc = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'pageLink', attrs: { kind: 'note', id: 'gone', label: 'Old note' } }] }],
+    } as unknown as RichDoc;
+    const { box, onChange } = open('Old note', doc);
+    const link = box.querySelector('a')!;
+    expect(link.textContent).toBe('Old note');
+    expect(link.title).toMatch(/no longer exists/);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('inserts from the / menu', async () => {
+    const { box, editor } = open('');
+    const pickFrom = async (query: string, option: string) => {
+      act(() => void editor.commands.insertContent(query));
+      const found = await within(await screen.findByRole('listbox', { name: 'Insert' })).findByRole('option', { name: option });
+      expect(found.getAttribute('aria-selected')).toBe('true');
+      act(() => void fireEvent.keyDown(box, { key: 'Enter' }));
+    };
+    await pickFrom('/h2', 'Heading 2');
+    act(() => void editor.commands.insertContent('Title'));
+    expect(within(box).getByRole('heading', { level: 2 }).textContent).toBe('Title');
+    act(() => void editor.commands.focus('end'));
+    act(() => void editor.commands.splitBlock());
+    await pickFrom('/todo', 'Checklist');
+    expect(within(box).getByRole('checkbox')).toBeTruthy();
+    expect(box.textContent).not.toContain('/');
+    // Sections can't go in lists.
+    act(() => void editor.commands.insertContent('/'));
+    await screen.findByRole('option', { name: 'Table' });
+    expect(screen.queryByRole('option', { name: 'Collapsible section' })).toBeNull();
+  });
+
+  it('writes a formula, and changes it later', () => {
+    const { box, last } = open('');
+    const formula = () => screen.getByRole('textbox', { name: 'Formula' });
+    click('Math');
+    fireEvent.change(formula(), { target: { value: '\\frac{1' } });
+    click('Save');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fireEvent.change(formula(), { target: { value: 'O(n^2)' } });
+    click('Save');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(box.querySelector('msup')?.textContent).toBe('n2');
+    expect(last().text).toBe('O(n^2)');
+
+    fireEvent.click(box.querySelector('math')!);
+    expect((formula() as HTMLInputElement).value).toBe('O(n^2)');
+    fireEvent.change(formula(), { target: { value: 'O(n)' } });
+    click('Save');
+    expect(box.querySelectorAll('math')).toHaveLength(1);
+    expect(last().text).toBe('O(n)');
+  });
+
+  it('puts text in a callout, changes its kind, and takes it out again', async () => {
+    const { box, editor, last } = open('Halve the range');
+    act(() => void editor.commands.focus('end'));
+    act(() => void editor.commands.insertContent(' /mist'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Common mistake' }));
+    expect(within(box).getByRole('note', { name: 'Common mistake' }).textContent).toContain('Halve the range');
+    // The label is not part of the text.
+    expect(last().text).toBe('Halve the range');
+    pick('Callout', 'idea');
+    expect(within(box).getByRole('note', { name: 'Key idea' })).toBeTruthy();
+    // One callout can't go in another.
+    act(() => void editor.commands.insertContent(' /'));
+    await screen.findByRole('option', { name: 'Table' });
+    expect(within(screen.getByRole('listbox', { name: 'Insert' })).queryByRole('option', { name: 'Key idea' })).toBeNull();
+    act(() => void editor.commands.setTextSelection(3));
+    const saved = structuredClone(last());
+    pick('Callout', '');
+    expect(within(box).queryByRole('note')).toBeNull();
+    expect(box.textContent).toContain('Halve the range');
+    cleanup();
+    expect(within(open(saved.text, saved.doc).box).getByRole('note', { name: 'Key idea' })).toBeTruthy();
+  });
+
+  it('keeps a callout when it is copied', () => {
+    const { box, editor } = open('');
+    act(() => void editor.commands.setContent('<div data-callout="mistake"><span>Common mistake</span><div data-callout-text><p>Off by one</p></div></div>'));
+    act(() => void editor.commands.setContent(editor.getHTML()));
+    expect(box.querySelectorAll('[role="note"]')).toHaveLength(1);
+    expect(editor.getText().trim()).toBe('Off by one');
+  });
+
+  it('outlines a note with several headings, and goes to the one you pick', () => {
+    const { box, editor } = open('# One\n\ntext\n\n## Two');
+    expect(screen.queryByRole('navigation', { name: 'Outline' })).toBeNull();
+    act(() => void editor.commands.insertContentAt(editor.state.doc.content.size, '<h3></h3><blockquote><h2>Three</h2></blockquote>'));
+    const outline = within(screen.getByRole('navigation', { name: 'Outline', hidden: true }));
+    const items = () => outline.getAllByRole('button', { hidden: true });
+    expect(items().map((b) => b.textContent)).toEqual(['One', 'Two', 'Three']);
+    fireEvent.click(items()[1]);
+    expect(editor.state.selection.$from.parent.textContent).toBe('Two');
+    expect(document.activeElement).toBe(box);
+  });
+
+  describe('images', () => {
+    const png = (name = 'tree.png') => new File(['x'], name, { type: 'image/png' });
+    function openWithImages(body = '', set?: () => Promise<void>) {
+      vi.mocked(prepareImage).mockImplementation(async (file) =>
+        file.name === 'bad.png' ? { error: 'can’t be read' } : { blob: file, width: 400, height: 200 },
+      );
+      const records = createMemoryRecords();
+      const images = createImageStore(set ? { ...records, set } : records);
+      const onChange = vi.fn();
+      render(
+        <ImagesContext.Provider value={images}>
+          <RichTextEditor label="Note" text={body} oldFormat="markdown" doc={null} onChange={onChange} />
+        </ImagesContext.Provider>,
+      );
+      const box = screen.getByRole('textbox', { name: 'Note' });
+      const editor = (box as unknown as { editor: Editor }).editor;
+      const types = () => editor.getJSON().content!.map((n) => n.type);
+      return { images, box, editor, onChange, types };
+    }
+    const paste = (box: HTMLElement, files: File[], html = '') =>
+      fireEvent.paste(box, { clipboardData: { files, items: [], types: [], getData: (t: string) => (t === 'text/html' ? html : '') } });
+
+    it('keeps a pasted image, and goes on writing below it', async () => {
+      const { images, box, editor, types } = openWithImages('Before');
+      act(() => void editor.commands.focus('end'));
+      paste(box, [png()], '<meta><img src="https://example.com/a.png">');
+      const img = await within(box).findByRole('img', { name: 'tree' });
+      expect(types()).toEqual(['paragraph', 'picture', 'paragraph']);
+      expect(await images.get(editor.getJSON().content![1].attrs!.id)).toBeTruthy();
+      await waitFor(() => expect(img.getAttribute('src')).toMatch(/^blob:/));
+      act(() => void editor.commands.insertContent('After'));
+      expect(editor.getText({ blockSeparator: '|' })).toMatch(/^Before\|.*\|After$/);
+    });
+
+    it('pastes text as text when a program adds a picture of it', async () => {
+      const { box, types } = openWithImages();
+      paste(box, [png()], '<table><tr><td>1</td></tr></table>');
+      await act(() => new Promise((r) => setTimeout(r, 5)));
+      expect(types()).not.toContain('picture');
+    });
+
+    it('adds chosen images after code, in order, and changes their size', async () => {
+      const { box, editor, types } = openWithImages('```py\nx = 1\n```');
+      act(() => void editor.commands.setTextSelection(2));
+      fireEvent.change(screen.getByLabelText('Image files'), { target: { files: [png('a.png'), png('b.png')] } });
+      await within(box).findByRole('img', { name: 'b' });
+      expect(types()).toEqual(['codeBlock', 'picture', 'picture', 'paragraph']);
+      const at = editor.state.doc.child(0).nodeSize;
+      act(() => void editor.commands.setNodeSelection(at));
+      pick('Image size', '50');
+      expect(editor.getJSON().content![1].attrs).toMatchObject({ alt: 'a', width: 50 });
+      // Still selected, to try another size.
+      pick('Image size', '');
+      expect(editor.getJSON().content![1].attrs!.width).toBeNull();
+    });
+
+    it('says why an image was not added', async () => {
+      const { box, onChange } = openWithImages();
+      paste(box, [png('bad.png')]);
+      expect((await screen.findByRole('alert')).textContent).toMatch(/“bad.png” can’t be read/);
+      cleanup();
+      const full = openWithImages('', () => Promise.reject(new Error('full')));
+      paste(full.box, [png()]);
+      expect((await screen.findByRole('alert')).textContent).toMatch(/storage/);
+      expect(full.onChange).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('shows where an image is missing', async () => {
+      const doc = { type: 'doc', content: [{ type: 'picture', attrs: { id: 'nope' } }, { type: 'paragraph' }] };
+      const { box } = open('', doc as unknown as RichDoc);
+      await waitFor(() => expect(box.textContent).toMatch(/image isn’t in this browser/));
+    });
+  });
+
+  it('copies a code block', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { onChange } = open('```py\ndef f():\n    return 1\n```');
+    click('Copy code');
+    expect(writeText).toHaveBeenCalledWith('def f():\n    return 1');
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('shows a change from another tab without saving it again', () => {

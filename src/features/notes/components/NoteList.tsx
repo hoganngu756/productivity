@@ -11,11 +11,12 @@ interface Props {
   topicId: string | null;
   query: string;
   onQuery: (query: string) => void;
+  onPin: (note: Note) => void;
   /** Called as a note's link is followed. */
   onOpen: () => void;
 }
 
-export function NoteList({ notes, topics, topicId, query, onQuery, onOpen }: Props) {
+export function NoteList({ notes, topics, topicId, query, onQuery, onPin, onOpen }: Props) {
   const now = useNow();
   const visible = useMemo(() => filterNotes(notes, topicId, query), [notes, topicId, query]);
 
@@ -50,6 +51,23 @@ export function NoteList({ notes, topics, topicId, query, onQuery, onOpen }: Pro
                 <span className="note-list__topic">{topics.find((t) => t.id === n.topicId)?.name ?? 'No topic'}</span>
               )}
               <span className="note-list__edited">{formatEdited(n.updatedAt, Math.max(now, n.updatedAt))}</span>
+              <button
+                type="button"
+                className="note-list__pin"
+                aria-label={`Pin ${noteTitle(n)}`}
+                aria-pressed={n.pinned}
+                title={n.pinned ? 'Unpin' : 'Pin to the top'}
+                onClick={(e) => {
+                  const button = e.currentTarget;
+                  onPin(n);
+                  // Moving the row makes the browser drop focus.
+                  requestAnimationFrame(() => button.focus({ preventScroll: true }));
+                }}
+              >
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                  <path d="M7 3h6M8 3v5l-2.5 3.5h9L12 8V3M10 11.5V17" />
+                </svg>
+              </button>
             </li>
           ))}
         </ul>

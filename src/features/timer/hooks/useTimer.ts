@@ -5,12 +5,19 @@ import * as timer from '../logic/timer';
 import { documentTitle } from '../logic/title';
 import { playChime, playClick, primeAudio } from '../services/chime';
 import { showNotification } from '../services/notify';
-import type { SessionRecord, TimerData, TimerRepository } from '../services/repository';
+import { mergeSessions, type SessionRecord, type TimerData, type TimerRepository } from '../services/repository';
 import { startTicker } from '../services/ticker';
 
 export interface UseTimerOptions {
   initial: TimerData;
   repository: TimerRepository;
+}
+
+/** What the rest of the app may do with the timer: back it up. */
+export interface TimerHandle {
+  latest(): Pick<TimerData, 'settings' | 'sessions'>;
+  /** Adds sessions from a backup, and takes over its settings unless they are null. */
+  restore(sessions: SessionRecord[], settings: TimerSettings | null): void;
 }
 
 /** Wires the pure timer logic to the clock, the worker ticker, storage, sound and notifications. */
@@ -109,6 +116,23 @@ export function useTimer({ initial, repository }: UseTimerOptions) {
     [commit, repository],
   );
 
+  const handle = useMemo(
+    (): TimerHandle => ({
+      latest: () => ({ settings: settingsRef.current, sessions: sessionsRef.current }),
+      restore(more, restored) {
+        const merged = mergeSessions(sessionsRef.current, more);
+        if (merged.added > 0) {
+          sessionsRef.current = merged.sessions;
+          setSessions(merged.sessions);
+          void repository.saveSessions(merged.sessions);
+        }
+        // Every browser asks for permission to notify, so that one can't be restored.
+        if (restored) actions.updateSettings({ ...restored, notifications: settingsRef.current.notifications });
+      },
+    }),
+    [actions, repository],
+  );
+
   const remainingMs = timer.getRemainingMs(state, now);
   const title = documentTitle(state.phase, remainingMs, settings.hideCountdownInTab);
 
@@ -116,7 +140,7 @@ export function useTimer({ initial, repository }: UseTimerOptions) {
     document.title = title;
   }, [title]);
 
-  return { settings, state, sessions, remainingMs, title, actions };
+  return { settings, state, sessions, remainingMs, title, actions, handle };
 }
 
 /** Space toggles start/pause, except while typing in a form field. */

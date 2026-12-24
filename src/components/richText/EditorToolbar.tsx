@@ -4,7 +4,12 @@ import { useState, type ReactNode } from 'react';
 import { Menu } from '../Menu';
 import { LANGUAGES, LANGUAGE_LABELS, languageFrom } from '../../lib/languages';
 import { normalizeUrl } from '../../lib/url';
+import { CALLOUTS, CALLOUT_LABELS, setCallout, type CalloutKind } from './callout';
 import { LinkDialog } from './LinkDialog';
+import { newMath, type MathTarget } from './math';
+import { startPageLink } from './pageLink';
+import { resizePicture, selectedPicture } from './picture';
+import { toggleSection } from './section';
 
 const icon = (paths: ReactNode) => (
   <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
@@ -34,11 +39,34 @@ const ICONS = {
     <path d="M8.5 11.5a3 3 0 0 0 4.3 0l2.9-2.9a3 3 0 0 0-4.3-4.3l-1 1M11.5 8.5a3 3 0 0 0-4.3 0l-2.9 2.9a3 3 0 0 0 4.3 4.3l1-1" />,
   ),
   code: icon(<path d="m7 5.5-4.5 4.5L7 14.5M13 5.5l4.5 4.5-4.5 4.5" />),
+  page: icon(
+    <>
+      <circle cx="10" cy="10" r="3" />
+      <path d="M13 7v4a2 2 0 0 0 4 0v-1a7 7 0 1 0-3 5.7" />
+    </>,
+  ),
+  section: icon(<path d="m3 5 2.5 2.5L8 5M11 6.2h6M4 11.5h13M4 15.5h13" />),
+  image: icon(
+    <>
+      <path d="M3 4h14v12H3zM3 13.5l4-4 6 6M11 13.5l2.5-2.5 3.5 3.5" />
+      <circle cx="12.8" cy="7.6" r="1.1" />
+    </>,
+  ),
+  math: icon(<path d="M2.5 11h2l2.5 5L10 4h7.5M11.5 9l5 6M16.5 9l-5 6" />),
   table: icon(<path d="M3 4h14v12H3zM3 8.5h14M3 12.2h14M10 4v12" />),
 };
 
-/** Formatting for the text the cursor is in. Links, code and tables show their own controls while you're in one. */
-export function EditorToolbar({ editor }: { editor: Editor }) {
+/** Percent of the text's width. */
+const SIZES = [25, 50, 75, 100];
+
+interface Props {
+  editor: Editor;
+  onMath: (target: MathTarget) => void;
+  onImage: () => void;
+}
+
+/** Formatting for the text the cursor is in. Links, code, tables, callouts and images show their own controls while you're on one. */
+export function EditorToolbar({ editor, onMath, onImage }: Props) {
   const [linking, setLinking] = useState(false);
   const on = useEditorState({
     editor,
@@ -53,6 +81,10 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
       code: e.isActive('codeBlock'),
       language: languageFrom(e.getAttributes('codeBlock').language) ?? '',
       table: e.isActive('table'),
+      section: e.isActive('details'),
+      heading: e.isActive('detailsSummary'),
+      callout: e.isActive('callout') ? String(e.getAttributes('callout').kind) : null,
+      picture: selectedPicture(e),
       link: e.isActive('link') ? String(e.getAttributes('link').href ?? '') : null,
     }),
   });
@@ -60,12 +92,22 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
   const webLink = on.link && normalizeUrl(on.link);
   const run = () => editor.chain().focus();
 
-  const button = (label: string, pressed: boolean | undefined, content: ReactNode, onClick: () => void, keys?: string) => (
+  /** Lists hold no sections, and code and section headings only text. */
+  const inList = on.bullets || on.numbers || on.checks;
+  const textOnly = on.code || on.heading;
+  const button = (
+    label: string,
+    pressed: boolean | undefined,
+    content: ReactNode,
+    onClick: () => void,
+    { keys, disabled }: { keys?: string; disabled?: boolean } = {},
+  ) => (
     <button
       type="button"
       className="toolbar__button"
       aria-label={label}
       aria-pressed={pressed}
+      disabled={disabled}
       title={keys ? `${label} (${keys})` : label}
       onClick={onClick}
     >
@@ -111,9 +153,9 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
           <option value={3}>Heading 3</option>
         </select>
         <div className="toolbar__group">
-          {button('Bold', on.bold, <b>B</b>, () => run().toggleBold().run(), `${mod}B`)}
-          {button('Italic', on.italic, <i>I</i>, () => run().toggleItalic().run(), `${mod}I`)}
-          {button('Underline', on.underline, <u>U</u>, () => run().toggleUnderline().run(), `${mod}U`)}
+          {button('Bold', on.bold, <b>B</b>, () => run().toggleBold().run(), { keys: `${mod}B` })}
+          {button('Italic', on.italic, <i>I</i>, () => run().toggleItalic().run(), { keys: `${mod}I` })}
+          {button('Underline', on.underline, <u>U</u>, () => run().toggleUnderline().run(), { keys: `${mod}U` })}
         </div>
         <div className="toolbar__group">
           {button('Bulleted list', on.bullets, ICONS.bullets, () => run().toggleBulletList().run())}
@@ -122,9 +164,18 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
         </div>
         <div className="toolbar__group">
           {button('Link', on.link !== null, ICONS.link, () => setLinking(true))}
+          {button('Link to a note or problem', undefined, ICONS.page, () => startPageLink(editor), {
+            keys: '@',
+            disabled: textOnly,
+          })}
           {button('Code block', on.code, ICONS.code, () =>
             on.code ? run().setParagraph().run() : run().setCodeBlock({ language: 'python' }).run(),
           )}
+          {button('Image', undefined, ICONS.image, onImage)}
+          {button('Math', undefined, ICONS.math, () => onMath(newMath(editor)), { disabled: textOnly })}
+          {button('Collapsible section', on.section, ICONS.section, () => toggleSection(editor), {
+            disabled: inList && !on.section,
+          })}
           {!on.table &&
             button('Table', undefined, ICONS.table, () =>
               run().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
@@ -155,6 +206,40 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
                 {LANGUAGE_LABELS[l]}
               </option>
             ))}
+          </select>
+        )}
+        {/* One at a time: code and images in a callout show their own. */}
+        {on.callout !== null && !on.code && !on.picture && (
+          <select
+            aria-label="Callout"
+            value={on.callout}
+            onChange={(e) => setCallout(editor, (e.target.value as CalloutKind) || null)}
+          >
+            {CALLOUTS.map((kind) => (
+              <option key={kind} value={kind}>
+                {CALLOUT_LABELS[kind]}
+              </option>
+            ))}
+            <option value="">No callout</option>
+          </select>
+        )}
+        {on.picture && (
+          <select
+            aria-label="Image size"
+            value={on.picture.width ?? ''}
+            onChange={(e) => {
+              resizePicture(editor, on.picture!.pos, Number(e.target.value) || null);
+              editor.view.focus();
+            }}
+          >
+            <option value="">Original size</option>
+            {[...new Set([...SIZES, on.picture.width ?? 100])]
+              .sort((a, b) => a - b)
+              .map((size) => (
+                <option key={size} value={size}>
+                  {size}% width
+                </option>
+              ))}
           </select>
         )}
         {webLink && (
