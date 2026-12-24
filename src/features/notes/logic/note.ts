@@ -1,0 +1,125 @@
+import { newId } from '../../../lib/id';
+import { sanitizeDoc, type RichDoc } from '../../../lib/richDoc';
+import { withEdit } from '../../../lib/sync';
+
+export interface Topic {
+  id: string;
+  name: string;
+  /** Topics are listed lowest first. Only the order matters, so a topic can move without touching the others. */
+  position: number;
+  /** Epoch ms. */
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Note {
+  id: string;
+  /** May name a topic that no longer exists; the note is then only under "All notes". */
+  topicId: string;
+  title: string;
+  /** The text without formatting, for search. In notes from before the rich text editor, Markdown. */
+  body: string;
+  /** The formatted text. Null in notes from before the rich text editor, until they are edited. */
+  doc: RichDoc | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Used while nothing is stored. The ids are fixed so that two browser tabs, or a backup, never double them. */
+export const STARTER_TOPICS: Topic[] = [
+  { id: 'leetcode', name: 'LeetCode', position: 0, createdAt: 0, updatedAt: 0 },
+  { id: 'data-structures', name: 'Data structures', position: 1, createdAt: 0, updatedAt: 0 },
+  { id: 'ai-assisted-coding', name: 'AI-assisted coding', position: 2, createdAt: 0, updatedAt: 0 },
+  { id: 'system-design', name: 'System design', position: 3, createdAt: 0, updatedAt: 0 },
+];
+
+/** Goes after all of `topics`. */
+export const createTopic = (name: string, topics: readonly Topic[], now = Date.now()): Topic => ({
+  id: newId(),
+  name,
+  position: Math.max(-1, ...topics.map((t) => t.position)) + 1,
+  createdAt: now,
+  updatedAt: now,
+});
+
+export const createNote = (topicId: string, now = Date.now()): Note => ({
+  id: newId(),
+  topicId,
+  title: '',
+  body: '',
+  doc: null,
+  createdAt: now,
+  updatedAt: now,
+});
+
+export const noteTitle = (note: Note) => note.title.trim() || 'Untitled';
+/** Nothing typed and nothing inserted, such as a table or a line. */
+export const isEmpty = (note: Note) =>
+  !note.title.trim() &&
+  !note.body.trim() &&
+  (note.doc?.content ?? []).every((node) => {
+    const { type, content } = node as { type?: unknown; content?: unknown[] };
+    return type === 'paragraph' && !content?.length;
+  });
+
+export const sortTopics = (topics: readonly Topic[]) =>
+  [...topics].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+
+/** `topics` with the one at place `from` moved to place `to`, counting in sorted order. */
+export function moveTopic(topics: readonly Topic[], from: number, to: number): Topic[] {
+  const order = sortTopics(topics);
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved);
+  const before = order[to - 1]?.position ?? order[to + 1].position - 2;
+  const after = order[to + 1]?.position ?? before + 2;
+  const position = (before + after) / 2;
+  if (before < position && position < after) {
+    return order.map((t) => (t === moved ? withEdit(t, { position }) : t));
+  }
+  // No room left between the two: number them all afresh.
+  return order.map((t, i) => (t.position === i ? t : withEdit(t, { position: i })));
+}
+
+/** Whether another topic already has this name, ignoring case. */
+export const nameTaken = (topics: readonly Topic[], name: string, except?: string) =>
+  topics.some((t) => t.id !== except && t.name.toLowerCase() === name.trim().toLowerCase());
+
+/** Matches titles and text, newest edit first. A null topic means all of them. */
+export function filterNotes(notes: readonly Note[], topicId: string | null, query: string): Note[] {
+  const q = query.trim().toLowerCase();
+  return notes
+    .filter((n) => topicId === null || n.topicId === topicId)
+    .filter((n) => n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+const time = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+/** The entries that are objects with an id; anything else in storage is dropped. */
+const entries = (raw: unknown) =>
+  (Array.isArray(raw) ? raw : []).filter(
+    (v): v is Record<string, unknown> & { id: string } => typeof v === 'object' && v !== null && typeof v.id === 'string',
+  );
+const times = (v: Record<string, unknown>) => ({
+  createdAt: time(v.createdAt),
+  updatedAt: time(v.updatedAt ?? v.createdAt),
+});
+
+export const sanitizeTopics = (raw: unknown): Topic[] =>
+  entries(raw).map((v) => ({
+    id: v.id,
+    name: text(v.name).trim() || 'Untitled',
+    // Topics saved before they could be moved were listed oldest first.
+    position: typeof v.position === 'number' && Number.isFinite(v.position) ? v.position : time(v.createdAt),
+    ...times(v),
+  }));
+
+export const sanitizeNotes = (raw: unknown): Note[] =>
+  entries(raw).map((v) => ({
+    id: v.id,
+    topicId: text(v.topicId),
+    title: text(v.title),
+    body: text(v.body),
+    doc: sanitizeDoc(v.doc),
+    ...times(v),
+  }));

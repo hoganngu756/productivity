@@ -1,6 +1,9 @@
-import { useState, type KeyboardEvent } from 'react';
-import { useNow } from '../hooks/useNow';
-import { formatEdited } from '../logic/edited';
+import { useState } from 'react';
+import { Menu } from '../../../components/Menu';
+import { RichTextField } from '../../../components/richText/RichTextField';
+import { Tabs, tabPanelProps } from '../../../components/Tabs';
+import { formatEdited } from '../../../lib/edited';
+import { useNow } from '../../../lib/useNow';
 import {
   DIFFICULTIES,
   DIFFICULTY_LABELS,
@@ -16,7 +19,6 @@ import {
   type Status,
 } from '../logic/problem';
 import { EditProblemDialog } from './EditProblemDialog';
-import { Menu } from './Menu';
 import { SolutionsField } from './SolutionsField';
 
 interface Props {
@@ -28,8 +30,7 @@ interface Props {
   onDelete: () => void;
 }
 
-const TABS = ['notes', 'solutions'] as const;
-type Tab = (typeof TABS)[number];
+type Tab = 'notes' | 'solutions';
 
 /** One problem: its properties, then notes or solutions. Render with key={problem.id}. */
 export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDelete }: Props) {
@@ -41,14 +42,6 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
     setTab(next);
     if (next === 'solutions') setSolutionsVisited(true);
   };
-  const onTabKey = (e: KeyboardEvent<HTMLElement>) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-    e.preventDefault();
-    const next = e.key === 'Home' ? 'notes' : e.key === 'End' ? 'solutions' : tab === 'notes' ? 'solutions' : 'notes';
-    show(next);
-    e.currentTarget.querySelector<HTMLElement>(`#problem-tab-${next}`)?.focus();
-  };
-
   // Typed as text so "dp, " keeps its trailing comma while you type.
   const [tagDraft, setTagDraft] = useState(problem.tags.join(', '));
   const [seenTags, setSeenTags] = useState(problem.tags);
@@ -126,45 +119,27 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
         </label>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Problem" onKeyDown={onTabKey}>
-        {TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            id={`problem-tab-${t}`}
-            aria-selected={tab === t}
-            aria-controls={`problem-panel-${t}`}
-            tabIndex={tab === t ? 0 : -1}
-            className="tabs__tab"
-            onClick={() => show(t)}
-          >
-            {t === 'notes' ? 'Notes' : 'Solutions'}
-            {t === 'solutions' && (
-              <>
-                {' '}
-                <span className="tabs__count">{problem.solutions.length}</span>
-              </>
-            )}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Problem"
+        idPrefix="problem"
+        tabs={[
+          { id: 'notes', label: 'Notes' },
+          { id: 'solutions', label: 'Solutions', count: problem.solutions.length },
+        ]}
+        selected={tab}
+        onSelect={show}
+      />
 
-      <div id="problem-panel-notes" role="tabpanel" aria-labelledby="problem-tab-notes" hidden={tab !== 'notes'}>
-        <textarea
-          className="problem__notes"
-          aria-label="Notes"
+      <div {...tabPanelProps('problem', 'notes', tab)}>
+        <RichTextField
+          label="Notes"
           placeholder="The key insight, what tripped you up, what to remember"
-          value={problem.notes}
-          onChange={(e) => onChange({ notes: e.target.value })}
+          text={problem.notes}
+          doc={problem.notesDoc}
+          onChange={({ text, doc }) => onChange({ notes: text, notesDoc: doc })}
         />
       </div>
-      <div
-        id="problem-panel-solutions"
-        role="tabpanel"
-        aria-labelledby="problem-tab-solutions"
-        hidden={tab !== 'solutions'}
-      >
+      <div {...tabPanelProps('problem', 'solutions', tab)}>
         {solutionsVisited && (
           <SolutionsField
             solutions={problem.solutions}
@@ -174,7 +149,7 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
         )}
       </div>
 
-      <p className="problem__saved">
+      <p className="page__saved">
         {saved ? 'Saved' : 'Not saved'}, last edited {formatEdited(problem.updatedAt, now)}
       </p>
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { LeetCodeFeature, type LeetCodeData, type LeetCodeRepository } from '../features/leetcode';
+import { NotesFeature, type NotesData, type NotesRepository } from '../features/notes';
 import { TimerFeature, type TimerData, type TimerRepository } from '../features/timer';
 import { THEMES, useTheme, type ThemePreference } from './theme';
 import { VIEWS, VIEW_LABELS, useView } from './views';
@@ -10,15 +11,16 @@ interface Props {
   initialTheme: ThemePreference;
   timer: { initial: TimerData; repository: TimerRepository };
   leetcode: { initial: LeetCodeData; repository: LeetCodeRepository };
+  notes: { initial: NotesData; repository: NotesRepository };
 }
 
 /** App shell. Each feature is a sibling folder under src/features and gets a view here. */
-export function App({ initialTheme, timer, leetcode }: Props) {
+export function App({ initialTheme, timer, leetcode, notes }: Props) {
   const [theme, setTheme] = useTheme(initialTheme);
   const { view, links } = useView();
-  // Mounted on first visit, so the timer view never loads the code editor.
-  const [leetcodeVisited, setLeetcodeVisited] = useState(view === 'leetcode');
-  if (view === 'leetcode' && !leetcodeVisited) setLeetcodeVisited(true);
+  // Views mount on their first visit, so the timer view never loads the code editor.
+  const [visited, setVisited] = useState([view]);
+  if (!visited.includes(view)) setVisited([...visited, view]);
 
   return (
     <div className="app" data-view={view}>
@@ -52,7 +54,10 @@ export function App({ initialTheme, timer, leetcode }: Props) {
           <TimerFeature initial={timer.initial} repository={timer.repository} active={view === 'timer'} />
         </div>
         <div hidden={view !== 'leetcode'}>
-          {leetcodeVisited && <LeetCodeFeature initial={leetcode.initial} repository={leetcode.repository} />}
+          {visited.includes('leetcode') && <LeetCodeFeature initial={leetcode.initial} repository={leetcode.repository} />}
+        </div>
+        <div hidden={view !== 'notes'}>
+          {visited.includes('notes') && <NotesFeature initial={notes.initial} repository={notes.repository} />}
         </div>
       </main>
     </div>

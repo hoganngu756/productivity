@@ -408,12 +408,13 @@ textarea {
 
 /* ---------- Wide views ---------- */
 
-.app[data-view='leetcode'] .app__main {
+.app[data-view='leetcode'] .app__main,
+.app[data-view='notes'] .app__main {
   max-width: 1080px;
 }
 
-/* ---------- LeetCode tracker ---------- */
-/* Two screens on one set of parts: page head, buttons, menu, dialog, fields, tabs. Spacing: 8, 16, 24. */
+/* ---------- LeetCode and Notes ---------- */
+/* Screens built from one set of parts: page head, buttons, menu, dialog, fields, tabs. Spacing: 8, 16, 24. */
 
 [data-difficulty='easy'] {
   --difficulty: var(--easy);
@@ -427,7 +428,7 @@ textarea {
   --difficulty: var(--hard);
 }
 
-.leetcode {
+.page {
   --accent: var(--focus);
   display: flex;
   flex-direction: column;
@@ -435,7 +436,7 @@ textarea {
 }
 
 /* A page to read and write on: narrower than the table. */
-.leetcode[data-screen='problem'] {
+.page[data-width='reading'] {
   max-width: 800px;
   margin: 0 auto;
 }
@@ -460,7 +461,7 @@ textarea {
 }
 
 /* Focused when a screen opens, so keyboards and screen readers start there. It isn't a control. */
-.leetcode h1:focus {
+.page h1:focus {
   outline: none;
 }
 
@@ -469,7 +470,7 @@ textarea {
   gap: 8px;
 }
 
-.leetcode__back {
+.page__back {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
@@ -480,12 +481,12 @@ textarea {
   text-decoration: none;
 }
 
-.leetcode__back:hover {
+.page__back:hover {
   color: var(--text);
   text-decoration: underline;
 }
 
-.leetcode__back svg,
+.page__back svg,
 .problems th svg {
   fill: none;
   stroke: currentColor;
@@ -494,7 +495,7 @@ textarea {
   stroke-linejoin: round;
 }
 
-.leetcode__notice {
+.page__notice {
   margin: 0;
   padding: 10px 12px;
   border-radius: 8px;
@@ -503,30 +504,30 @@ textarea {
 }
 
 /* Stays in the page while empty, so screen readers announce what appears in it. */
-.leetcode__notice:empty {
+.page__notice:empty {
   position: absolute;
   padding: 0;
 }
 
-.leetcode__empty {
+.page__empty {
   margin: 0;
   padding: 48px 24px;
   text-align: center;
   color: var(--muted);
 }
 
-.leetcode__empty :where(h1, h2) {
+.page__empty :where(h1, h2) {
   margin: 0 0 4px;
   font-size: 1.1rem;
   color: var(--text);
 }
 
-.leetcode__empty p {
+.page__empty p {
   margin: 0;
 }
 
 /* The changes only exist in this page: meant to be noticed. */
-.leetcode__alert {
+.page__alert {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
@@ -537,12 +538,12 @@ textarea {
   font-size: 0.9rem;
 }
 
-.leetcode__alert p {
+.page__alert p {
   flex-basis: 100%;
   margin: 0;
 }
 
-.leetcode__alert .link-button {
+.page__alert .link-button {
   padding: 0;
   color: var(--text);
 }
@@ -648,7 +649,7 @@ textarea {
 /* ----- Fields ----- */
 
 /* :where() keeps this at class-level specificity so per-field rules can override it. */
-.leetcode :where(input, select, textarea) {
+.page :where(input, select, textarea) {
   width: 100%;
   min-width: 0;
   min-height: 42px;
@@ -658,21 +659,21 @@ textarea {
   background: var(--surface);
 }
 
-.leetcode :where(input, textarea)::placeholder {
+.page :where(input, textarea)::placeholder {
   color: var(--muted);
 }
 
-.leetcode input[type='search']::-webkit-search-cancel-button {
+.page input[type='search']::-webkit-search-cancel-button {
   filter: grayscale(1);
   cursor: pointer;
 }
 
-.leetcode input[aria-invalid='true'] {
+.page input[aria-invalid='true'] {
   border-color: var(--hard);
 }
 
 /* Grow with their content (where supported) instead of scrolling inside a fixed box. */
-.leetcode textarea {
+.page textarea {
   display: block;
   field-sizing: content;
   resize: vertical;
@@ -945,13 +946,7 @@ textarea {
   font-size: 0.8rem;
 }
 
-.leetcode .problem__notes {
-  min-height: calc(12lh + 18px);
-  padding: 12px 16px;
-  line-height: 1.6;
-}
-
-.problem__saved {
+.page__saved {
   margin: 0;
   font-size: 0.85rem;
   color: var(--muted);
@@ -1039,11 +1034,11 @@ textarea {
   gap: 16px;
 }
 
-.leetcode .solutions__approach {
+.page .solutions__approach {
   min-height: calc(2lh + 18px);
 }
 
-.leetcode .problem-editor__code {
+.page .problem-editor__code {
   min-height: calc(8lh + 18px);
   font-family: var(--font-code);
   font-size: 0.85rem;
@@ -1060,7 +1055,33 @@ textarea {
   white-space: nowrap;
 }
 
-/* CodeMirror. Token colors are set in CodeEditor.tsx from the --code-* tokens. */
+/* Syntax colors, in the code editor and in notes. The classes are given out by lib/codeLanguages.ts. */
+.code-keyword {
+  color: var(--code-keyword);
+}
+
+.code-string {
+  color: var(--code-string);
+}
+
+.code-number {
+  color: var(--code-number);
+}
+
+.code-comment {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+.code-function {
+  color: var(--code-function);
+}
+
+.code-type {
+  color: var(--code-type);
+}
+
+/* CodeMirror */
 .code-editor .cm-editor {
   border: 1px solid var(--field-border);
   border-radius: 8px;
@@ -1149,6 +1170,528 @@ textarea {
 
   .solutions__tabs {
     flex-basis: 100%;
+  }
+}
+
+/* ----- Notes: topics beside a list ----- */
+
+.notes {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.notes__main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.topics {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.topics__nav {
+  width: 100%;
+}
+
+.topics__nav ul,
+.note-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topics__row {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.topics__row[data-selected] {
+  background: var(--surface-2);
+}
+
+.topics__row[data-dragging] {
+  opacity: 0.5;
+}
+
+/* Where a dragged topic would land. */
+.topics__row[data-drop] {
+  /* Above its neighbors, so a selected one doesn't cover the line. */
+  position: relative;
+  z-index: 1;
+  border-radius: 0;
+}
+
+.topics__row[data-drop='before'] {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.topics__row[data-drop='after'] {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+/* Quiet, as there is one on every row. */
+.topics__row .button--icon {
+  width: 32px;
+  min-height: 32px;
+  margin-right: 4px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.topics__row .button--icon:hover,
+.topics__row .button--icon[aria-expanded='true'] {
+  background: var(--border);
+  color: var(--text);
+}
+
+.topics__link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+
+.topics__link:hover {
+  color: var(--text);
+}
+
+.topics__link[aria-current] {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* "All notes" has no menu; this keeps its count in line with the others. */
+.topics__link:only-child {
+  margin-right: 36px;
+}
+
+.topics__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topics__count {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Phones only. */
+.page .topics__select {
+  display: none;
+}
+
+.note-list {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.note-list li {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 4px 24px;
+  padding: 12px 16px;
+}
+
+.note-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.note-list li:hover {
+  background: var(--surface-2);
+}
+
+.note-list a {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* The link covers its row. */
+.note-list a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.note-list a:focus-visible {
+  outline: none;
+}
+
+.note-list a:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 11px;
+}
+
+.note-list__topic,
+.note-list__edited {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.note-list__edited {
+  min-width: 80px;
+  text-align: right;
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.note__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.note__bar .page__back {
+  align-self: center;
+}
+
+.note__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 16px;
+}
+
+.rich-editor__loading {
+  min-height: 400px;
+  margin: 0;
+  color: var(--muted);
+}
+
+.rich-editor__plain {
+  white-space: pre-wrap;
+}
+
+/* The toolbar and the text share one box, outlined like the other fields. */
+.rich-editor {
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.rich-editor:has(.rich-editor__text:focus) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.rich-editor__text {
+  min-height: 400px;
+  padding: 20px 24px 32px;
+  outline: none;
+}
+
+/* ----- Formatting toolbar ----- */
+
+.toolbar {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 7px 7px 0 0;
+  background: var(--surface);
+}
+
+.toolbar__group {
+  display: flex;
+  gap: 2px;
+}
+
+.page .toolbar select {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-color: transparent;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.page .toolbar select:hover {
+  background: var(--surface-2);
+}
+
+.toolbar__button,
+.toolbar .button--icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.toolbar__button:hover,
+.toolbar .button--icon:hover {
+  background: var(--surface-2);
+}
+
+.toolbar__button[aria-pressed='true'],
+.toolbar .button--icon {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+
+.toolbar svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.toolbar__open {
+  color: var(--text);
+  font-size: 0.9rem;
+  text-underline-offset: 3px;
+}
+
+/* ----- Formatted text ----- */
+
+.rich-text {
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+
+.rich-text > :first-child {
+  margin-top: 0;
+}
+
+.rich-text :where(p, ul, ol, pre, blockquote, .tableWrapper) {
+  margin: 0 0 12px;
+}
+
+.rich-text :where(h1, h2, h3) {
+  margin: 28px 0 8px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.rich-text h1 {
+  font-size: 1.5rem;
+}
+
+.rich-text h2 {
+  font-size: 1.25rem;
+}
+
+.rich-text h3 {
+  font-size: 1.05rem;
+}
+
+.rich-text :where(ul, ol) {
+  padding-left: 24px;
+}
+
+.rich-text :where(li, li > div, td, th, blockquote) > p {
+  margin-bottom: 4px;
+}
+
+.rich-text li > :where(ul, ol) {
+  margin-bottom: 4px;
+}
+
+.rich-text ul[data-type='taskList'] {
+  padding-left: 0;
+  list-style: none;
+}
+
+.rich-text ul[data-type='taskList'] li {
+  display: flex;
+  gap: 8px;
+}
+
+.rich-text ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.rich-text ul[data-type='taskList'] li > label {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 1.65em;
+}
+
+.rich-text li[data-checked='true'] > div > p {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.page .rich-text input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.rich-text a {
+  color: var(--text);
+  text-underline-offset: 3px;
+}
+
+.rich-text code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-family: var(--font-code);
+  font-size: 0.85em;
+}
+
+.rich-text pre {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.rich-text pre code {
+  /* Long lines scroll, as in the code editor. */
+  white-space: pre;
+  padding: 0;
+  background: none;
+}
+
+.rich-text blockquote {
+  padding-left: 16px;
+  border-left: 3px solid var(--border);
+}
+
+/* Scrolls by itself when it is wider than the page. */
+.rich-text .tableWrapper {
+  overflow-x: auto;
+}
+
+.rich-text table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rich-text :where(th, td) {
+  min-width: 80px;
+  padding: 6px 12px 2px;
+  border: 1px solid var(--field-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.rich-text th {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+/* Cells picked together by dragging across them. */
+.rich-text .selectedCell {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+
+.rich-text img {
+  max-width: 100%;
+}
+
+.rich-text .ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+
+.rich-text hr {
+  margin: 24px 0;
+  border: 0;
+  border-top: 1px solid var(--field-border);
+}
+
+.rich-text p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .notes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .topics {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .topics__nav {
+    display: none;
+  }
+
+  .page .topics__select {
+    display: block;
+    flex: 1;
+  }
+
+  .topics__add {
+    min-height: 42px;
+  }
+
+  .note-list li {
+    flex-wrap: wrap;
+  }
+
+  .note-list a {
+    flex-basis: 100%;
+  }
+
+  .note-list__edited {
+    min-width: 0;
+  }
+
+  .note__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rich-editor__text {
+    padding: 16px;
   }
 }
 

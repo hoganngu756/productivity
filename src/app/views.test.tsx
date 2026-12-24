@@ -11,6 +11,8 @@ it('reads the view from the first part of the hash', () => {
   expect(viewFromHash('')).toBe('timer');
 });
 
+it('knows the notes view', () => expect(viewFromHash('#/notes/topic/x')).toBe('notes'));
+
 it('links back to where you were in the other view, and to the start of the current one', () => {
   const go = (hash: string) =>
     act(() => {

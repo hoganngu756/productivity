@@ -1,4 +1,5 @@
 import { EditorView } from '@codemirror/view';
+import type { Editor } from '@tiptap/core';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createLocalStorageAdapter } from '../../../lib/storage';
@@ -44,6 +45,9 @@ async function addProblem(tab: Tab, text: string) {
   await settle();
 }
 const field = (tab: Tab, name: string) => tab.getByRole('textbox', { name }) as HTMLInputElement;
+/** The rich text editor behind a field, once it has loaded. */
+const notesEditor = async (tab: Tab) =>
+  ((await tab.findByRole('textbox', { name: 'Notes' })) as unknown as { editor: Editor }).editor;
 const savedTitles = async () => (await repository().load()).problems.map((p) => p.title).sort();
 
 it('a save keeps what another tab saved, even if this tab never heard about it', async () => {
@@ -63,13 +67,15 @@ it('shows changes from another tab in the open problem, code included', async ()
   const [codeOne, codeTwo] = [...document.querySelectorAll<HTMLElement>('.cm-editor')].map((el) => EditorView.findFromDOM(el)!);
 
   for (const tab of [one, two]) fireEvent.click(tab.getByRole('tab', { name: 'Notes' }));
-  fireEvent.change(field(one, 'Notes'), { target: { value: 'Hash map.' } });
+  const [notesOne, notesTwo] = [await notesEditor(one), await notesEditor(two)];
+  act(() => void notesOne.commands.setContent('<h2>Hash map.</h2>'));
   fireEvent.change(field(one, 'Tags'), { target: { value: 'array' } });
   act(() => codeOne.dispatch({ changes: { from: 0, insert: 'return 1' } }));
   await settle();
   await notify();
 
-  expect(field(two, 'Notes').value).toBe('Hash map.');
+  expect(notesTwo.getHTML()).toBe(notesOne.getHTML());
+  expect(notesTwo.getHTML()).toContain('<h2>Hash map.</h2>');
   expect(field(two, 'Tags').value).toBe('array');
   expect(codeTwo.state.doc.toString()).toBe('return 1');
 });

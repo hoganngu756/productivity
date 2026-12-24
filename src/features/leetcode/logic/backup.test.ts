@@ -11,7 +11,10 @@ const make = (title: string, updatedAt: number, extra: Partial<Problem> = {}): P
 describe('backup', () => {
   it('restores everything exactly', () => {
     const problems = [
-      make('A', 1, { notes: 'línea 1\n“two”', solutions: [createSolution('Optimal', 'cpp', 'int x;\n\t// hi')] }),
+      make('A', 1, {
+        notes: 'línea 1\n“two”',
+        notesDoc: { type: 'doc', content: [{ type: 'paragraph' }] },
+        solutions: [createSolution('Optimal', 'cpp', 'int x;\n\t// hi')] }),
       make('B', 2, { number: 7, status: 'review', tags: ['dp'] }),
     ];
     expect(readBackup(createBackup(problems))).toEqual({ problems, skipped: 0 });
@@ -21,8 +24,14 @@ describe('backup', () => {
     for (const bad of ['', 'hello', 'null', '[]', '{"problems": []}']) {
       expect(readBackup(bad), bad).toHaveProperty('error');
     }
-    const newer = createBackup([]).replace('"version": 1', '"version": 2');
+    const newer = JSON.stringify({ ...JSON.parse(createBackup([])), version: 3 });
     expect(readBackup(newer)).toEqual({ error: expect.stringContaining('newer version') });
+  });
+
+  it('still reads files from before formatted notes, and marks new ones as newer', () => {
+    const old = { kind: 'productivity.leetcode', version: 1, problems: [{ id: 'a', title: 'A', notes: 'line 1\nline 2' }] };
+    expect(readBackup(JSON.stringify(old))).toMatchObject({ problems: [{ notes: 'line 1\nline 2', notesDoc: null }] });
+    expect(JSON.parse(createBackup([])).version).toBe(2);
   });
 
   it('counts entries it cannot read', () => {

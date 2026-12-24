@@ -1,3 +1,8 @@
+import { newId } from '../../../lib/id';
+import { LANGUAGES, LANGUAGE_LABELS, type Language } from '../../../lib/languages';
+import { sanitizeDoc, type RichDoc } from '../../../lib/richDoc';
+import { withEdit } from '../../../lib/sync';
+
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -11,15 +16,7 @@ export const STATUS_LABELS: Record<Status, string> = {
   review: 'Needs review',
 };
 
-export const LANGUAGES = ['python', 'java', 'cpp', 'javascript', 'typescript'] as const;
-export type Language = (typeof LANGUAGES)[number];
-export const LANGUAGE_LABELS: Record<Language, string> = {
-  python: 'Python',
-  java: 'Java',
-  cpp: 'C++',
-  javascript: 'JavaScript',
-  typescript: 'TypeScript',
-};
+export { LANGUAGES, LANGUAGE_LABELS, type Language };
 export const DEFAULT_LANGUAGE: Language = 'python';
 
 /** One way to solve a problem. */
@@ -45,8 +42,10 @@ export interface Problem {
   difficulty: Difficulty;
   status: Status;
   tags: string[];
-  /** Free-form notes on the whole problem: insights, mistakes. */
+  /** Free-form notes on the whole problem: insights, mistakes. The text without formatting, for search. */
   notes: string;
+  /** The formatted notes. Null in problems from before the rich text editor, until their notes are edited. */
+  notesDoc: RichDoc | null;
   /** In tab order. Never empty. */
   solutions: Solution[];
   /** Epoch ms. */
@@ -106,21 +105,7 @@ export function parseProblemInput(input: string): ParsedInput | null {
   return { title: text, url: '', number: null };
 }
 
-/**
- * Cleans up a typed link: adds https:// when there's no scheme. Empty stays empty; anything that isn't a
- * web address (plain words, javascript:, mailto:) gives null.
- */
-export function normalizeUrl(input: string): string | null {
-  const text = input.trim();
-  if (!text) return '';
-  try {
-    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);
-    const isWeb = url.protocol === 'https:' || url.protocol === 'http:';
-    return isWeb && url.hostname.includes('.') && !url.username ? url.href : null;
-  } catch {
-    return null;
-  }
-}
+export { normalizeUrl } from '../../../lib/url';
 
 const slugOf = (url: string) => url.match(/leetcode\.(?:com|cn)\/problems\/([a-z0-9-]+)/i)?.[1].toLowerCase();
 
@@ -134,12 +119,6 @@ export function findExisting(problems: readonly Problem[], fields: ParsedInput):
 
 /** What to call a problem in the UI, even when its title has been cleared. */
 export const displayTitle = (problem: Problem) => problem.title.trim() || 'Untitled';
-
-function newId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 /** Names suggested for new solutions, in order. */
 const SOLUTION_NAMES = ['Brute force', 'Better', 'Optimal'];
@@ -185,15 +164,15 @@ export function createProblem(fields: ParsedInput, now = Date.now(), language = 
     status: 'todo',
     tags: [],
     notes: '',
+    notesDoc: null,
     solutions: [createSolution(SOLUTION_NAMES[0], language)],
     createdAt: now,
     updatedAt: now,
   };
 }
 
-/** The edit time always moves forward: it is how tabs and backups tell copies of a problem apart. */
 export function applyPatch(problem: Problem, patch: ProblemPatch, now = Date.now()): Problem {
-  return { ...problem, ...patch, updatedAt: Math.max(now, problem.updatedAt + 1) };
+  return withEdit(problem, patch, now);
 }
 
 /** "Two pointers, DP ,, dp" → ["two pointers", "dp"]: lowercase, trimmed, no duplicates. */
@@ -243,6 +222,7 @@ export function sanitizeProblems(raw: unknown): Problem[] {
         status: isStatus(p.status) ? p.status : 'todo',
         tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === 'string') : [],
         notes: typeof p.notes === 'string' ? p.notes : '',
+        notesDoc: sanitizeDoc(p.notesDoc),
         solutions: sanitizeSolutions(p),
         createdAt,
         updatedAt: typeof p.updatedAt === 'number' ? p.updatedAt : createdAt,

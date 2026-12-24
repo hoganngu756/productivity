@@ -1,4 +1,5 @@
 import { EditorView } from '@codemirror/view';
+import type { Editor } from '@tiptap/core';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../../lib/storage';
@@ -22,6 +23,9 @@ async function setup() {
 const click = (role: string, name: string | RegExp) => fireEvent.click(screen.getByRole(role, { name }));
 const field = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+/** The rich text editor behind a field, once it has loaded. */
+const notesEditor = async () =>
+  ((await screen.findByRole('textbox', { name: 'Notes' })) as unknown as { editor: Editor }).editor;
 const pick = (name: string, value: string) =>
   fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
 const choose = (menu: string, item: string) => {
@@ -61,7 +65,8 @@ describe('LeetCodeFeature', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
 
-    type('Notes', 'Hash map of complements.');
+    const editor = await notesEditor();
+    act(() => void editor.commands.setContent('<p>Hash map of <strong>complements</strong>.</p>'));
     pick('Difficulty', 'easy');
     pick('Status', 'solved');
     const [saved] = (await repository.load()).problems;
@@ -69,6 +74,7 @@ describe('LeetCodeFeature', () => {
       title: 'Two Sum',
       url: 'https://leetcode.com/problems/two-sum/',
       notes: 'Hash map of complements.',
+      notesDoc: editor.getJSON(),
       difficulty: 'easy',
       status: 'solved',
     });

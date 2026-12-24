@@ -1,28 +1,24 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
+import { BackLink } from '../../../components/BackLink';
+import { Menu } from '../../../components/Menu';
+import { SaveAlert } from '../../../components/SaveAlert';
+import { useFilePicker } from '../../../components/useFilePicker';
+import { download } from '../../../lib/download';
+import { useNotice } from '../../../lib/useNotice';
+import { useScreens } from '../../../lib/useScreens';
 import { LIST_HREF, useOpenProblem } from '../hooks/useOpenProblem';
 import { useProblems, type UseProblemsOptions } from '../hooks/useProblems';
 import { backupFileName, createBackup, mergeBackup, readBackup } from '../logic/backup';
 import { EMPTY_FILTER, displayTitle, findExisting, type ParsedInput, type ProblemFilter, type Sort } from '../logic/problem';
 import { AddProblemDialog } from './AddProblemDialog';
-import { Menu } from './Menu';
 import { ProblemList } from './ProblemList';
 import { ProblemPage } from './ProblemPage';
 
 const count = (n: number) => `${n} ${n === 1 ? 'problem' : 'problems'}`;
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  // Later, so the browser has started reading it.
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
 /** Two screens: the list of problems, and one problem's page. The address says which. */
 export function LeetCodeFeature(props: UseProblemsOptions) {
-  const { problems, actions, saveFailed, retrySave } = useProblems(props);
+  const { problems, latest, actions, saveFailed, retrySave } = useProblems(props);
   const [openId, goTo] = useOpenProblem();
   const problem = problems.find((p) => p.id === openId);
   // Kept here so the list looks the same when you come back to it.
@@ -30,27 +26,8 @@ export function LeetCodeFeature(props: UseProblemsOptions) {
   const [sort, setSort] = useState<Sort>({ column: 'number', descending: false });
   const [adding, setAdding] = useState(false);
 
-  /** A message for one screen; it is gone once you leave that screen. */
-  const [notice, setNoticeFor] = useState<{ text: string; screen: string | null } | null>(null);
-  const setNotice = (text: string, screen: string | null = null) => setNoticeFor({ text, screen });
-  if (notice && notice.screen !== openId) setNoticeFor(null);
-
-  // Changing screens works like changing pages: a problem starts at its top, the list where you left it.
-  const root = useRef<HTMLDivElement>(null);
-  const listScrollY = useRef(0);
-  const rememberScroll = () => {
-    listScrollY.current = window.scrollY;
-  };
-  const shownId = useRef(openId);
-  useLayoutEffect(() => {
-    const previous = shownId.current;
-    if (previous === openId) return;
-    shownId.current = openId;
-    window.scrollTo(0, openId === null ? listScrollY.current : 0);
-    const links = [...(root.current?.querySelectorAll<HTMLElement>('[data-problem]') ?? [])];
-    const cameFrom = openId === null ? links.find((a) => a.dataset.problem === previous) : undefined;
-    (cameFrom ?? root.current?.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
-  }, [openId]);
+  const [notice, setNotice] = useNotice(openId);
+  const { root, rememberScroll } = useScreens(openId);
 
   const add = (fields: ParsedInput) => {
     const existing = findExisting(problems, fields);
@@ -66,20 +43,11 @@ export function LeetCodeFeature(props: UseProblemsOptions) {
     setNotice(`Exported ${count(problems.length)} to your downloads.`);
   };
 
-  const filePicker = useRef<HTMLInputElement>(null);
-  // Reading the file takes a moment; merge into the problems as they are by then.
-  const latest = useRef(problems);
-  latest.current = problems;
-
-  const importBackup = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    // So picking the same file again still counts as a change.
-    e.target.value = '';
-    if (!file) return;
-    const backup = readBackup(await file.text().catch(() => ''));
+  const filePicker = useFilePicker('Backup file', (text) => {
+    const backup = readBackup(text);
     if ('error' in backup) return setNotice(`${backup.error} Nothing was changed.`);
 
-    const merge = mergeBackup(latest.current, backup.problems);
+    const merge = mergeBackup(latest(), backup.problems);
     const skipped = backup.skipped > 0 ? ` ${count(backup.skipped)} in the file couldn’t be read.` : '';
     if (merge.added + merge.updated === 0) {
       return setNotice(`Nothing to import: you already have everything in that backup.${skipped}`);
@@ -88,32 +56,12 @@ export function LeetCodeFeature(props: UseProblemsOptions) {
     if (merge.updated > 0 && !window.confirm(`Import this backup?\n\n${summary}`)) return;
     actions.replaceAll(merge.problems);
     setNotice(`Imported: ${summary}${skipped}`);
-  };
+  });
 
   return (
-    <div ref={root} className="leetcode" data-screen={openId === null ? 'list' : 'problem'}>
-      {saveFailed && (
-        <div className="leetcode__alert" role="alert">
-          <p>
-            <strong>Your latest changes aren’t saved.</strong> The browser refused to store them; its storage may be
-            full or blocked. Export a backup before you close this page.
-          </p>
-          <button type="button" className="link-button" onClick={exportBackup}>
-            Export backup now
-          </button>
-          <button type="button" className="link-button" onClick={() => void retrySave()}>
-            Try again
-          </button>
-        </div>
-      )}
-      {openId !== null && (
-        <a className="leetcode__back" href={LIST_HREF}>
-          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
-            <path d="M6.5 2 3.5 5l3 3" />
-          </svg>
-          Problems
-        </a>
-      )}
+    <div ref={root} className="page" data-width={openId === null ? 'wide' : 'reading'}>
+      {saveFailed && <SaveAlert onExport={exportBackup} onRetry={() => void retrySave()} />}
+      {openId !== null && <BackLink href={LIST_HREF}>Problems</BackLink>}
       {openId === null && (
         <header className="page-head">
           <h1 tabIndex={-1}>Problems</h1>
@@ -125,22 +73,15 @@ export function LeetCodeFeature(props: UseProblemsOptions) {
               label="List options"
               items={[
                 { label: 'Export backup', onSelect: exportBackup, disabled: problems.length === 0 },
-                { label: 'Import backup', onSelect: () => filePicker.current?.click() },
+                { label: 'Import backup', onSelect: () => filePicker.open() },
               ]}
             />
-            <input
-              ref={filePicker}
-              type="file"
-              accept=".json,application/json"
-              aria-label="Backup file"
-              hidden
-              onChange={(e) => void importBackup(e)}
-            />
+            {filePicker.input}
           </div>
         </header>
       )}
-      <p className="leetcode__notice" role="status">
-        {notice?.text}
+      <p className="page__notice" role="status">
+        {notice}
       </p>
 
       {openId === null && problems.length > 0 && (
@@ -154,7 +95,7 @@ export function LeetCodeFeature(props: UseProblemsOptions) {
         />
       )}
       {openId === null && problems.length === 0 && (
-        <div className="leetcode__empty">
+        <div className="page__empty">
           <h2>Track your first problem</h2>
           <p>Add one with its LeetCode link, then keep your notes and solutions on its page.</p>
         </div>
@@ -173,7 +114,7 @@ export function LeetCodeFeature(props: UseProblemsOptions) {
         />
       )}
       {openId !== null && !problem && (
-        <div className="leetcode__empty">
+        <div className="page__empty">
           <h1 tabIndex={-1}>Problem not found</h1>
           <p>This problem is no longer in your list.</p>
         </div>

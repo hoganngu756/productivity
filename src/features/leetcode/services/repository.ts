@@ -1,3 +1,4 @@
+import { createListStore } from '../../../lib/listStore';
 import type { StorageAdapter } from '../../../lib/storage';
 import { sanitizeLanguage, sanitizeProblems, type Language, type Problem } from '../logic/problem';
 
@@ -21,20 +22,18 @@ export interface LeetCodeRepository {
 const KEYS = { problems: 'leetcode.problems', language: 'leetcode.language' } as const;
 
 export function createLeetCodeRepository(storage: StorageAdapter): LeetCodeRepository {
+  const problemStore = createListStore(storage, KEYS.problems, sanitizeProblems);
   return {
     async load() {
       const [problems, language] = await Promise.all([
-        storage.get<unknown>(KEYS.problems),
+        problemStore.load(),
         storage.get<unknown>(KEYS.language),
       ]);
-      return { problems: sanitizeProblems(problems), language: sanitizeLanguage(language) };
+      return { problems: problems ?? [], language: sanitizeLanguage(language) };
     },
-    async loadProblems() {
-      const problems = await storage.get<unknown>(KEYS.problems);
-      return Array.isArray(problems) ? sanitizeProblems(problems) : undefined;
-    },
-    onProblemsChanged: (listener) => storage.subscribe(KEYS.problems, listener),
-    saveProblems: (problems) => storage.set(KEYS.problems, problems),
+    loadProblems: problemStore.load,
+    onProblemsChanged: problemStore.subscribe,
+    saveProblems: problemStore.save,
     saveLanguage: (language) => storage.set(KEYS.language, language),
   };
 }

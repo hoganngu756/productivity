@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Menu } from '../../../components/Menu';
+import { useDragOrder } from '../../../components/useDragOrder';
 import {
   LANGUAGES,
   LANGUAGE_LABELS,
@@ -11,10 +13,6 @@ import {
   type Solution,
 } from '../logic/problem';
 import { CodeField } from './CodeField';
-import { Menu } from './Menu';
-
-/** A private type, so dropping a tab on a text field or the code editor doesn't insert anything. */
-const DRAG_TYPE = 'application/x-solution-tab';
 
 interface Props {
   /** Never empty. */
@@ -71,27 +69,12 @@ export function SolutionsField({ solutions, onChange, onLanguagePicked }: Props)
     setMoved(`${solutionName(solutions[from])} moved to position ${to + 1} of ${solutions.length}`);
   };
 
-  /** The tab being dragged, and the gap it would drop into: 0 is before the first tab. */
-  const [drag, setDrag] = useState<{ from: number; gap: number | null } | null>(null);
-  const onDragOver = (e: DragEvent, i: number) => {
-    if (!drag) return;
-    e.preventDefault();
-    const { left, width } = e.currentTarget.getBoundingClientRect();
-    const gap = e.clientX < left + width / 2 ? i : i + 1;
-    if (gap !== drag.gap) setDrag({ ...drag, gap });
-  };
-  const onDrop = (e: DragEvent) => {
-    if (!drag) return;
-    e.preventDefault();
-    // Taking the tab out shifts every later gap down by one.
-    if (drag.gap !== null) move(drag.from, drag.gap > drag.from ? drag.gap - 1 : drag.gap);
-    setDrag(null);
-  };
-  const dropSide = (i: number) => {
-    if (!drag || drag.gap === null || drag.gap === drag.from || drag.gap === drag.from + 1) return undefined;
-    if (drag.gap === i) return 'before';
-    return drag.gap === solutions.length && i === solutions.length - 1 ? 'after' : undefined;
-  };
+  const dragProps = useDragOrder({
+    type: 'application/x-solution-tab',
+    direction: 'horizontal',
+    count: solutions.length,
+    onMove: move,
+  });
 
   const onTabKey = (e: KeyboardEvent) => {
     const last = solutions.length - 1;
@@ -123,18 +106,7 @@ export function SolutionsField({ solutions, onChange, onLanguagePicked }: Props)
               className="solutions__tab"
               title={solutionName(s)}
               onClick={() => setSelectedId(s.id)}
-              draggable={solutions.length > 1}
-              data-dragging={drag?.from === i || undefined}
-              data-drop={dropSide(i)}
-              onDragStart={(e) => {
-                e.dataTransfer.setData(DRAG_TYPE, s.id);
-                e.dataTransfer.effectAllowed = 'move';
-                setDrag({ from: i, gap: null });
-              }}
-              onDragOver={(e) => onDragOver(e, i)}
-              onDragLeave={() => setDrag((d) => d && { ...d, gap: null })}
-              onDrop={onDrop}
-              onDragEnd={() => setDrag(null)}
+              {...dragProps(i)}
             >
               <span className="solutions__name">{solutionName(s)}</span>{' '}
               {s.time.trim() && <span className="solutions__time">{formatComplexity(s.time)}</span>}

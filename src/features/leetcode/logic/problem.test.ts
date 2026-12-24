@@ -91,6 +91,12 @@ describe('sanitizeProblems', () => {
     expect(result[0].solutions).toMatchObject([{ name: 'Brute force', code: '', language: 'python' }]);
     expect(sanitizeProblems('garbage')).toEqual([]);
   });
+
+  it('keeps formatted notes, and plain notes from before them', () => {
+    const notesDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
+    const raw = [{ id: 'a', title: 'A', notes: 'Hi', notesDoc }, { id: 'b', title: 'B', notes: '# x', notesDoc: 'bad' }];
+    expect(sanitizeProblems(raw)).toMatchObject([{ notes: 'Hi', notesDoc }, { notes: '# x', notesDoc: null }]);
+  });
 });
 
 describe('solutions', () => {

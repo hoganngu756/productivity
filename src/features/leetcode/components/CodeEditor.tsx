@@ -1,40 +1,20 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { cpp } from '@codemirror/lang-cpp';
-import { java } from '@codemirror/lang-java';
-import { javascript } from '@codemirror/lang-javascript';
-import { python } from '@codemirror/lang-python';
-import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { bracketMatching, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view';
-import { tags as t } from '@lezer/highlight';
 import { useEffect, useRef } from 'react';
+import { LANGUAGE_SUPPORT, codeHighlighter } from '../../../lib/codeLanguages';
 import type { Language } from '../logic/problem';
 import type { CodeFieldProps } from './CodeField';
 
-const PARSERS: Record<Language, () => Extension> = {
-  python: () => [python(), indentUnit.of('    ')],
-  java: () => [java(), indentUnit.of('    ')],
-  cpp: () => [cpp(), indentUnit.of('    ')],
-  javascript: () => [javascript(), indentUnit.of('  ')],
-  typescript: () => [javascript({ typescript: true }), indentUnit.of('  ')],
-};
+const parserFor = (language: Language): Extension => [
+  LANGUAGE_SUPPORT[language](),
+  indentUnit.of(language === 'javascript' || language === 'typescript' ? '  ' : '    '),
+];
 
 /** Marks text that came from outside, so it isn't reported back as an edit. */
 const external = Annotation.define<boolean>();
-
-/** Colors are design tokens, so they follow the light and dark themes by themselves. */
-const highlighting = HighlightStyle.define([
-  { tag: [t.keyword, t.operatorKeyword, t.modifier, t.self], color: 'var(--code-keyword)' },
-  { tag: [t.string, t.special(t.string), t.regexp, t.character], color: 'var(--code-string)' },
-  { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--code-number)' },
-  { tag: [t.comment, t.meta], color: 'var(--code-comment)', fontStyle: 'italic' },
-  {
-    tag: [t.function(t.variableName), t.function(t.definition(t.variableName)), t.function(t.propertyName)],
-    color: 'var(--code-function)',
-  },
-  { tag: [t.typeName, t.className, t.standard(t.typeName), t.namespace], color: 'var(--code-type)' },
-]);
 
 /**
  * CodeMirror, wired to React. It owns its text; `value` only replaces it when it was changed elsewhere, such
@@ -58,10 +38,10 @@ export default function CodeEditor({ value, language, onChange }: CodeFieldProps
           indentOnInput(),
           bracketMatching(),
           closeBrackets(),
-          syntaxHighlighting(highlighting),
+          syntaxHighlighting(codeHighlighter),
           placeholder('Paste your code'),
           EditorState.tabSize.of(4),
-          parser.current.of(PARSERS[latest.current.language]()),
+          parser.current.of(parserFor(latest.current.language)),
           keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.contentAttributes.of({ 'aria-label': 'Solution' }),
           EditorView.updateListener.of((update) => {
@@ -84,7 +64,7 @@ export default function CodeEditor({ value, language, onChange }: CodeFieldProps
   }, [value]);
 
   useEffect(() => {
-    view.current?.dispatch({ effects: parser.current.reconfigure(PARSERS[language]()) });
+    view.current?.dispatch({ effects: parser.current.reconfigure(parserFor(language)) });
   }, [language]);
 
   return <div ref={host} className="code-editor" />;

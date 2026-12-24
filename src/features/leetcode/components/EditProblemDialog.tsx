@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { normalizeUrl, type Problem, type ProblemPatch } from '../logic/problem';
-import { Dialog } from './Dialog';
+import { Dialog } from '../../../components/Dialog';
 
 interface Props {
   problem: Problem;

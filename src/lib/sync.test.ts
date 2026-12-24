@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyPatch, createProblem, type Problem } from './problem';
-import { mergeTabs, sameProblems } from './sync';
+import { applyPatch, createProblem, type Problem } from '../features/leetcode/logic/problem';
+import { mergeTabs, sameItems } from './sync';
 
 const make = (title: string) => createProblem({ title, url: '', number: null }, 1000);
 const titles = (problems: readonly Problem[]) => problems.map((p) => p.title).sort();
@@ -43,13 +43,13 @@ describe('mergeTabs', () => {
   });
 });
 
-it('sameProblems spots edits, additions and deletions but not order', () => {
+it('sameItems spots edits, additions and deletions but not order', () => {
   const a = make('A');
   const b = make('B');
-  expect(sameProblems([a, b], [b, a])).toBe(true);
-  expect(sameProblems([a, b], [a])).toBe(false);
-  expect(sameProblems([a], [b])).toBe(false);
-  expect(sameProblems([a], [applyPatch(a, { title: 'x' }, 2000)])).toBe(false);
+  expect(sameItems([a, b], [b, a])).toBe(true);
+  expect(sameItems([a, b], [a])).toBe(false);
+  expect(sameItems([a], [b])).toBe(false);
+  expect(sameItems([a], [applyPatch(a, { title: 'x' }, 2000)])).toBe(false);
 });
 
 it('gives every edit a later time, even within the same millisecond', () => {

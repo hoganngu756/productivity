@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
+import { formatEdited } from '../../../lib/edited';
+import { useNow } from '../../../lib/useNow';
 import { problemHref } from '../hooks/useOpenProblem';
-import { useNow } from '../hooks/useNow';
-import { formatEdited } from '../logic/edited';
 import {
   DIFFICULTIES,
   DIFFICULTY_LABELS,
@@ -86,7 +86,7 @@ export function ProblemList({ problems, filter, onFilter, sort, onSort, onOpen }
       </div>
 
       {visible.length === 0 ? (
-        <p className="leetcode__empty">No problems match these filters.</p>
+        <p className="page__empty">No problems match these filters.</p>
       ) : (
         <table className="problems">
           <thead>
@@ -125,7 +125,7 @@ export function ProblemList({ problems, filter, onFilter, sort, onSort, onOpen }
                 <td data-column="number">{p.number}</td>
                 <td data-column="title">
                   {/* Its click area covers the whole row. */}
-                  <a href={problemHref(p.id)} data-problem={p.id} onClick={onOpen}>
+                  <a href={problemHref(p.id)} data-item={p.id} onClick={onOpen}>
                     {displayTitle(p)}
                   </a>
                   <span className="problems__meta">

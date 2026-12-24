@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { parseProblemInput, type ParsedInput } from '../logic/problem';
-import { Dialog } from './Dialog';
+import { Dialog } from '../../../components/Dialog';
 
 interface Props {
   onAdd: (fields: ParsedInput) => void;
