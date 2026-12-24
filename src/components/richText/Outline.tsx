@@ -2,6 +2,8 @@ import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import { useMedia } from '../../lib/useMedia';
+import { unfold } from './reveal';
+import { toolbarHeight } from './toolbarHeight';
 
 interface Heading {
   pos: number;
@@ -29,17 +31,12 @@ function goTo(editor: Editor, pos: number) {
   const node = state.doc.nodeAt(pos);
   const el = view.nodeDOM(pos);
   if (!node || !(el instanceof HTMLElement)) return;
-  for (let parent = el.parentElement; parent && parent !== view.dom; parent = parent.parentElement) {
-    if (parent.dataset.type === 'details' && !parent.classList.contains('is-open')) {
-      parent.querySelector<HTMLButtonElement>(':scope > button')?.click();
-    }
-  }
+  unfold(view, pos);
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos + 1 + node.content.size)));
   // On phones that would open the keyboard over the text.
   if (!window.matchMedia?.('(hover: none)').matches) view.focus();
   // The toolbar stays on top of the text.
-  const toolbar = view.dom.closest('.rich-editor')?.querySelector<HTMLElement>('.toolbar')?.offsetHeight ?? 0;
-  window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - toolbar - 16);
+  window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - toolbarHeight(view) - 16);
 }
 
 /** The headings of a longer text: beside it when there's room, else folded above it. */

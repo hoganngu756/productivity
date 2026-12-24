@@ -11,7 +11,7 @@ export function LinkedFrom({ page }: { page: string }) {
       <ul>
         {from.map((p) => (
           <li key={pageKey(p)}>
-            <a href={pageHref(p)} onClick={() => window.scrollTo(0, 0)}>
+            <a href={pageHref(p)}>
               {p.title.trim() || 'Untitled'}
             </a>{' '}
             <span>{PAGE_LABELS[p.kind]}</span>

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { recent, search, type SearchEntry } from './search';
 
 const entry = (title: string, texts: string[] = [], updatedAt = 1): SearchEntry => ({
-  key: title, title, kind: 'Note', href: `#/${title}`, texts, updatedAt,
+  key: title, title, kind: 'Note', href: `#/${title}`, texts: texts.map((text, i) => ({ text, place: `${title}/${i}` })), updatedAt,
 });
 const titles = (entries: SearchEntry[], query: string) => search(entries, query).map((r) => r.entry.title);
 
@@ -35,4 +35,10 @@ it('shows the line that matched, cut around the match', () => {
 
 it('lists what was edited last', () => {
   expect(recent([entry('A', [], 1), entry('B', [], 3), entry('C', [], 2)]).map((r) => r.entry.title)).toEqual(['B', 'C', 'A']);
+});
+
+it('says where to jump to, unless the title says it all', () => {
+  const [found] = search([entry('Heaps', ['a needle', 'needle in hay\nlast'])], 'heaps hay needle');
+  expect(found.jump).toEqual({ place: 'Heaps/1', words: ['hay', 'needle'] });
+  expect(search([entry('Heaps', ['heaps'])], 'heaps')[0].jump).toBeNull();
 });

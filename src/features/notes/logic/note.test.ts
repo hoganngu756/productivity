@@ -24,6 +24,9 @@ it('finds notes by title and text within a topic, newest edit first', () => {
   expect(titles(filterNotes(notes, null, ''))).toEqual(['Heaps', 'Caching', 'Sliding window']);
   expect(titles(filterNotes(notes, 'leetcode', ' window '))).toEqual(['Heaps', 'Sliding window']);
   expect(titles(filterNotes(notes, null, 'contig'))).toEqual(['Sliding window']);
+  // Like the search for everything: any order, title and text together.
+  expect(titles(filterNotes(notes, null, 'window sliding contig'))).toEqual(['Sliding window']);
+  expect(titles(filterNotes(notes, null, 'window queue'))).toEqual([]);
 });
 
 it('calls a note without a title Untitled', () => {

@@ -25,11 +25,11 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
   const deletedProblem = deleted.find((p) => p.id === openId);
   // Kept here so the list looks the same when you come back to it.
   const [filter, setFilter] = useState<ProblemFilter>(EMPTY_FILTER);
-  const [sort, setSort] = useState<Sort>({ column: 'number', descending: false });
+  const [sort, setSort] = useState<Sort>({ column: 'edited', descending: true });
   const [adding, setAdding] = useState(false);
 
   const [notice, setNotice] = useNotice(screen);
-  const { root, rememberScroll } = useScreens(screen);
+  const root = useScreens(screen);
 
   const add = (fields: ParsedInput) => {
     const existing = findExisting(problems, fields);
@@ -38,7 +38,6 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
     if (before) actions.restore(before.id);
     const { id } = existing ?? before ?? actions.add(fields);
     setAdding(false);
-    rememberScroll();
     goTo(id);
     if (existing) setNotice(`You already track “${displayTitle(existing)}”, so it was opened instead.`, id);
     if (before) setNotice(`You deleted “${displayTitle(before)}” before, so it was restored with its notes and solutions.`, id);
@@ -47,7 +46,7 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
   /** For when the button that was pressed is gone. */
   const focusHeading = () => root.current?.querySelector('h1')?.focus({ preventScroll: true });
 
-  const { exportBackup, importBackup, input: backupInput } = useBackup((text) => setNotice(text, screen));
+  const { exportBackup, importBackup, autoBackup, input: backupInput } = useBackup((text) => setNotice(text, screen));
 
   return (
     <div ref={root} className="page" data-width={screen === null ? 'wide' : 'reading'}>
@@ -65,6 +64,7 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
               items={[
                 { label: 'Export backup', onSelect: exportBackup },
                 { label: 'Import backup', onSelect: importBackup },
+                { label: 'Automatic backups', onSelect: autoBackup },
                 { label: 'Recently deleted', onSelect: goToDeleted },
               ]}
             />
@@ -83,7 +83,6 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
           onFilter={setFilter}
           sort={sort}
           onSort={setSort}
-          onOpen={rememberScroll}
         />
       )}
       {screen === null && problems.length === 0 && (

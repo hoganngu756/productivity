@@ -183,6 +183,7 @@ export function EditorToolbar({ editor, onMath, onImage }: Props) {
           {on.table && (
             <Menu
               label="Table options"
+              floating
               icon={ICONS.table}
               items={[
                 { label: 'Add row', onSelect: () => run().addRowAfter().run() },
@@ -196,6 +197,7 @@ export function EditorToolbar({ editor, onMath, onImage }: Props) {
         </div>
         {on.code && (
           <select
+            className="toolbar__extra"
             aria-label="Code language"
             value={on.language}
             onChange={(e) => run().updateAttributes('codeBlock', { language: e.target.value || null }).run()}
@@ -211,6 +213,7 @@ export function EditorToolbar({ editor, onMath, onImage }: Props) {
         {/* One at a time: code and images in a callout show their own. */}
         {on.callout !== null && !on.code && !on.picture && (
           <select
+            className="toolbar__extra"
             aria-label="Callout"
             value={on.callout}
             onChange={(e) => setCallout(editor, (e.target.value as CalloutKind) || null)}
@@ -225,6 +228,7 @@ export function EditorToolbar({ editor, onMath, onImage }: Props) {
         )}
         {on.picture && (
           <select
+            className="toolbar__extra"
             aria-label="Image size"
             value={on.picture.width ?? ''}
             onChange={(e) => {

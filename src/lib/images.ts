@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import { indexedDbRecords, memoryRecords, type Records } from './records';
 import type { RichDoc } from './richDoc';
 
 /** What is kept per image. */
@@ -8,13 +9,8 @@ export interface ImageRecord {
   unusedSince?: number;
 }
 
-/** Where images are kept, by id. Any call may reject. */
-export interface ImageRecords {
-  get(id: string): Promise<ImageRecord | undefined>;
-  set(id: string, record: ImageRecord): Promise<void>;
-  remove(id: string): Promise<void>;
-  ids(): Promise<string[]>;
-}
+/** Where images are kept, by id. */
+export type ImageRecords = Records<ImageRecord>;
 
 /** The images in notes. Documents only hold their ids, so the notes themselves stay small. */
 export interface ImageStore {
@@ -65,57 +61,9 @@ export function createImageStore(records: ImageRecords): ImageStore {
 }
 
 /** Used by tests. */
-export function createMemoryRecords(): ImageRecords {
-  const data = new Map<string, ImageRecord>();
-  return {
-    get: async (id) => data.get(id),
-    set: async (id, record) => void data.set(id, record),
-    remove: async (id) => void data.delete(id),
-    ids: async () => [...data.keys()],
-  };
-}
-
-/** Kept in IndexedDB: localStorage only has room for about 5 MB of text. */
-export function createIndexedDbRecords(name = 'productivity'): ImageRecords {
-  const STORE = 'images';
-  let opened: Promise<IDBDatabase> | undefined;
-  const open = () =>
-    (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(name, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const db = request.result;
-        db.onclose = () => (opened = undefined);
-        // Lets another tab delete or upgrade it.
-        db.onversionchange = () => {
-          db.close();
-          opened = undefined;
-        };
-        resolve(db);
-      };
-    }).catch((error: unknown) => {
-      opened = undefined;
-      throw error;
-    }));
-
-  async function run<T>(mode: IDBTransactionMode, ask: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-    const db = await open();
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORE, mode);
-      const request = ask(transaction.objectStore(STORE));
-      // Only a completed transaction is really stored; a full disk shows up as an abort.
-      transaction.oncomplete = () => resolve(request.result);
-      transaction.onabort = () => reject(transaction.error);
-    });
-  }
-  return {
-    get: (id) => run<ImageRecord | undefined>('readonly', (store) => store.get(id)),
-    set: async (id, record) => void (await run('readwrite', (store) => store.put(record, id))),
-    remove: (id) => run('readwrite', (store) => store.delete(id)),
-    ids: async () => (await run('readonly', (store) => store.getAllKeys())).map(String),
-  };
-}
+export const createMemoryRecords = (): ImageRecords => memoryRecords();
+/** localStorage only has room for about 5 MB of text. */
+export const createIndexedDbRecords = (): ImageRecords => indexedDbRecords('productivity', 'images');
 
 export const ImagesContext = createContext<ImageStore>(createImageStore(createMemoryRecords()));
 

@@ -4,6 +4,7 @@ import { createLeetCodeRepository } from '../features/leetcode';
 import { createNotesRepository } from '../features/notes';
 import { createTimerRepository } from '../features/timer';
 import { createImageStore, createMemoryRecords } from '../lib/images';
+import { memoryRecords } from '../lib/records';
 import { createMemoryAdapter } from '../lib/storage';
 import { App } from './App';
 
@@ -32,6 +33,7 @@ async function start() {
       leetcode={{ initial: await leetcode.load(), repository: leetcode }}
       notes={{ initial: await notes.load(), repository: notes }}
       images={createImageStore(createMemoryRecords())}
+      backupFolder={memoryRecords()}
     />,
   );
 }
@@ -73,6 +75,34 @@ it('finds notes, problems, code and topics, and opens the one you pick', async (
   act(() => void window.dispatchEvent(new Event('hashchange')));
   await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Heaps'));
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
+});
+
+const pickFirst = async (query: string) => {
+  openWithKeys();
+  type(query);
+  fireEvent.keyDown(box(), { key: 'Enter' });
+  await act(() => new Promise((r) => setTimeout(r, 50)));
+};
+
+it('jumps to the line that matched and marks it, until you do something', async () => {
+  await start();
+  await pickFirst('push');
+  const marked = () => [...document.querySelectorAll('.found')].map((el) => el.textContent);
+  await waitFor(() => expect(marked()).toEqual(['Push']));
+  // Also when the note is open already.
+  await pickFirst('log heapq');
+  await waitFor(() => expect(marked()).toEqual(['heapq']));
+  fireEvent.pointerDown(document.body);
+  expect(marked()).toEqual([]);
+});
+
+it('opens the solution whose code matched', async () => {
+  await start();
+  await pickFirst('nlargest');
+  await waitFor(() => expect(screen.getByRole('tab', { name: /Solutions/, selected: true })).toBeTruthy());
+  await waitFor(() => expect(document.querySelector('.cm-content .found')?.textContent).toBe('nlargest'));
+  await pickFirst('biggest');
+  await waitFor(() => expect(document.querySelector('.found')?.tagName).toBe('TEXTAREA'));
 });
 
 it('stays closed while another dialog is open', async () => {

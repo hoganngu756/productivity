@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useModal } from '../components/useModal';
-import { recent, search, searchWords, type SearchEntry } from '../lib/search';
+import { requestJump } from '../lib/jump';
+import { recent, search, searchWords, type SearchEntry, type SearchResult } from '../lib/search';
 
 /** `text` with the words that were searched for marked. */
 function Marked({ text, words }: { text: string; words: string[] }) {
@@ -33,9 +34,12 @@ export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onC
     list.current?.children[at]?.scrollIntoView?.({ block: 'nearest' });
   }, [at, results]);
 
-  const open = (entry: SearchEntry) => {
+  const open = ({ entry, jump }: SearchResult) => {
     onClose();
-    if (window.location.hash === entry.href) return;
+    const go = () => jump && requestJump(jump);
+    // Later, once the search has closed and given the focus back.
+    if (window.location.hash === entry.href) return void setTimeout(go);
+    window.addEventListener('hashchange', go, { once: true });
     window.addEventListener('hashchange', focusPage, { once: true });
     window.location.hash = entry.href;
   };
@@ -44,7 +48,7 @@ export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onC
     if (e.nativeEvent.isComposing || results.length === 0) return;
     if (e.key === 'ArrowDown') setSelected((at + 1) % results.length);
     else if (e.key === 'ArrowUp') setSelected((at - 1 + results.length) % results.length);
-    else if (e.key === 'Enter') open(results[at].entry);
+    else if (e.key === 'Enter') open(results[at]);
     else return;
     e.preventDefault();
   };
@@ -84,7 +88,9 @@ export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onC
         </div>
         {!query.trim() && results.length > 0 && <p className="search__note">Recently edited</p>}
         <ul ref={list} id="search-results" role="listbox" aria-label="Results" className="search__results">
-          {results.map(({ entry, snippet }, i) => (
+          {results.map((result, i) => {
+            const { entry, snippet } = result;
+            return (
             <li
               key={entry.key}
               id={`search-result-${i}`}
@@ -92,7 +98,7 @@ export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onC
               aria-selected={i === at}
               // Keeps the cursor in the text field.
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => open(entry)}
+              onClick={() => open(result)}
             >
               <span className="search__title">
                 <Marked text={entry.title} words={words} />
@@ -104,7 +110,8 @@ export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onC
                 </span>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
         <p className="search__note" role="status">
           {results.length > 0 ? (

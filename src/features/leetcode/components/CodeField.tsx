@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react';
 import type { Language } from '../logic/problem';
 
 export interface CodeFieldProps {
+  /** Names it, for a search to jump here. */
+  place: string;
   value: string;
   language: Language;
   onChange: (value: string) => void;

@@ -1,5 +1,4 @@
 import { useMemo, type RefObject } from 'react';
-import type { Backups } from '../components/useBackup';
 import type { ProblemsData } from '../features/leetcode';
 import type { NotesState } from '../features/notes';
 import { DEFAULT_SETTINGS, mergeSessions, type TimerHandle } from '../features/timer';
@@ -19,31 +18,43 @@ interface Sources {
   leetcode: Pick<ProblemsData, 'latest' | 'actions'>;
   timer: RefObject<TimerHandle>;
   images: ImageStore;
+  /** Called when a backup file was handed to the browser. */
+  onExported: () => void;
 }
 
 /** One backup file for the whole app. */
-export function useBackups({ notes, leetcode, timer, images }: Sources): Backups {
+export function useBackups({ notes, leetcode, timer, images, onExported }: Sources) {
   const { latest: latestNotes, actions: noteActions } = notes;
   const { latest: latestProblems, actions: problemActions } = leetcode;
 
   return useMemo(() => {
     const latest = () => ({ ...latestNotes(), problems: latestProblems(), ...timer.current!.latest() });
 
+    const collect = async () => {
+      const data = latest();
+      const used = usedImages(data);
+      const blobs = new Map<string, Blob>();
+      for (const id of used) {
+        const blob = await images.get(id);
+        if (blob) blobs.set(id, blob);
+      }
+      return { data, blobs, missing: used.size - blobs.size, text: await writeBackup(data, blobs) };
+    };
+
     return {
+      /** The contents of a backup file. */
+      backupText: async () => (await collect()).text,
+
       async exportAll() {
-        const data = latest();
-        const used = usedImages(data);
-        const blobs = new Map<string, Blob>();
-        for (const id of used) {
-          const blob = await images.get(id);
-          if (blob) blobs.set(id, blob);
-        }
+        let backup;
         try {
-          download(backupFileName(), await writeBackup(data, blobs));
+          backup = await collect();
+          download(backupFileName(), backup.text);
         } catch {
           return 'The backup couldn’t be made. Reload the page and try again.';
         }
-        const missing = used.size - blobs.size;
+        onExported();
+        const { data, blobs, missing } = backup;
         const contents = counts([
           [data.notes.length, 'note'],
           [data.problems.length, 'problem'],
@@ -56,7 +67,7 @@ export function useBackups({ notes, leetcode, timer, images }: Sources): Backups
         );
       },
 
-      async importText(text) {
+      async importText(text: string) {
         const backup = readBackup(text);
         if ('error' in backup) return `${backup.error} Nothing was changed.`;
         const mine = latest();
@@ -110,5 +121,5 @@ export function useBackups({ notes, leetcode, timer, images }: Sources): Backups
         return `Imported: ${summary}.${skipped}${full}`;
       },
     };
-  }, [latestNotes, noteActions, latestProblems, problemActions, timer, images]);
+  }, [latestNotes, noteActions, latestProblems, problemActions, timer, images, onExported]);
 }

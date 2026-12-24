@@ -4,6 +4,7 @@ import { Menu } from '../../../components/Menu';
 import { RichTextField } from '../../../components/richText/RichTextField';
 import { Tabs, tabPanelProps } from '../../../components/Tabs';
 import { formatEdited } from '../../../lib/edited';
+import { useJump } from '../../../lib/jump';
 import { pageKey } from '../../../lib/pages';
 import { useNow } from '../../../lib/useNow';
 import {
@@ -45,6 +46,7 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
     setTab(next);
     if (next === 'solutions') setSolutionsVisited(true);
   };
+  useJump(page, (jump) => show(jump.place === page ? 'notes' : 'solutions'));
   // Typed as text so "dp, " keeps its trailing comma while you type.
   const [tagDraft, setTagDraft] = useState(problem.tags.join(', '));
   const [seenTags, setSeenTags] = useState(problem.tags);
@@ -146,6 +148,7 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
       <div {...tabPanelProps('problem', 'solutions', tab)}>
         {solutionsVisited && (
           <SolutionsField
+            page={page}
             solutions={problem.solutions}
             onChange={(solutions) => onChange({ solutions })}
             onLanguagePicked={onLanguagePicked}

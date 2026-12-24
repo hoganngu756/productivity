@@ -6,6 +6,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useContext, useEffect, useRef, useState } from 'react';
+import { finishJump, useJump, whenShown } from '../../lib/jump';
 import { isPageKind } from '../../lib/pages';
 import { ImagesContext } from '../../lib/images';
 import type { RichDoc } from '../../lib/richDoc';
@@ -13,6 +14,7 @@ import { PagesContext } from '../../lib/usePages';
 import { Callout } from './callout';
 import { CodeColors } from './codeColors';
 import { EditorToolbar } from './EditorToolbar';
+import { Found, showFound } from './found';
 import { fromMarkdown } from './fromMarkdown';
 import { Outline } from './Outline';
 import { MathDialog } from './MathDialog';
@@ -21,6 +23,7 @@ import { PageLink, openPage } from './pageLink';
 import { Picture, PictureFiles, addPictures } from './picture';
 import { SECTIONS } from './section';
 import { SlashMenu } from './slashMenu';
+import { alertHeight, toolbarHeight } from './toolbarHeight';
 
 /** Text ending in anything else gets an empty line after it, so there's always somewhere to go on writing. */
 const CAN_END_IN = ['paragraph', 'heading'];
@@ -88,10 +91,13 @@ export interface RichTextProps {
   doc: RichDoc | null;
   /** What `text` is when there is no `doc`. Plain unless told otherwise: plain text read as Markdown gets mangled. */
   oldFormat?: 'plain' | 'markdown';
-  /** The key of the page this is on, so that @ doesn't offer a link to itself. */
+  /** The key of the page this is on, so that @ doesn't offer a link to itself, and a search can jump here. */
   page?: string;
   onChange: (next: { text: string; doc: RichDoc }) => void;
 }
+
+/** Space to keep between the cursor and the edges of the window, in px. */
+const CARET_SPACE = 12;
 
 /** Use it through RichTextField, which loads it on demand. */
 export default function RichTextEditor({
@@ -123,8 +129,36 @@ export default function RichTextEditor({
     setProblem('');
     void addPictures(e, files, pos, images, setProblem);
   };
+  /** Keeps the cursor out from under what stays in view while you scroll. Measured each time, as the toolbar wraps. */
+  const [scrolling] = useState(() => {
+    const keepClear = (space: number) => ({
+      left: 0,
+      right: 0,
+      get top() {
+        return space + (editorRef.current ? toolbarHeight(editorRef.current.view) : 0);
+      },
+      get bottom() {
+        return space + (editorRef.current ? alertHeight(editorRef.current.view) : 0);
+      },
+    });
+    return { scrollThreshold: keepClear(0), scrollMargin: keepClear(CARET_SPACE) };
+  });
+  /** Pressed on the text and not let go yet. */
+  const pressing = useRef(false);
+  useEffect(() => {
+    const release = () => {
+      pressing.current = false;
+    };
+    // Dragging ends without a mouseup.
+    const ends = ['mouseup', 'dragend', 'keydown'] as const;
+    for (const type of ends) window.addEventListener(type, release, true);
+    return () => ends.forEach((type) => window.removeEventListener(type, release, true));
+  }, []);
+  /** Escape was pressed last, so that Tab leaves the text instead of indenting. */
+  const leaving = useRef(false);
   const [extensions] = useState(() => [
     ...EXTENSIONS,
+    Found,
     PageLink.configure({ pages, self: page }),
     MathFormula.configure({ onEdit: setMath }),
     Picture.configure({ images }),
@@ -136,6 +170,27 @@ export default function RichTextEditor({
     extensions,
     content: initial,
     editorProps: {
+      ...scrolling,
+      handleDOMEvents: {
+        mousedown: () => {
+          pressing.current = true;
+          leaving.current = false;
+          return false;
+        },
+        keydown: (view, e) => {
+          // Buttons and wide code in the text can have the focus themselves.
+          if (e.key === 'Tab' && (leaving.current || e.target !== view.dom)) {
+            leaving.current = false;
+            // Keeps the editor from handling it, so the browser moves the focus.
+            return true;
+          }
+          // Shift comes first when going backwards. An open menu takes the Escape for itself.
+          if (e.key !== 'Shift') leaving.current = e.key === 'Escape' && !document.querySelector('.popup-menu');
+          return false;
+        },
+      },
+      // The page moving under a click would make it miss a link near the edge.
+      handleScrollToSelection: () => pressing.current,
       attributes: { class: 'rich-text rich-editor__text', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label },
       handleClick: (_view, _pos, e) => {
         const link = (e.target as HTMLElement).closest?.('a');
@@ -158,6 +213,17 @@ export default function RichTextEditor({
   });
 
   editorRef.current = editor;
+
+  useJump(page, (jump) => {
+    if (jump.place !== page) return;
+    whenShown(
+      () => editorRef.current?.view.dom,
+      () => {
+        finishJump(jump);
+        showFound(editorRef.current!, jump.words);
+      },
+    );
+  });
 
   useEffect(() => {
     if (doc === shown.current) return;

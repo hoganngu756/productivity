@@ -109,6 +109,17 @@ describe('LeetCodeFeature', () => {
     expect(rows()).toHaveLength(2);
   });
 
+  it('lists the latest edits first, so a problem added by link is on top', async () => {
+    const storage = createMemoryAdapter();
+    const repository = createLeetCodeRepository(storage);
+    await repository.saveProblems([createProblem({ title: 'Two Sum', url: '', number: 1 }, 1)]);
+    render(<Feature initial={await repository.load()} repository={repository} />);
+    addProblem('https://leetcode.com/problems/lru-cache/');
+    back();
+    expect(rows()).toEqual(['Lru Cache', 'Two Sum']);
+    expect(screen.getByRole('columnheader', { name: 'Edited' }).getAttribute('aria-sort')).toBe('descending');
+  });
+
   it('sorts by the column you click, and reverses on a second click', async () => {
     await setup();
     for (const title of ['2. Add Two Numbers', '1. Two Sum', '3. Longest Substring']) {
@@ -116,6 +127,7 @@ describe('LeetCodeFeature', () => {
       back();
     }
     const sorted = (name: string) => screen.getByRole('columnheader', { name }).getAttribute('aria-sort');
+    click('button', 'Number');
     expect(rows()).toEqual(['Two Sum', 'Add Two Numbers', 'Longest Substring']);
     expect(sorted('Number')).toBe('ascending');
     click('button', 'Title');

@@ -15,7 +15,6 @@ interface PageLinkAttrs {
 /** Goes to a page of this app, from its top. */
 export function openPage(page: Pick<Page, 'kind' | 'id'>) {
   window.location.hash = pageHref(page);
-  window.scrollTo(0, 0);
 }
 
 interface Options {

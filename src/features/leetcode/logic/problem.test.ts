@@ -153,6 +153,12 @@ describe('filterProblems', () => {
     expect(ids(filterProblems(list, { ...EMPTY_FILTER, query: 'stack' }))).toEqual(['3']);
   });
 
+  it('finds every word, in any order and place', () => {
+    expect(ids(filterProblems(list, { ...EMPTY_FILTER, query: 'water stack rain' }))).toEqual(['3']);
+    expect(ids(filterProblems(list, { ...EMPTY_FILTER, query: '1. two sum' }))).toEqual(['1']);
+    expect(ids(filterProblems(list, { ...EMPTY_FILTER, query: 'cache stack' }))).toEqual([]);
+  });
+
   it('filters by difficulty and status', () => {
     expect(ids(filterProblems(list, { ...EMPTY_FILTER, difficulty: 'hard' }))).toEqual(['3']);
     expect(ids(filterProblems(list, { ...EMPTY_FILTER, status: 'solved' }))).toEqual(['1']);

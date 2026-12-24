@@ -3,13 +3,13 @@ import { useBackup } from './useBackup';
 
 export function BackupSettings() {
   const [notice, setNotice] = useState('');
-  const { exportBackup, importBackup, input } = useBackup(setNotice);
+  const { exportBackup, importBackup, autoBackup, input } = useBackup(setNotice);
   return (
     <fieldset className="settings__group">
       <legend>Backup</legend>
       <p className="settings__text">
-        One file with your notes, images, LeetCode problems, timer settings and sessions. This browser holds the only
-        other copy.
+        One file with your notes, images, LeetCode problems, timer settings and sessions. Without one,
+        this browser holds the only copy.
       </p>
       <div className="settings__buttons">
         <button type="button" className="button" onClick={exportBackup}>
@@ -17,6 +17,9 @@ export function BackupSettings() {
         </button>
         <button type="button" className="button" onClick={importBackup}>
           Import backup
+        </button>
+        <button type="button" className="button" onClick={autoBackup}>
+          Automatic backups
         </button>
         {input}
       </div>

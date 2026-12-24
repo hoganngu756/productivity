@@ -5,12 +5,18 @@ import { useFilePicker } from './useFilePicker';
 export interface Backups {
   exportAll(): Promise<string>;
   importText(text: string): Promise<string>;
+  /** Opens the settings for automatic backups. */
+  openAutomatic(): void;
 }
-export const BackupsContext = createContext<Backups>({ exportAll: async () => '', importText: async () => '' });
+export const BackupsContext = createContext<Backups>({
+  exportAll: async () => '',
+  importText: async () => '',
+  openAutomatic: () => {},
+});
 
-/** The two backup actions for a view. Render `input` anywhere; `notify` shows the outcome. */
+/** The backup actions for a view. Render `input` anywhere; `notify` shows the outcome. */
 export function useBackup(notify: (text: string) => void) {
   const backups = useContext(BackupsContext);
   const { input, open } = useFilePicker('Backup file', (text) => void backups.importText(text).then(notify));
-  return { exportBackup: () => void backups.exportAll().then(notify), importBackup: open, input };
+  return { exportBackup: () => void backups.exportAll().then(notify), importBackup: open, autoBackup: backups.openAutomatic, input };
 }

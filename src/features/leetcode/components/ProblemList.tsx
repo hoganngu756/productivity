@@ -26,12 +26,10 @@ interface Props {
   onFilter: (filter: ProblemFilter) => void;
   sort: Sort;
   onSort: (sort: Sort) => void;
-  /** Called as a problem's link is followed. */
-  onOpen: () => void;
 }
 
 /** Search and filters over a table with one row per problem. */
-export function ProblemList({ problems, filter, onFilter, sort, onSort, onOpen }: Props) {
+export function ProblemList({ problems, filter, onFilter, sort, onSort }: Props) {
   const now = useNow();
   const visible = useMemo(() => sortProblems(filterProblems(problems, filter), sort), [problems, filter, sort]);
   const isFiltered = filter.query.trim() !== '' || filter.difficulty !== 'all' || filter.status !== 'all';
@@ -125,7 +123,7 @@ export function ProblemList({ problems, filter, onFilter, sort, onSort, onOpen }
                 <td data-column="number">{p.number}</td>
                 <td data-column="title">
                   {/* Its click area covers the whole row. */}
-                  <a href={problemHref(p.id)} data-item={p.id} onClick={onOpen}>
+                  <a href={problemHref(p.id)} data-item={p.id}>
                     {displayTitle(p)}
                   </a>
                   <span className="problems__meta">

@@ -15,7 +15,7 @@ export function noteEntries(notes: readonly Note[], topics: readonly Topic[]): S
         kind: 'Note',
         where: names.get(note.topicId),
         href: pageHref(page),
-        texts: [note.body],
+        texts: [{ text: note.body, place: pageKey(page) }],
         updatedAt: note.updatedAt,
       };
     }),

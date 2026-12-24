@@ -1,11 +1,13 @@
 import type { Synced } from './sync';
 
-/** "productivity-backup-2026-12-23.json", in local time. */
-export function backupFileName(now = Date.now()): string {
+/** "2026-12-23", in local time. */
+export function dayStamp(now = Date.now()): string {
   const d = new Date(now);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `productivity-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+export const backupFileName = () => `productivity-backup-${dayStamp()}.json`;
 
 export interface MergedItems<T> {
   items: T[];

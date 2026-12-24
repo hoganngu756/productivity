@@ -5,15 +5,21 @@ import { createNotesRepository } from '../features/notes';
 import { createTimerRepository } from '../features/timer';
 import { download } from '../lib/download';
 import { createImageStore, createMemoryRecords } from '../lib/images';
+import { memoryRecords } from '../lib/records';
 import { createMemoryAdapter } from '../lib/storage';
+import { fakeFolder } from '../test/fakeFolder';
 import { App } from './App';
 
 vi.mock('../lib/download', () => ({ download: vi.fn() }));
-beforeEach(() => history.replaceState(null, '', '#/timer'));
+beforeEach(() => {
+  localStorage.clear();
+  history.replaceState(null, '', '#/timer');
+});
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
@@ -40,6 +46,7 @@ async function start(data: Record<string, unknown> = {}, pictures: Record<string
       leetcode={{ initial: await leetcode.load(), repository: leetcode }}
       notes={{ initial: await notes.load(), repository: notes }}
       images={images}
+      backupFolder={memoryRecords()}
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -197,4 +204,39 @@ it('brings back notes and problems deleted since the backup, but does not export
   await says(/^Imported: 1 note, 1 problem.* added/);
   const data = await load();
   expect([data.notes[0].deletedAt, data.problems[0].deletedAt]).toEqual([null, null]);
+});
+
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+it('backs up to a folder on its own, and the file can be imported', async () => {
+  const folder = fakeFolder('Backups');
+  vi.stubGlobal('showDirectoryPicker', async () => folder.handle);
+  await start(FULL, { pic: 'one', pic2: 'two' });
+  await waitFor(() => screen.getByRole('button', { name: 'Automatic backups' }));
+  click('Automatic backups');
+  await waitFor(() => screen.getByRole('button', { name: 'Choose folder' }));
+  click('Choose folder');
+  await waitFor(() => expect(screen.getByRole('dialog').textContent).toMatch(/“Backups”.*Last saved just now/));
+  click('Close');
+  expect(screen.queryByRole('region', { name: 'Backups' })).toBeNull();
+  const [file] = [...folder.files.values()];
+  cleanup();
+  await start();
+  pickFile(file);
+  await says(/^Imported: 1 note, 1 problem, 2 images and 1 timer session added/);
+});
+
+it('reminds you to export where the browser can’t save to a folder', async () => {
+  await start(FULL);
+  const reminder = await waitFor(() => screen.getByRole('region', { name: 'Backups' }));
+  expect(reminder.textContent).toMatch(/haven’t backed up/);
+  click('Export now');
+  await waitFor(() => expect(download).toHaveBeenCalled());
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Backups' }).textContent).toMatch(/^Exported/));
+  click('Close');
+  expect(screen.queryByRole('region', { name: 'Backups' })).toBeNull();
+  cleanup();
+  await start(FULL);
+  await act(() => new Promise((r) => setTimeout(r, 20)));
+  expect(screen.queryByRole('region', { name: 'Backups' })).toBeNull();
 });

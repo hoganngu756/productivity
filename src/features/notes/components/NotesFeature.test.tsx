@@ -93,6 +93,13 @@ describe('NotesFeature', () => {
     expect((await saved()).notes[0].body).toMatch(/Also: /);
   });
 
+  it('keeps a pasted title on one line', async () => {
+    await start();
+    click('button', 'New note');
+    type('Title', 'Two\npointers');
+    expect(field('Title').value).toBe('Two pointers');
+  });
+
   it('goes from the title to the text with Enter', async () => {
     await start();
     click('button', 'New note');
@@ -384,8 +391,17 @@ describe('NotesFeature', () => {
       click('button', 'Pattern');
       await write('Two ends move inward. ');
       expect(screen.queryByRole('group', { name: 'Start with' })).toBeNull();
+      // Its place stays empty, so the text doesn't move while you type.
+      expect(document.querySelector('.template-choice')).toBeTruthy();
       type('Title', 'Two pointers');
       expect((await saved()).notes[0].body).toMatch(/The idea[^]*Common mistakes/);
+    });
+
+    it('leaves no gap in a note that was already written', async () => {
+      await start();
+      await writeNote('Heaps', 'A tree.');
+      follow('Heaps');
+      expect(document.querySelector('.template-choice')).toBeNull();
     });
 
     it('removes a note left with nothing but its template', async () => {

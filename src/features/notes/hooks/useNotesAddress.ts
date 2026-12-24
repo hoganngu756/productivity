@@ -1,3 +1,4 @@
+import { returnTo } from '../../../lib/scrollMemory';
 import { decodeId, useAddress } from '../../../lib/useAddress';
 
 const BASE = '#/notes';
@@ -22,7 +23,10 @@ export function useNotesAddress() {
     templateId: onTemplates && second ? second : null,
     noteId: !onTopic && !onTemplates && !onDeleted && first ? first : null,
     topicId: onTopic ? second : null,
-    goToTopic: (id: string | null) => goTo(topicPath(id)),
+    goToTopic: (id: string | null) => {
+      returnTo(topicHref(id));
+      goTo(topicPath(id));
+    },
     goToTemplate: (id: string | null) => goTo(id === null ? 'templates' : `templates/${encodeURIComponent(id)}`),
     goToDeleted: () => goTo('deleted'),
     goToNote: (id: string) => goTo(encodeURIComponent(id)),

@@ -27,6 +27,8 @@
   --hard: #9a412f;
   /* Field outlines: at least 3:1 against both --bg and --surface. */
   --field-border: #958b7e;
+  /* Behind words that a search found. */
+  --found: #f9dc93;
   --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Solution highlighting: at least 4.5:1 against --surface. */
@@ -58,6 +60,7 @@
     --medium: #e0a94a;
     --hard: #e27a62;
     --field-border: #766e62;
+    --found: #6a5220;
 
     /* Solution highlighting: at least 4.5:1 against --surface. */
     --code-keyword: #e28a74;
@@ -88,6 +91,7 @@
   --medium: #e0a94a;
   --hard: #e27a62;
   --field-border: #766e62;
+  --found: #6a5220;
 
   /* Solution highlighting: at least 4.5:1 against --surface. */
   --code-keyword: #e28a74;

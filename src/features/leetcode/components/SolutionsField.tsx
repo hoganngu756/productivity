@@ -12,9 +12,12 @@ import {
   type Language,
   type Solution,
 } from '../logic/problem';
+import { finishJump, untilNextAction, useJump, whenShown } from '../../../lib/jump';
 import { CodeField } from './CodeField';
 
 interface Props {
+  /** The problem's key, for a search to jump here. */
+  page: string;
   /** Never empty. */
   solutions: Solution[];
   onChange: (solutions: Solution[]) => void;
@@ -23,10 +26,28 @@ interface Props {
 }
 
 /** A tab per solution (brute force, optimal, …) with its running time, over the chosen one's fields. */
-export function SolutionsField({ solutions, onChange, onLanguagePicked }: Props) {
+export function SolutionsField({ page, solutions, onChange, onLanguagePicked }: Props) {
   const [selectedId, setSelectedId] = useState(solutions[0].id);
   const index = Math.max(0, solutions.findIndex((s) => s.id === selectedId));
   const current = solutions[index];
+
+  const approach = useRef<HTMLTextAreaElement>(null);
+  useJump(page, (jump) => {
+    const target = solutions.find((s) => jump.place.startsWith(`${page}/${s.id}/`));
+    if (!target) return;
+    setSelectedId(target.id);
+    if (jump.place !== `${page}/${target.id}/approach`) return;
+    whenShown(
+      () => approach.current ?? undefined,
+      () => {
+        finishJump(jump);
+        const el = approach.current!;
+        el.scrollIntoView?.({ block: 'center' });
+        el.classList.add('found');
+        untilNextAction(() => el.classList.remove('found'));
+      },
+    );
+  });
 
   const tabs = useRef<HTMLDivElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -174,6 +195,7 @@ export function SolutionsField({ solutions, onChange, onLanguagePicked }: Props)
         <label className="field">
           <span className="field__label">Approach</span>
           <textarea
+            ref={approach}
             className="solutions__approach"
             rows={2}
             placeholder="The idea in a line or two"
@@ -188,6 +210,7 @@ export function SolutionsField({ solutions, onChange, onLanguagePicked }: Props)
           </span>
           <CodeField
             key={current.id}
+            place={`${page}/${current.id}/code`}
             value={current.code}
             language={current.language}
             onChange={(code) => update({ code })}

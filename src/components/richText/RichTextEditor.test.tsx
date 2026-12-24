@@ -56,6 +56,27 @@ describe('RichTextEditor', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('indents code with Tab, and leaves the text with Escape and then Tab', () => {
+    const { box, editor } = open('```py\nx = 1\n```');
+    act(() => void editor.commands.setTextSelection(1));
+    /** Whether the browser is left to move the focus. */
+    const press = (key: string, shiftKey = false) => fireEvent.keyDown(box, { key, shiftKey });
+    expect(press('Tab')).toBe(false);
+    expect(box.querySelector('pre')?.textContent).toBe('    x = 1');
+    press('Escape');
+    expect(press('Shift', true)).toBe(true);
+    expect(press('Tab', true)).toBe(true);
+    expect(box.querySelector('pre')?.textContent).toBe('    x = 1');
+    // On something in the text, such as a section's button, Tab goes on to the next thing.
+    const inside = box.querySelector('code')!;
+    expect(fireEvent.keyDown(inside, { key: 'Tab' })).toBe(true);
+    expect(box.querySelector('pre')?.textContent).toBe('    x = 1');
+    // Only straight after Escape.
+    press('Escape');
+    press('ArrowLeft');
+    expect(press('Tab')).toBe(false);
+  });
+
   it('opens text from a plain text box line by line, exactly as typed', () => {
     const typed = '# not a heading\ndp[i] = a*b*c\n    indented\n\n- [link](x) <b>';
     const { box, onChange } = open(typed, null, 'plain');

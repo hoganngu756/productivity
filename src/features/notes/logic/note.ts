@@ -1,6 +1,7 @@
 import { newId } from '../../../lib/id';
 import { linksIn, type Page } from '../../../lib/pages';
 import { sanitizeDoc, type RichDoc } from '../../../lib/richDoc';
+import { hasWords, searchWords } from '../../../lib/search';
 import { withEdit } from '../../../lib/sync';
 import { isLive, type Deletable } from '../../../lib/trash';
 
@@ -90,12 +91,12 @@ export const deletedWith = (topic: Topic, note: Note) =>
 export const nameTaken = (topics: readonly Topic[], name: string, except?: string) =>
   topics.some((t) => t.id !== except && t.name.toLowerCase() === name.trim().toLowerCase());
 
-/** Matches titles and text, pinned notes first and then the newest edit. A null topic means all of them. */
+/** Finds every word in the title or text; pinned notes first and then the newest edit. A null topic means all of them. */
 export function filterNotes(notes: readonly Note[], topicId: string | null, query: string): Note[] {
-  const q = query.trim().toLowerCase();
+  const words = searchWords(query);
   return notes
     .filter((n) => topicId === null || n.topicId === topicId)
-    .filter((n) => n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q))
+    .filter((n) => hasWords([n.title, n.body], words))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
 }
 

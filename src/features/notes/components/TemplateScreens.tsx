@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { Menu } from '../../../components/Menu';
 import { RichTextField } from '../../../components/richText/RichTextField';
@@ -7,6 +7,7 @@ import { useNow } from '../../../lib/useNow';
 import { TEMPLATES_HREF, templateHref, topicHref } from '../hooks/useNotesAddress';
 import type { Topic } from '../logic/note';
 import { isBlank, sortTemplates, templateName, type Template } from '../logic/template';
+import { TitleField } from './TitleField';
 
 interface ListProps {
   templates: Template[];
@@ -54,11 +55,12 @@ interface PageProps {
 
 /** One template. Render with key={template.id}. */
 export function TemplatePage({ template, topics, saved, onChange, onDelete }: PageProps) {
+  const root = useRef<HTMLElement>(null);
   const [isNew] = useState(!template.name && isBlank(template));
   const now = Math.max(useNow(), template.updatedAt);
   const hasTopic = topics.some((t) => t.id === template.topicId);
   return (
-    <article className="note">
+    <article ref={root} className="note">
       <div className="note__bar">
         <BackLink href={TEMPLATES_HREF}>Templates</BackLink>
         <Menu
@@ -77,17 +79,16 @@ export function TemplatePage({ template, topics, saved, onChange, onDelete }: Pa
       <h1 className="visually-hidden" tabIndex={-1}>
         {templateName(template)}
       </h1>
-      <div className="note__fields">
-        <label className="field">
-          <span className="field__label">Name</span>
-          <input
-            data-focus-first={isNew || undefined}
-            value={template.name}
-            onChange={(e) => onChange({ name: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span className="field__label">Offer first in</span>
+      <div className="note__head">
+        <TitleField
+          label="Name"
+          value={template.name}
+          focusFirst={isNew}
+          onChange={(name) => onChange({ name })}
+          onEnter={() => root.current?.querySelector<HTMLElement>('.rich-editor__text')?.focus()}
+        />
+        <label className="note__topic">
+          <span>Offer first in</span>
           <select value={hasTopic ? template.topicId! : ''} onChange={(e) => onChange({ topicId: e.target.value || null })}>
             <option value="">Any topic</option>
             {topics.map((t) => (

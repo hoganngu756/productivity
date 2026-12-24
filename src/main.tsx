@@ -7,6 +7,8 @@ import { createLeetCodeRepository } from './features/leetcode';
 import { createNotesRepository } from './features/notes';
 import { createTimerRepository } from './features/timer';
 import { createImageStore, createIndexedDbRecords } from './lib/images';
+import { indexedDbRecords } from './lib/records';
+import { startScrollMemory } from './lib/scrollMemory';
 import { storage } from './lib/storage';
 import './styles/tokens.css';
 import './styles/global.css';
@@ -23,6 +25,7 @@ async function bootstrap() {
     notesRepository.load(),
   ]);
   applyTheme(initialTheme);
+  startScrollMemory();
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
@@ -32,6 +35,7 @@ async function bootstrap() {
         leetcode={{ initial: leetcodeInitial, repository: leetcodeRepository }}
         notes={{ initial: notesInitial, repository: notesRepository }}
         images={images}
+        backupFolder={indexedDbRecords('productivity-backups', 'folders')}
       />
     </StrictMode>,
   );

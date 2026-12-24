@@ -2,6 +2,7 @@ import { newId } from '../../../lib/id';
 import { LANGUAGES, LANGUAGE_LABELS, type Language } from '../../../lib/languages';
 import { linksIn, type Page } from '../../../lib/pages';
 import { sanitizeDoc, type RichDoc } from '../../../lib/richDoc';
+import { hasWords, searchWords } from '../../../lib/search';
 import { withEdit } from '../../../lib/sync';
 import { isLive, type Deletable } from '../../../lib/trash';
 
@@ -267,20 +268,18 @@ export interface Sort {
   descending: boolean;
 }
 
-/** Search matches title, number, tags, notes and each solution's approach. */
+/** Search finds every word in the title, tags, notes and approaches, or as the exact number. */
 export function filterProblems(problems: readonly Problem[], filter: ProblemFilter): Problem[] {
-  const q = filter.query.trim().toLowerCase();
+  const words = searchWords(filter.query);
   return problems
     .filter((p) => filter.difficulty === 'all' || p.difficulty === filter.difficulty)
     .filter((p) => filter.status === 'all' || p.status === filter.status)
     .filter(
       (p) =>
-        !q ||
-        p.title.toLowerCase().includes(q) ||
-        String(p.number ?? '') === q ||
-        p.tags.some((t) => t.includes(q)) ||
-        p.notes.toLowerCase().includes(q) ||
-        p.solutions.some((s) => s.approach.toLowerCase().includes(q)),
+        hasWords(
+          [p.title, ...p.tags, p.notes, ...p.solutions.map((s) => s.approach)],
+          words.filter((word) => p.number == null || word.replace(/\.$/, '') !== String(p.number)),
+        ),
     );
 }
 

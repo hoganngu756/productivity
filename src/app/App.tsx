@@ -1,21 +1,26 @@
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BackupsContext } from '../components/useBackup';
 import { LeetCodeFeature, problemPages, useProblems, type LeetCodeData, type LeetCodeRepository } from '../features/leetcode';
 import { NotesFeature, notePages, useNotes, type NotesData, type NotesRepository } from '../features/notes';
 import { TimerFeature, type TimerData, type TimerHandle, type TimerRepository } from '../features/timer';
 import { createPageStore } from '../lib/pages';
+import { returnTo } from '../lib/scrollMemory';
 import { PagesContext, usePublishPages } from '../lib/usePages';
 import { ImagesContext, type ImageStore } from '../lib/images';
+import type { Records } from '../lib/records';
+import { AutoBackupDialog } from './AutoBackupDialog';
+import { BackupBanner } from './BackupBanner';
 import { SearchButton } from './SearchButton';
-import { THEMES, useTheme, type ThemePreference } from './theme';
+import { createAutoBackup, type FolderRecord } from './autoBackup';
+import { ThemeSwitch } from './ThemeSwitch';
+import { useTheme, type ThemePreference } from './theme';
 import { useBackups } from './useBackups';
+import { useExportReminder } from './useExportReminder';
 import { VIEWS, VIEW_LABELS, useView } from './views';
 
 // Typing in one view leaves the others alone.
 const Notes = memo(NotesFeature);
 const LeetCode = memo(LeetCodeFeature);
-
-const THEME_LABELS: Record<ThemePreference, string> = { system: 'Auto', light: 'Light', dark: 'Dark' };
 
 interface Props {
   initialTheme: ThemePreference;
@@ -23,10 +28,12 @@ interface Props {
   leetcode: { initial: LeetCodeData; repository: LeetCodeRepository };
   notes: { initial: NotesData; repository: NotesRepository };
   images: ImageStore;
+  /** Where the folder for automatic backups is remembered. */
+  backupFolder: Records<FolderRecord>;
 }
 
 /** App shell. Each feature is a sibling folder under src/features and gets a view here. */
-export function App({ initialTheme, timer, leetcode, notes, images }: Props) {
+export function App({ initialTheme, timer, leetcode, notes, images, backupFolder }: Props) {
   const [theme, setTheme] = useTheme(initialTheme);
   const { view, links } = useView();
   // Filled up front, as a view that was never opened can still be linked to.
@@ -39,7 +46,50 @@ export function App({ initialTheme, timer, leetcode, notes, images }: Props) {
   usePublishPages(pages, 'note', useMemo(() => notePages(noteData.notes), [noteData.notes]));
   usePublishPages(pages, 'problem', useMemo(() => problemPages(problemData.problems), [problemData.problems]));
   const timerHandle = useRef<TimerHandle>(null);
-  const backups = useBackups({ notes: noteData, leetcode: problemData, timer: timerHandle, images });
+  const reminder = useExportReminder(
+    useMemo(() => [...noteData.notes, ...problemData.problems], [noteData.notes, problemData.problems]),
+  );
+  const { backupText, exportAll, importText } = useBackups({
+    notes: noteData,
+    leetcode: problemData,
+    timer: timerHandle,
+    images,
+    onExported: reminder.onExported,
+  });
+
+  /** Deleted items too: deleting is a change. */
+  const lastChange = () => {
+    const { topics, notes: live, deleted, templates } = noteData;
+    const edited = [topics, live, deleted.topics, deleted.notes, templates, problemData.problems, problemData.deleted].flat();
+    const sessions = timerHandle.current?.latest().sessions ?? [];
+    return Math.max(0, ...edited.map((item) => item.updatedAt), ...sessions.map((s) => s.completedAt));
+  };
+  const latest = useRef({ lastChange, backupText });
+  latest.current = { lastChange, backupText };
+  const [auto] = useState(() =>
+    createAutoBackup({
+      records: backupFolder,
+      write: () => latest.current.backupText(),
+      lastChange: () => latest.current.lastChange(),
+      pick: window.showDirectoryPicker && (() => window.showDirectoryPicker!({ id: 'backups', mode: 'readwrite' })),
+    }),
+  );
+  const autoState = useSyncExternalStore(auto.subscribe, auto.state);
+  useEffect(() => auto.start(), [auto]);
+  const [showAuto, setShowAuto] = useState(false);
+  const backups = useMemo(
+    () => ({
+      exportAll,
+      async importText(text: string) {
+        const result = await importText(text);
+        // What came in can be older than the last backup.
+        if ('folder' in auto.state()) void auto.save();
+        return result;
+      },
+      openAutomatic: () => setShowAuto(true),
+    }),
+    [exportAll, importText, auto],
+  );
   // Views mount on their first visit, so the timer view never loads the code editor.
   const [visited, setVisited] = useState([view]);
   if (!visited.includes(view)) setVisited([...visited, view]);
@@ -50,29 +100,23 @@ export function App({ initialTheme, timer, leetcode, notes, images }: Props) {
         <span className="app__brand">Productivity</span>
         <nav className="segmented" aria-label="Views">
           {VIEWS.map((v) => (
-            <a key={v} href={links[v]} className="segmented__option" aria-current={view === v ? 'page' : undefined}>
+            <a
+              key={v}
+              href={links[v]}
+              className="segmented__option"
+              aria-current={view === v ? 'page' : undefined}
+              onClick={() => returnTo(links[v])}
+            >
               {VIEW_LABELS[v]}
             </a>
           ))}
         </nav>
         <div className="app__tools">
           <SearchButton topics={noteData.topics} notes={noteData.notes} problems={problemData.problems} />
-          <div className="segmented" role="radiogroup" aria-label="Theme">
-            {THEMES.map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="radio"
-                aria-checked={theme === t}
-                className="segmented__option"
-                onClick={() => setTheme(t)}
-              >
-                {THEME_LABELS[t]}
-              </button>
-            ))}
-          </div>
+          <ThemeSwitch theme={theme} onChange={setTheme} />
         </div>
       </header>
+      <BackupBanner auto={auto} state={autoState} reminder={reminder} onExport={exportAll} />
       <main className="app__main">
         {/* Views stay mounted when hidden: the timer keeps counting and chiming, and unsaved UI state survives. */}
         <BackupsContext.Provider value={backups}>
@@ -92,6 +136,7 @@ export function App({ initialTheme, timer, leetcode, notes, images }: Props) {
           </PagesContext.Provider>
         </BackupsContext.Provider>
       </main>
+      {showAuto && <AutoBackupDialog auto={auto} state={autoState} onClose={() => setShowAuto(false)} />}
     </div>
   );
 }

@@ -36,7 +36,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [dialog, setDialog] = useState<{ topic?: Topic } | null>(null);
   const [notice, setNotice] = useNotice(screen);
-  const { root, rememberScroll } = useScreens(screen);
+  const root = useScreens(screen);
 
   /** Whether the note was opened from all notes, which is then where its back link goes. */
   const [fromAll, setFromAll] = useState(false);
@@ -64,7 +64,6 @@ export function NotesFeature({ data }: { data: NotesState }) {
   });
 
   const addNote = () => {
-    rememberScroll();
     setQuery('');
     goToNote(actions.addNote((topic ?? topics[0])?.id ?? '').id);
   };
@@ -85,7 +84,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
     root.current?.querySelector('h1')?.focus({ preventScroll: true });
   };
 
-  const { exportBackup, importBackup, input: backupInput } = useBackup((text) => setNotice(text, screen));
+  const { exportBackup, importBackup, autoBackup, input: backupInput } = useBackup((text) => setNotice(text, screen));
 
   const topicItems: MenuItem[] = topic
     ? [
@@ -122,6 +121,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
                   items={[
                     { label: 'Export backup', onSelect: exportBackup },
                     { label: 'Import backup', onSelect: importBackup },
+                    { label: 'Automatic backups', onSelect: autoBackup },
                     { label: 'Edit templates', onSelect: () => goToTemplate(null) },
                     { label: 'Recently deleted', onSelect: goToDeleted },
                     ...topicItems,
@@ -140,7 +140,6 @@ export function NotesFeature({ data }: { data: NotesState }) {
               query={query}
               onQuery={setQuery}
               onPin={(n) => actions.updateNote(n.id, { pinned: !n.pinned })}
-              onOpen={rememberScroll}
             />
           </section>
         </div>

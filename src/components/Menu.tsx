@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 export interface MenuItem {
   label: string;
@@ -6,6 +6,17 @@ export interface MenuItem {
   disabled?: boolean;
   danger?: boolean;
 }
+
+interface Props {
+  label: string;
+  items: MenuItem[];
+  icon?: ReactNode;
+  /** For a button inside something that scrolls, which would cut the menu off. */
+  floating?: boolean;
+}
+
+/** Room to keep between a floating menu and the edges of the window, in px. */
+const EDGE = 8;
 
 const MORE = (
   <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -16,13 +27,28 @@ const MORE = (
 );
 
 /** A button, "more" unless given another icon, that opens a menu. Arrow keys, Home, End and Escape work as in any menu. */
-export function Menu({ label, items, icon = MORE }: { label: string; items: MenuItem[]; icon?: ReactNode }) {
+export function Menu({ label, items, icon = MORE, floating = false }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const buttons = () => [...(list.current?.querySelectorAll('button') ?? [])];
+  useLayoutEffect(() => {
+    if (!open || !floating || !list.current || !button.current) return;
+    const anchor = button.current;
+    const { bottom, right } = anchor.getBoundingClientRect();
+    const { style, offsetWidth } = list.current;
+    const left = Math.min(right - offsetWidth, document.documentElement.clientWidth - offsetWidth - EDGE);
+    Object.assign(style, { position: 'fixed', top: `${bottom + 4}px`, left: `${Math.max(EDGE, left)}px`, right: 'auto' });
+    // It would stay behind while its button moves on.
+    const onScroll = () => {
+      const now = anchor.getBoundingClientRect();
+      if (now.bottom !== bottom || now.right !== right) setOpen(false);
+    };
+    window.addEventListener('scroll', onScroll, true);
+    return () => window.removeEventListener('scroll', onScroll, true);
+  }, [open, floating]);
   useEffect(() => {
-    if (open) buttons()[0]?.focus();
+    if (open) buttons()[0]?.focus({ preventScroll: true });
   }, [open]);
 
   const close = () => {

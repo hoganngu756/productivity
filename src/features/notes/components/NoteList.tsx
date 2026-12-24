@@ -12,11 +12,9 @@ interface Props {
   query: string;
   onQuery: (query: string) => void;
   onPin: (note: Note) => void;
-  /** Called as a note's link is followed. */
-  onOpen: () => void;
 }
 
-export function NoteList({ notes, topics, topicId, query, onQuery, onPin, onOpen }: Props) {
+export function NoteList({ notes, topics, topicId, query, onQuery, onPin }: Props) {
   const now = useNow();
   const visible = useMemo(() => filterNotes(notes, topicId, query), [notes, topicId, query]);
 
@@ -44,7 +42,7 @@ export function NoteList({ notes, topics, topicId, query, onQuery, onPin, onOpen
           {visible.map((n) => (
             <li key={n.id}>
               {/* Its click area covers the whole row. */}
-              <a href={noteHref(n.id)} data-item={n.id} onClick={onOpen}>
+              <a href={noteHref(n.id)} data-item={n.id}>
                 {noteTitle(n)}
               </a>
               {topicId === null && (

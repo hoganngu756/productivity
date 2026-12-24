@@ -8,6 +8,7 @@ import { pageKey } from '../../../lib/pages';
 import { useNow } from '../../../lib/useNow';
 import { noteTitle, type Note, type Topic } from '../logic/note';
 import { blankContent, isBlank, isUnstarted, sortTemplates, templateName, usesTemplate, type Template } from '../logic/template';
+import { TitleField } from './TitleField';
 
 interface Props {
   note: Note;
@@ -27,6 +28,8 @@ export function NotePage({ note, topics, templates, back, saved, onChange, onSav
   const page = pageKey({ kind: 'note', id: note.id });
   const root = useRef<HTMLElement>(null);
   const [isNew] = useState(!note.title.trim() && isBlank(note));
+  /** Decided once: the choice keeps its place while you write, so the text under it doesn't move. */
+  const [offersTemplates] = useState(templates.length > 0 && isUnstarted(note, templates));
   const now = Math.max(useNow(), note.updatedAt);
   const hasTopic = topics.some((t) => t.id === note.topicId);
 
@@ -52,22 +55,16 @@ export function NotePage({ note, topics, templates, back, saved, onChange, onSav
       <h1 className="visually-hidden" tabIndex={-1}>
         {noteTitle(note)}
       </h1>
-      <div className="note__fields">
-        <label className="field">
-          <span className="field__label">Title</span>
-          <input
-            data-focus-first={isNew || undefined}
-            value={note.title}
-            onChange={(e) => onChange({ title: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-              e.preventDefault();
-              root.current?.querySelector<HTMLElement>('.rich-editor__text')?.focus();
-            }}
-          />
-        </label>
-        <label className="field">
-          <span className="field__label">Topic</span>
+      <div className="note__head">
+        <TitleField
+          label="Title"
+          value={note.title}
+          focusFirst={isNew}
+          onChange={(title) => onChange({ title })}
+          onEnter={() => root.current?.querySelector<HTMLElement>('.rich-editor__text')?.focus()}
+        />
+        <label className="note__topic">
+          <span>Topic</span>
           <select value={hasTopic ? note.topicId : ''} onChange={(e) => onChange({ topicId: e.target.value })}>
             {!hasTopic && <option value="">No topic</option>}
             {topics.map((t) => (
@@ -80,8 +77,13 @@ export function NotePage({ note, topics, templates, back, saved, onChange, onSav
       </div>
 
       {/* Until you write something, one template can be swapped for another. */}
-      {templates.length > 0 && isUnstarted(note, templates) && (
-        <div className="template-choice" role="group" aria-label="Start with">
+      {offersTemplates && (
+        <div
+          className="template-choice"
+          role="group"
+          aria-label="Start with"
+          style={{ visibility: isUnstarted(note, templates) ? undefined : 'hidden' }}
+        >
           <span aria-hidden="true">Start with</span>
           {sortTemplates(templates, note.topicId).map((t) => {
             const used = !isBlank(note) && usesTemplate(note, t);

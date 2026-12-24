@@ -11,9 +11,12 @@ export function problemEntries(problems: readonly Problem[]): SearchEntry[] {
     kind: 'Problem',
     href: pageHref(pages[i]),
     texts: [
-      problem.tags.join(', '),
-      problem.notes,
-      ...problem.solutions.flatMap((s) => [s.approach && `${s.name}: ${s.approach}`, s.code]),
+      { text: problem.tags.join(', ') },
+      { text: problem.notes, place: pageKey(pages[i]) },
+      ...problem.solutions.flatMap((s) => [
+        { text: s.approach && `${s.name}: ${s.approach}`, place: `${pageKey(pages[i])}/${s.id}/approach` },
+        { text: s.code, place: `${pageKey(pages[i])}/${s.id}/code` },
+      ]),
     ],
     updatedAt: problem.updatedAt,
   }));

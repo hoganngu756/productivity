@@ -32,19 +32,19 @@ npm run preview  # serve the production build (same port, so stop `npm run dev` 
 
 Switch views with **Timer / LeetCode / Notes** in the header (or go to `#/leetcode`). The timer keeps running while you're on the tracker, but Space only starts and pauses it on the Timer view.
 
-- **The list** shows every problem in a table. Click a column heading to sort by it, and again to reverse. Search looks at titles, numbers, tags, notes and approaches.
+- **The list** shows every problem in a table. The ones edited last come first; click a column heading to sort by it instead, and again to reverse. Search looks for every word you type in titles, numbers, tags, notes and approaches.
 - **Add problem** takes a LeetCode link (the title is filled in from it), `1. Two Sum`, or any title. A link or number you already track opens the existing problem.
 - **A problem's page** has its difficulty, status and tags, then two tabs: **Notes** and **Solutions**. Notes use the same editor as the Notes section, links included, described under [Using notes](#using-notes). Each problem has its own address, so the browser's Back button and bookmarks work. Change the title, number or link, or delete the problem, from the "..." menu.
 - **Solutions** can be several per problem (Brute force, Better, Optimal, or any name you like), each with its own time and space complexity, approach, language and code. Drag them to reorder, or use the "..." menu beside them. The code editor highlights Python, Java, C++, JavaScript and TypeScript; new problems start in the language you picked last. Tab indents; press Escape, then Tab, to leave the editor. Everything saves as you type.
 - **Several browser tabs** stay in step: an edit in one shows up in the others. If two tabs change the same problem at once, the newer edit wins.
-- Search matches title, exact number, tags, notes and approaches. Filter by difficulty and status. Sort by problem number or last edit.
+- Filter the list by difficulty and status.
 - **Recently deleted**, in the list's "..." menu, keeps deleted problems for 30 days. Adding a problem you deleted, by its link or number, restores it too. Single solutions are deleted right away.
 - **Export backup** and **Import backup** are in the list's "..." menu, and cover the whole app: see [Backups](#backups).
 - If the browser refuses to save, a warning appears at the top of the tracker.
 
 ## Searching everything
 
-Press **⌘K** (Ctrl+K on Windows), or the Search button at the top, from anywhere in the app. It looks through notes, topics and LeetCode problems, including tags, approaches and code. Every word you type has to match somewhere in the title or the text. Use the arrow keys and Enter, or click, to open a result. Before you type, it lists what you edited last.
+Press **⌘K** (Ctrl+K on Windows), or the Search button at the top, from anywhere in the app. It looks through notes, topics and LeetCode problems, including tags, approaches and code. Every word you type has to match somewhere in the title or the text. Use the arrow keys and Enter, or click, to open a result. If the match is in the text, the page opens at that line with the words marked. Before you type, it lists what you edited last.
 
 ## Using notes
 
@@ -56,6 +56,7 @@ General notes, grouped by topic (`#/notes`). Notes on a single problem stay on t
 - **Pin** a note to keep it at the top of its topic and of All notes: use the pin at the end of its row, or **Pin note** in the note's "..." menu (the only way on phones).
 - **Templates:** a new note offers a few to start with: Data structure, Pattern, System design and AI workflow, the one for the note's topic first. Pick another, or press the same one again to take it back, until you start writing. To make your own, choose **Save as template** in a note's "..." menu. **Edit templates**, in the "..." menu of the notes list, is where you rename, change, add or delete them. Notes you already made from a template don't change with it.
 - **Write** as in Google Docs or Notion: click and type, and format with the toolbar (headings, bold, italic, underline, lists, checklists, links, code and tables). ⌘B, ⌘I, ⌘U and ⌘Z work, or Ctrl on Windows. While the cursor is in code or a table, the toolbar shows its language or row and column options. Typing Markdown such as `- ` or `# ` also formats as you go. ⌘/Ctrl+click opens a link.
+- **Tab** indents code and lists, and moves between table cells. To leave the text with the keyboard, press Escape, then Tab.
 - **Link to a note or problem** by typing `@` and part of its title, or with the @ button. The link always shows the current title, and the page it leads to lists it under **Linked from**. Click a link to follow it. Links to something you've deleted are crossed out.
 - **Insert with `/`**: type it on a new line or after a space, then part of a name, such as `/table` or `/h2`, and press Enter.
 - **Images:** paste one, drop it in, or use the image button or `/image`. Drag its right edge to change its size, or click it and pick a size in the toolbar. Drag the image itself to move it. Large photos are shrunk to 2560 pixels, and files over 20 MB aren't taken. An image you remove is deleted for good after a week or more.
@@ -64,12 +65,16 @@ General notes, grouped by topic (`#/notes`). Notes on a single problem stay on t
 - **Outline:** a text with three or more headings lists them beside it, or folded above it in a narrow window. Click one to go there.
 - **Copy code** with the button in the corner of a code block.
 - **Collapsible section** folds the line or lines you've selected under a heading; press it again to turn the section back into text. Click the arrow to open or close it. Sections start closed each time you open the note.
-- Search looks at titles and text in the open topic, or everywhere from **All notes**.
+- Search looks for every word you type in titles and text, in the open topic, or everywhere from **All notes**.
 - **Export backup** and **Import backup** are in the "..." menu, and cover the whole app: see [Backups](#backups).
 
 ## Backups
 
-Everything is stored in this browser only, and clearing its site data erases it, so export a backup now and then. **Export backup** and **Import backup** are in the "..." menus of Notes and LeetCode, and in the timer's Settings. All three do the same thing.
+Everything is stored in this browser only, and clearing its site data erases it, so keep a backup.
+
+**Automatic backups**, next to Export backup, saves to a folder you pick, in Chrome and Edge on a computer. While the app is open it writes a file within a few minutes of a change, and when you leave the tab. There is one file a day, named `productivity-auto-backup-` and the date, and files older than the last 7 are removed. It never changes files it didn't make. After you reopen the browser, it may ask for your permission again; choose "Allow on every visit" to stop that. To get your data back, use Import backup with the newest file. Safari and Firefox can't save to a folder, so there the app reminds you to export when your last backup is over a week old.
+
+**Export backup** and **Import backup** are in the "..." menus of Notes and LeetCode, and in the timer's Settings. All three do the same thing.
 
 - One file holds your notes, topics, templates, images, LeetCode problems, timer settings and focus sessions. The light or dark theme, the running timer and recently deleted items aren't included.
 - Importing adds to what you have. Nothing is deleted, and when both have the same note, topic, template or problem, the more recently edited copy wins. Notes and problems you've deleted since come back if the file has them.
