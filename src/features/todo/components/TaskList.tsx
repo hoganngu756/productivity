@@ -1,12 +1,18 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useDragOrder } from '../../../components/useDragOrder';
-import { todoName, type Todo } from '../logic/todo';
+import { TODO_SORTS, todoName, type Todo, type TodoSort } from '../logic/todo';
+import { useTabbed } from '../hooks/useTabbed';
+import { enterFrom, linesAt } from '../logic/caret';
 import { TaskLine } from './TaskLine';
 import type { TaskProps } from './TaskParts';
 
 interface Props {
   /** In order. */
   todos: Todo[];
+  /** Where new ones are typed. */
+  field: RefObject<HTMLInputElement>;
+  sort: TodoSort;
+  onSort: (sort: TodoSort) => void;
   taskProps: (todo: Todo) => TaskProps;
   onAdd: (title: string) => void;
   onAddAfter: (todo: Todo) => void;
@@ -16,10 +22,32 @@ interface Props {
 }
 
 /** The same tasks as a plain bulleted list, written like one: Enter starts the next. */
-export function TaskList({ todos, taskProps, onAdd, onAddAfter, onErase, onMove }: Props) {
+export function TaskList({ todos, field, sort, onSort, taskProps, onAdd, onAddAfter, onErase, onMove }: Props) {
+  const byHand = sort === 'mine';
   const [text, setText] = useState('');
   const [moved, setMoved] = useState('');
-  const field = useRef<HTMLInputElement>(null);
+  const rows = useRef<HTMLUListElement>(null);
+  const tabbed = useTabbed();
+  /** Up and down go on in the next text, once there is no line left in this one. */
+  const onArrow = (e: KeyboardEvent<HTMLTextAreaElement>, i: number) => {
+    if (e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
+    const direction = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    const from = e.currentTarget;
+    if (!direction || from.selectionStart !== from.selectionEnd) return;
+    const { first, last } = linesAt(from, from.selectionStart);
+    if (!(direction === 1 ? last : first)) return;
+    const to = rows.current!.querySelectorAll('textarea')[i + direction];
+    if (!to && direction === -1) return;
+    e.preventDefault();
+    if (to) enterFrom(from, to, direction);
+    else field.current?.focus();
+  };
+  // Adding one pushes the field down.
+  const count = useRef(todos.length);
+  useLayoutEffect(() => {
+    if (todos.length > count.current && document.activeElement === field.current) field.current?.scrollIntoView?.({ block: 'nearest' });
+    count.current = todos.length;
+  }, [todos.length, field]);
   const move = (from: number, to: number) => {
     onMove(from, to);
     setMoved(`${todoName(todos[from])} moved to position ${to + 1} of ${todos.length}`);
@@ -27,8 +55,23 @@ export function TaskList({ todos, taskProps, onAdd, onAddAfter, onErase, onMove 
   const dragProps = useDragOrder({ type: 'application/x-todo', direction: 'vertical', count: todos.length, onMove: move });
   return (
     <div className="task-list">
+      {/* There is nothing to sort by without dates. */}
+      {(sort !== 'mine' || todos.some((t) => t.due)) && (
+        <div className="note-list-bar">
+          <label>
+            <span>Sort by</span>
+            <select value={sort} onChange={(e) => onSort(e.target.value as TodoSort)}>
+              {Object.entries(TODO_SORTS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       {todos.length > 0 && (
-        <ul aria-label="Tasks">
+        <ul ref={rows} aria-label="Tasks">
           {todos.map((todo, i) => {
             // Only the handle is dragged, so that text can still be selected with the mouse.
             const { draggable, onDragStart, onDragEnd, ...rowProps } = dragProps(i);
@@ -36,9 +79,9 @@ export function TaskList({ todos, taskProps, onAdd, onAddAfter, onErase, onMove 
               <TaskLine
                 key={todo.id}
                 {...taskProps(todo)}
-                rowProps={rowProps}
+                rowProps={byHand ? rowProps : undefined}
                 handle={
-                  draggable && (
+                  byHand && draggable && (
                     <span
                       className="task-line__handle"
                       draggable
@@ -57,10 +100,14 @@ export function TaskList({ todos, taskProps, onAdd, onAddAfter, onErase, onMove 
                     </span>
                   )
                 }
-                moves={[
-                  { label: 'Move up', disabled: i === 0, onSelect: () => move(i, i - 1) },
-                  { label: 'Move down', disabled: i === todos.length - 1, onSelect: () => move(i, i + 1) },
-                ]}
+                moves={
+                  byHand
+                    ? [
+                        { label: 'Move up', disabled: i === 0, onSelect: () => move(i, i - 1) },
+                        { label: 'Move down', disabled: i === todos.length - 1, onSelect: () => move(i, i + 1) },
+                      ]
+                    : []
+                }
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -69,7 +116,7 @@ export function TaskList({ todos, taskProps, onAdd, onAddAfter, onErase, onMove 
                   } else if (e.key === 'Backspace' && !todo.title) {
                     e.preventDefault();
                     onErase(todo);
-                  }
+                  } else onArrow(e, i);
                 }}
               />
             );
@@ -78,6 +125,7 @@ export function TaskList({ todos, taskProps, onAdd, onAddAfter, onErase, onMove 
       )}
       <form
         className="task-list__add"
+        {...tabbed}
         onSubmit={(e) => {
           e.preventDefault();
           if (text.trim()) onAdd(text.trim());
@@ -96,6 +144,12 @@ export function TaskList({ todos, taskProps, onAdd, onAddAfter, onErase, onMove 
           enterKeyHint="done"
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            const last = [...(rows.current?.querySelectorAll('textarea') ?? [])].at(-1);
+            if (e.key !== 'ArrowUp' || !last) return;
+            e.preventDefault();
+            enterFrom(e.currentTarget, last, -1);
+          }}
         />
       </form>
       <span className="visually-hidden" role="log">

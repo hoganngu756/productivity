@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Menu, type MenuItem } from '../../../components/Menu';
+import { useTabbed } from '../hooks/useTabbed';
 import type { TodoPatch } from '../hooks/useTodos';
 import { COLORS, addDays, dueLabel, isDay, todoName, type Todo } from '../logic/todo';
 
@@ -31,13 +32,25 @@ export const TaskCheck = ({ todo, onToggle }: TaskProps) => (
   <input type="checkbox" className="task-check" aria-label={todoName(todo)} checked={todo.doneAt !== null} onChange={onToggle} />
 );
 
-export function TaskDue({ todo: { due, doneAt }, today }: TaskProps) {
+/** Opens the calendar, unless the task is finished. */
+export function TaskDue({ todo, today }: TaskProps) {
+  const { due, doneAt } = todo;
   if (!due) return null;
   const overdue = doneAt === null && due < today;
+  const label = dueLabel(due, today, overdue);
+  if (doneAt !== null) return <span className="task-due">{label}</span>;
   return (
-    <span className="task-due" data-overdue={overdue || undefined}>
-      {dueLabel(due, today, overdue)}
-    </span>
+    <button
+      type="button"
+      className="task-due"
+      data-overdue={overdue || undefined}
+      data-today={due === today || undefined}
+      aria-label={`${label}, change date of ${todoName(todo)}`}
+      title="Change date"
+      onClick={(e) => e.currentTarget.closest('[data-id]')!.querySelector<HTMLInputElement>('.task-date')!.showPicker?.()}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -45,9 +58,10 @@ export function TaskDue({ todo: { due, doneAt }, today }: TaskProps) {
 export function TaskText({ todo, onChange, onEmpty, onKeyDown }: TaskProps & { onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void }) {
   /** The text as it was before you started changing it. */
   const before = useRef(todo.title);
+  const { onBlur, ...tabbed } = useTabbed();
   return (
     // A hidden copy of the text gives the field its height.
-    <div className="task-text" data-value={todo.title}>
+    <div className="task-text" data-value={todo.title} {...tabbed}>
       <textarea
         rows={1}
         aria-label="Task"
@@ -55,6 +69,7 @@ export function TaskText({ todo, onChange, onEmpty, onKeyDown }: TaskProps & { o
         onFocus={() => (before.current = todo.title)}
         onChange={(e) => onChange({ title: e.target.value })}
         onBlur={() => {
+          onBlur();
           if (todo.title.trim()) return;
           if (before.current.trim()) onChange({ title: before.current });
           else onEmpty();

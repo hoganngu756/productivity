@@ -47,10 +47,10 @@ npm run preview  # serve the build at the installed app's address, without openi
 
 The app opens here (`#/todo`). **Board** and **List** at the top show the same tasks in two ways, and the app remembers which one you used last.
 
-- **On the board**, double-click an empty spot or press **New note** to stick a note there, and click a note to write on it. Drag notes anywhere. With the keyboard, move one with the arrow keys while its checkbox has the focus. **Tidy up** puts them in rows, and can be undone. In a window as narrow as a phone, the notes follow each other in the order of the list.
-- **In the list**, Enter starts the next task, Shift+Enter a new line in the same one, and Backspace in an empty task removes it. Drag the handle left of a task to reorder, or use Move up and Move down in its "..." menu. The order of the list and the places on the board don't affect each other.
-- **Color and date** are in the "..." of a task, which shows when you point at it. A new note gets the color you used last. A date that has passed shows as **Overdue**. There are no reminders.
-- **Check off** a task and it moves to **Done**, at the bottom, after a moment; uncheck it to bring it back. **Clear all** empties Done.
+- **On the board**, double-click an empty spot or press **New note** to stick a note there, and click a note to write on it, where you clicked. Drag notes anywhere. With the keyboard, move one with the arrow keys while its checkbox has the focus. **Tidy up** puts them in rows, and can be undone. If the window gets so narrow that notes would cover each other, they line up in rows until there is room again for your own layout. Moving a note while they do makes what you see the layout, which can be undone. In a window as narrow as a phone, the notes follow each other in the order of the list.
+- **In the list**, **New task** goes to the field at its end. Enter starts the next task, Shift+Enter a new line in the same one, and Backspace in an empty task removes it. The up and down arrow keys go from task to task. Drag the handle left of a task to reorder, or use Move up and Move down in its "..." menu. Once a task has a date, **Sort by** can put the earliest dates first instead of your own order. The order of the list and the places on the board don't affect each other.
+- **Color and date** are in the "..." of a task, which shows when you point at it. A new note gets the color you picked last. Click a date to change it. Today's date is bold, and one that has passed shows as **Overdue**. There are no reminders.
+- **Check off** a task and it moves to **Done**, at the bottom, after a moment; press **Undo** right after, or uncheck it there, to bring it back. **Clear all** empties Done.
 - Deleting can be undone with **Undo**, at the bottom for ten seconds. **Recently deleted**, in the "..." menu at the top, keeps deleted tasks for 30 days.
 
 ## Using the LeetCode tracker

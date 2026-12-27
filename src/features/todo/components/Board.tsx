@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useMedia } from '../../../lib/useMedia';
 import type { NotePlace } from '../hooks/useTodos';
-import { NOTE, freeSpot, tidy, type Spot, type Todo } from '../logic/todo';
+import { NOTE, freeSpot, squeezed, tidy, type Spot, type Todo } from '../logic/todo';
 import { StickyNote } from './StickyNote';
 import type { TaskProps } from './TaskParts';
 
@@ -20,30 +20,43 @@ interface Props {
   todos: Todo[];
   taskProps: (todo: Todo) => TaskProps;
   handle: React.MutableRefObject<BoardHandle | null>;
+  /** How wide the board was when the notes were last put in their places. Null until known. */
+  arranged: number | null;
+  onArrange: (width: number) => void;
+  /** The places of all notes in a narrower window, about to become the layout. */
+  onRefit: (places: NotePlace[], width: number) => void;
   onAdd: (at: Pick<Todo, 'x' | 'y'>) => void;
   onPlace: (places: NotePlace[]) => void;
   onRaise: (id: string, at?: Pick<Todo, 'x' | 'y'>) => void;
 }
 
-/** Sticky notes, each where you put it. */
-export function Board({ todos, taskProps, handle, onAdd, onPlace, onRaise }: Props) {
+/**
+ * Sticky notes, each where you put it. In a narrower window than that was in, they go in rows if they would cover
+ * each other. That is only for show, until you move one: then what you see becomes the layout.
+ */
+export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, onAdd, onPlace, onRaise }: Props) {
   const root = useRef<HTMLUListElement>(null);
   const narrow = useMedia('(max-width: 640px)');
   const [width, setWidth] = useState(WIDTH);
   const [bottom, setBottom] = useState(0);
   const reach = Math.max(1, width - NOTE.width);
-  const share = ({ left, top }: Spot) => ({ x: Math.min(1, left / reach), y: top });
+  const share = ({ left, top }: Spot, of = width) => ({ x: Math.min(1, left / Math.max(1, of - NOTE.width)), y: top });
+  /** Where the notes are while they're in rows for a narrow window. */
+  const [fitted, setFitted] = useState<Record<string, Spot> | null>(null);
+  const homeOf = ({ id, x, y }: Todo): Spot => fitted?.[id] ?? { left: (x ?? 0) * reach, top: y ?? 0 };
 
   const heightOf = (id: string) => {
     const el = ([...root.current!.children] as HTMLElement[]).find((child) => child.dataset.id === id);
     return el?.offsetHeight || NOTE.height;
   };
-  /** The notes that have a place, in pixels. */
-  const placed = () =>
+  /** The notes that have a place, in pixels, on a board of this width. */
+  const placed = (of = width) =>
     todos.flatMap(({ id, x, y }) => {
       if (x === null || y === null) return [];
-      return [{ id, left: x * reach, top: y, height: heightOf(id) }];
+      return [{ id, left: x * Math.max(1, of - NOTE.width), top: y, height: heightOf(id) }];
     });
+  /** The same as they are on screen. */
+  const shown = () => placed().map((note) => ({ ...note, ...fitted?.[note.id] }));
 
   useLayoutEffect(() => {
     const el = root.current!;
@@ -56,26 +69,56 @@ export function Board({ todos, taskProps, handle, onAdd, onPlace, onRaise }: Pro
   }, []);
 
   useLayoutEffect(() => {
-    const notes = placed();
+    const measured = root.current!.clientWidth;
+    // On the first time here, the width isn't known yet; this runs again when it is.
+    if (narrow || (measured || width) !== width) return;
+    const own = placed();
+    const before = arranged !== null && width < arranged ? placed(arranged) : own;
+    const rows = measured > 0 && squeezed(before, own) ? tidy(before, width) : null;
+    const next = rows && Object.fromEntries(rows.map(({ id, left, top }) => [id, { left, top }]));
+    if (measured > 0 && JSON.stringify(next) !== JSON.stringify(fitted)) setFitted(next);
+    if (measured > 0 && arranged === null) onArrange(width);
+    const notes = rows ?? own;
     // Room under the lowest note, to drag another one there.
     setBottom(Math.max(0, ...notes.map((n) => n.top + n.height)) + 120);
     // Tasks from the list, or an older version.
     const lost = todos.filter((t) => t.x === null || t.y === null);
-    // On the first time here, the width isn't known yet; this runs again when it is.
-    if (narrow || lost.length === 0 || (root.current!.clientWidth || width) !== width) return;
+    if (lost.length === 0) return;
+    // They get a place in your layout, also while something else shows.
+    const [taken, of] = rows ? [before, arranged!] : [own, width];
+    if (measured > 0 && !rows) onArrange(width);
     onPlace(
       lost.map(({ id }) => {
         const height = heightOf(id);
-        const spot = { ...freeSpot(notes, width, height), height };
-        notes.push({ id, ...spot });
-        return { id, ...share(spot) };
+        const spot = { ...freeSpot(taken, of, height), height };
+        taken.push({ id, ...spot });
+        return { id, ...share(spot, of) };
       }),
     );
   });
 
+  // The note you're writing on may have gone to another row, such as a new one.
+  useLayoutEffect(() => {
+    const el = document.activeElement;
+    if (el instanceof HTMLTextAreaElement && root.current!.contains(el)) el.closest('li')!.scrollIntoView?.({ block: 'nearest' });
+  }, [fitted]);
+
   handle.current = {
-    free: () => (narrow ? { x: null, y: null } : share(freeSpot(placed(), width))),
-    tidied: () => tidy(placed(), width).map((note) => ({ id: note.id, ...share(note) })),
+    free: () => {
+      if (narrow) return { x: null, y: null };
+      if (fitted) return share(freeSpot(placed(arranged!), arranged!), arranged!);
+      onArrange(width);
+      return share(freeSpot(placed(), width));
+    },
+    tidied: () => {
+      onArrange(width);
+      return tidy(shown(), width).map((note) => ({ id: note.id, ...share(note) }));
+    },
+  };
+  /** Before something is put in a place by hand. */
+  const settle = () => {
+    if (fitted) onRefit(shown().map((note) => ({ id: note.id, ...share(note) })), width);
+    else onArrange(width);
   };
 
   const height = Math.max(MIN_HEIGHT, bottom);
@@ -91,6 +134,7 @@ export function Board({ todos, taskProps, handle, onAdd, onPlace, onRaise }: Pro
         const box = e.currentTarget.getBoundingClientRect();
         // With the mouse where the text starts.
         const left = Math.min(reach, Math.max(0, e.clientX - box.left - 24));
+        settle();
         onAdd(share({ left, top: Math.max(0, e.clientY - box.top - 24) }));
       }}
     >
@@ -99,7 +143,11 @@ export function Board({ todos, taskProps, handle, onAdd, onPlace, onRaise }: Pro
           key={todo.id}
           {...taskProps(todo)}
           size={narrow ? null : { width, height: Math.max(height, root.current?.clientHeight ?? 0) }}
-          onMove={(spot) => onRaise(todo.id, share(spot))}
+          home={homeOf(todo)}
+          onMove={(spot) => {
+            settle();
+            onRaise(todo.id, share(spot));
+          }}
           onRaise={() => onRaise(todo.id)}
         />
       ))}

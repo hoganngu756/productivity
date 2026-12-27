@@ -55,6 +55,13 @@ export const openTodos = (todos: readonly Todo[], held: readonly string[] = []) 
   todos
     .filter((t) => isLive(t) && (t.doneAt === null || held.includes(t.id)))
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
+/** Those with a date first, the earliest at the top. The rest keep their order. */
+export const byDate = (todos: readonly Todo[]) =>
+  [...todos].sort((a, b) => (a.due === b.due ? 0 : a.due === null ? 1 : b.due === null ? -1 : a.due < b.due ? -1 : 1));
+
+export const TODO_SORTS = { mine: 'My order', date: 'Date' } as const;
+export type TodoSort = keyof typeof TODO_SORTS;
+
 /** What is finished, the last one first. */
 export const doneTodos = (todos: readonly Todo[]) =>
   todos.filter((t) => isLive(t) && t.doneAt !== null).sort((a, b) => b.doneAt! - a.doneAt!);
@@ -85,6 +92,13 @@ type Placed = Spot & { height: number };
 
 const columns = (width: number) => Math.max(1, Math.floor((width - GAP) / (NOTE.width + GAP)));
 const columnLeft = (i: number) => GAP + i * (NOTE.width + GAP);
+
+/** Whether notes cover each other clearly more in `now` than they did in `before`. Both hold the same notes, in the same order. */
+export function squeezed(before: readonly Placed[], now: readonly Placed[]): boolean {
+  const overlap = (a: Placed, b: Placed) =>
+    a.top < b.top + b.height && b.top < a.top + a.height ? Math.max(0, NOTE.width - Math.abs(a.left - b.left)) : 0;
+  return now.some((a, i) => now.slice(0, i).some((b, j) => overlap(a, b) - overlap(before[i], before[j]) > 16));
+}
 
 /** The first place on a board of this width where a note covers no other. */
 export function freeSpot(taken: readonly Placed[], width: number, height = NOTE.height): Spot {

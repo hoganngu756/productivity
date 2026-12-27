@@ -14,8 +14,8 @@ import { useScreens } from '../../../lib/useScreens';
 import { useFound } from '../hooks/useFound';
 import { useHeld } from '../hooks/useHeld';
 import { DELETED_HREF, useOnDeleted } from '../hooks/useOnDeleted';
-import type { TodosState } from '../hooks/useTodos';
-import { doneTodos, openTodos, todoName, type Todo } from '../logic/todo';
+import type { NotePlace, TodosState } from '../hooks/useTodos';
+import { byDate, doneTodos, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
 import { Board, type BoardHandle } from './Board';
 import { TaskLine } from './TaskLine';
 import { TaskList } from './TaskList';
@@ -25,6 +25,15 @@ export type TodoView = 'board' | 'list';
 export interface TodoViewStore {
   initial: TodoView;
   save: (view: TodoView) => void;
+  /** How wide the board was when its notes were last put in their places. */
+  width?: number | null;
+  saveWidth?: (width: number) => void;
+  /** Of the list. */
+  sort?: TodoSort;
+  saveSort?: (sort: TodoSort) => void;
+  /** The color picked last. */
+  color?: Color | null;
+  saveColor?: (color: Color) => void;
 }
 const VIEWS = [
   { value: 'board', label: 'Board' },
@@ -32,11 +41,17 @@ const VIEWS = [
 ] as const;
 
 const TIDIED = 'Tidied up.';
+const REFITTED = 'The board now keeps this layout.';
+const finishedText = (todo: Todo) => `Finished “${todoName(todo)}”.`;
 
 /** The tasks, as sticky notes on a board or as a list. */
 export function TodoFeature({ data, view: stored }: { data: TodosState; view: TodoViewStore }) {
   const { todos, deleted, actions, saveFailed, retrySave } = data;
   const [view, setView] = useState(stored.initial);
+  const [sort, setSort] = useState<TodoSort>(stored.sort ?? 'mine');
+  const [picked, setPicked] = useState(stored.color ?? null);
+  const addField = useRef<HTMLInputElement>(null);
+  const [arranged, setArranged] = useState(stored.width ?? null);
   const [showDone, setShowDone] = useState(false);
   const onDeleted = useOnDeleted();
   const screen = onDeleted ? 'deleted' : null;
@@ -61,6 +76,7 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
   };
   const held = useHeld((ids) => focusAfter(ids.filter((id) => todos.find((t) => t.id === id)?.doneAt != null)));
   const open = openTodos(todos, held.ids);
+  const listed = sort === 'date' ? byDate(open) : open;
   const done = doneTodos(todos).filter((t) => !held.ids.includes(t.id));
 
   /** The task to write in once it's on the page. */
@@ -92,10 +108,28 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
   };
   /** For when the button that was pressed is gone. */
   const focusHeading = () => root.current?.querySelector('h1')?.focus({ preventScroll: true });
-  /** The color you used last. */
-  const color = [...open].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.color;
+  /** For new tasks: the color you picked last, or else that of the newest. */
+  const color = picked ?? [...open].sort((a, b) => b.createdAt - a.createdAt)[0]?.color ?? 'yellow';
   const addNote = (at: Pick<Todo, 'x' | 'y'>) => {
     writeIn.current = actions.add({ ...at, color }).id;
+  };
+
+  const arrange = (width: number) => {
+    if (width === arranged) return;
+    setArranged(width);
+    stored.saveWidth?.(width);
+  };
+  /** Moves notes on the board, with a way back to how they were. */
+  const relayout = (text: string, places: NotePlace[], width?: number) => {
+    const before = open.map(({ id, x, y }) => ({ id, x, y }));
+    actions.place(places);
+    if (width) arrange(width);
+    setNotice(text, null, () => {
+      actions.place(before);
+      if (arranged === null) return;
+      setArranged(arranged);
+      stored.saveWidth?.(arranged);
+    });
   };
 
   const taskProps = (todo: Todo): TaskProps => ({
@@ -103,11 +137,18 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
     today,
     found: todo.id === found,
     leaving: held.leaving && held.ids.includes(todo.id) && todo.doneAt !== null,
-    onChange: (patch) => actions.update(todo.id, patch),
+    onChange: (patch) => {
+      actions.update(todo.id, patch);
+      if (!patch.color) return;
+      setPicked(patch.color);
+      stored.saveColor?.(patch.color);
+    },
     onToggle: () => {
       const finished = todo.doneAt === null;
       if (finished) held.hold(todo.id);
       actions.update(todo.id, { doneAt: finished ? Date.now() : null });
+      if (finished) setNotice(finishedText(todo), null, () => actions.update(todo.id, { doneAt: null }));
+      else if (notice?.text === finishedText(todo)) setNotice('');
     },
     onDelete: () => remove([todo], `“${todoName(todo)}”`),
     onEmpty: () => actions.remove([todo.id]),
@@ -127,8 +168,8 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
               value={view}
               onChange={(next) => {
                 setView(next);
-              // Undoing it would move notes you don't see.
-              if (notice?.text === TIDIED) setNotice('');
+                // Undoing it would move notes you don't see.
+                if (notice?.text === TIDIED || notice?.text === REFITTED) setNotice('');
                 stored.save(next);
               }}
             />
@@ -138,11 +179,7 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
                   type="button"
                   className="button todos__tidy"
                   disabled={open.length === 0}
-                  onClick={() => {
-                    const before = open.map(({ id, x, y }) => ({ id, x, y }));
-                    actions.place(board.current!.tidied());
-                    setNotice(TIDIED, null, () => actions.place(before));
-                  }}
+                  onClick={() => relayout(TIDIED, board.current!.tidied())}
                 >
                   Tidy up
                 </button>
@@ -150,6 +187,11 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
                   New note
                 </button>
               </>
+            )}
+            {view === 'list' && (
+              <button type="button" className="button button--primary" onClick={() => addField.current?.focus()}>
+                New task
+              </button>
             )}
             <Menu
               label="To-do options"
@@ -193,6 +235,9 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
             todos={open}
             taskProps={taskProps}
             handle={board}
+            arranged={arranged}
+            onArrange={arrange}
+            onRefit={(places, width) => relayout(REFITTED, places, width)}
             onAdd={addNote}
             onPlace={actions.place}
             onRaise={(id, at) => {
@@ -206,15 +251,21 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
         </div>
       ) : (
         <TaskList
-          todos={open}
+          todos={listed}
+          field={addField}
+          sort={sort}
+          onSort={(next) => {
+            setSort(next);
+            stored.saveSort?.(next);
+          }}
           taskProps={taskProps}
           onAdd={(title) => actions.add({ title, color })}
           onAddAfter={(todo) => {
             writeIn.current = actions.addAfter(todo.id).id;
           }}
           onErase={(todo) => {
-            const i = open.indexOf(todo);
-            writeIn.current = (open[i - 1] ?? open[i + 1])?.id ?? null;
+            const i = listed.indexOf(todo);
+            writeIn.current = (listed[i - 1] ?? listed[i + 1])?.id ?? null;
             actions.remove([todo.id]);
           }}
           onMove={actions.move}

@@ -15,21 +15,31 @@ const ARROWS: Partial<Record<string, [x: number, y: number]>> = {
 /** Between -2 and 2 degrees, always the same for a note. */
 const tilt = (id: string) => ([...id].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 997, 7) % 41) / 10 - 2;
 
+/** The place in the text under the mouse, or its end where there is none. */
+function clickedAt(text: HTMLTextAreaElement, x: number, y: number): number {
+  // Until you write in it, the mouse goes through it to the note.
+  text.style.pointerEvents = 'auto';
+  const at = document.caretPositionFromPoint?.(x, y);
+  text.style.pointerEvents = '';
+  return at?.offsetNode === text ? at.offset : text.value.length;
+}
+
 interface Props extends TaskProps {
   /** The board, in pixels. Null where notes just follow each other, on phones. */
   size: { width: number; height: number } | null;
+  /** Where it is, in pixels. */
+  home: Spot;
   onMove: (spot: Spot) => void;
   onRaise: () => void;
 }
 
 /** Drag it anywhere, or move it with the arrow keys from its checkbox. Click it to write. */
-export function StickyNote({ size, onMove, onRaise, ...task }: Props) {
+export function StickyNote({ size, home, onMove, onRaise, ...task }: Props) {
   const { todo } = task;
   const start = useRef<{ x: number; y: number } | null>(null);
   const [drag, setDrag] = useState<Spot | null>(null);
 
   const reach = size ? Math.max(1, size.width - NOTE.width) : 1;
-  const home = { left: (todo.x ?? 0) * reach, top: todo.y ?? 0 };
   const within = ({ left, top }: Spot): Spot => ({
     left: Math.min(reach, Math.max(0, left)),
     top: Math.min(Math.max(0, size!.height - 60), Math.max(0, top)),
@@ -57,8 +67,9 @@ export function StickyNote({ size, onMove, onRaise, ...task }: Props) {
     }
     onRaise();
     const text = e.currentTarget.querySelector('textarea')!;
+    const at = clickedAt(text, e.clientX, e.clientY);
     text.focus({ preventScroll: true });
-    text.setSelectionRange(text.value.length, text.value.length);
+    text.setSelectionRange(at, at);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const arrow = ARROWS[e.key];

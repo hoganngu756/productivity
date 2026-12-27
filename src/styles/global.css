@@ -3206,6 +3206,22 @@ textarea {
   white-space: nowrap;
 }
 
+button.task-due {
+  min-height: 28px;
+  /* The padding only shows when you point at it. */
+  margin-inline: 6px -4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.task-due:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
 /* On a note, a long one takes two lines rather than push the menu off. */
 .note-card .task-due {
   flex: 0 1 auto;
@@ -3216,13 +3232,13 @@ textarea {
 }
 
 /* Words and weight: a red would not show on every color of note. */
-.task-due[data-overdue] {
+.task-due:is([data-overdue], [data-today]) {
   color: var(--text);
   font-weight: 600;
 }
 
 /* The accent is too close to some colors of note. */
-.note-card :is(.task-check, .button--icon):focus-visible {
+.note-card :is(.task-check, .task-due, .button--icon):focus-visible {
   outline-color: var(--text);
 }
 
@@ -3335,6 +3351,14 @@ textarea {
   line-height: 34px;
 }
 
+/* The rest of the time the cursor is enough. */
+.task-line .task-text[data-tabbed],
+.task-list__add[data-tabbed] {
+  border-radius: 4px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .task-line.found-block {
   outline: 3px solid var(--found);
 }
@@ -3372,6 +3396,10 @@ textarea {
   opacity: 1;
 }
 
+.task-list .note-list-bar {
+  margin: -12px 0 4px;
+}
+
 .task-list__add {
   display: flex;
   align-items: center;
@@ -3386,7 +3414,13 @@ textarea {
   stroke-linecap: round;
 }
 
+.task-line button.task-due {
+  margin-inline: -4px;
+}
+
 .page .task-list__add input {
+  /* Not right at the edge of the window after adding one. */
+  scroll-margin-bottom: 72px;
   padding: 0;
   border: 0;
   background: none;

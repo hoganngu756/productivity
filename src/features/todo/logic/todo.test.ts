@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { addDays, createTodo, doneTodos, dueLabel, freeSpot, insertAfter, moveTodo, openTodos, sanitizeTodos, tidy, todoEntries } from './todo';
+import { addDays, createTodo, doneTodos, dueLabel, freeSpot, insertAfter, moveTodo, openTodos, sanitizeTodos, squeezed, tidy, todoEntries } from './todo';
 
 const TODAY = '2026-12-31';
 const at = (id: string, position: number, more = {}) => ({ ...createTodo({}, []), id, position, ...more });
@@ -78,4 +78,16 @@ it('keeps what it can of damaged data, and tasks from before the board', () => {
 
 it('gives search the text on one line, and nothing without text', () => {
   expect(todoEntries([at('a', 0, { title: 'Buy\nmilk' }), at('b', 1)]).map((e) => e.title)).toEqual(['Buy milk']);
+});
+
+it('tells when a narrower board pushes notes over each other', () => {
+  const pair = (left: number, top = 24) => [
+    { left: 24, top: 24, height: 170 },
+    { left, top, height: 170 },
+  ];
+  expect(squeezed(pair(238), pair(120))).toBe(true);
+  // Barely, not in the same row, or covered already.
+  expect(squeezed(pair(214), pair(205))).toBe(false);
+  expect(squeezed(pair(238, 300), pair(120, 300))).toBe(false);
+  expect(squeezed(pair(60), pair(50))).toBe(false);
 });
