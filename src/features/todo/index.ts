@@ -12,11 +12,11 @@ const VIEW_KEY = 'todo.view';
 const WIDTH_KEY = 'todo.boardWidth';
 const SORT_KEY = 'todo.sort';
 const COLOR_KEY = 'todo.color';
-/** How the board and the list were left. */
+/** How each view was left. */
 export const loadTodoView = async (storage: StorageAdapter): Promise<TodoViewStore> => {
   const [view, width, sort, color] = await Promise.all([VIEW_KEY, WIDTH_KEY, SORT_KEY, COLOR_KEY].map((key) => storage.get<unknown>(key)));
   return {
-    initial: view === 'list' ? 'list' : 'board',
+    initial: view === 'list' || view === 'calendar' ? view : 'board',
     save: (next) => void storage.set(VIEW_KEY, next),
     width: typeof width === 'number' && width > 0 ? width : null,
     saveWidth: (next) => void storage.set(WIDTH_KEY, next),

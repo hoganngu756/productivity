@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { NOTE, type Spot } from '../logic/todo';
-import { TaskCheck, TaskDue, TaskMenu, TaskText, taskState, type TaskProps } from './TaskParts';
+import { TaskCheck, TaskDue, TaskMenu, TaskRepeat, TaskText, taskState, type TaskProps } from './TaskParts';
 
 /** Less than this and it was a click. In pixels. */
 const SLACK = 4;
@@ -99,6 +99,7 @@ export function StickyNote({ size, home, onMove, onRaise, ...task }: Props) {
       <div className="note-card__foot">
         <TaskCheck {...task} />
         <TaskDue {...task} />
+        <TaskRepeat {...task} />
         <TaskMenu {...task} />
       </div>
     </li>

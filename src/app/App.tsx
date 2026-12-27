@@ -126,7 +126,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BO
   return (
     <div className="app" data-view={view}>
       <header className="app__header">
-        <span className="app__brand">Productivity</span>
+        <span className="app__brand">Study Desk</span>
         <nav className="segmented" aria-label="Views">
           {VIEWS.map((v) => (
             <a

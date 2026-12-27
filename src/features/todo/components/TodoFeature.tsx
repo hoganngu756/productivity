@@ -15,13 +15,16 @@ import { useFound } from '../hooks/useFound';
 import { useHeld } from '../hooks/useHeld';
 import { DELETED_HREF, useOnDeleted } from '../hooks/useOnDeleted';
 import type { NotePlace, TodosState } from '../hooks/useTodos';
-import { byDate, doneTodos, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
+import { firstOn, repeatLabel, type Repeat } from '../logic/repeat';
+import { byDate, dayName, doneTodos, dueLabel, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
 import { Board, type BoardHandle } from './Board';
+import { Calendar } from './Calendar';
+import { RepeatDialog } from './RepeatDialog';
 import { TaskLine } from './TaskLine';
 import { TaskList } from './TaskList';
 import type { TaskProps } from './TaskParts';
 
-export type TodoView = 'board' | 'list';
+export type TodoView = 'board' | 'list' | 'calendar';
 export interface TodoViewStore {
   initial: TodoView;
   save: (view: TodoView) => void;
@@ -38,13 +41,14 @@ export interface TodoViewStore {
 const VIEWS = [
   { value: 'board', label: 'Board' },
   { value: 'list', label: 'List' },
+  { value: 'calendar', label: 'Calendar' },
 ] as const;
 
 const TIDIED = 'Tidied up.';
 const REFITTED = 'The board now keeps this layout.';
 const finishedText = (todo: Todo) => `Finished “${todoName(todo)}”.`;
 
-/** The tasks, as sticky notes on a board or as a list. */
+/** The tasks, as sticky notes on a board, as a list or on a calendar. */
 export function TodoFeature({ data, view: stored }: { data: TodosState; view: TodoViewStore }) {
   const { todos, deleted, actions, saveFailed, retrySave } = data;
   const [view, setView] = useState(stored.initial);
@@ -75,7 +79,9 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
     (next?.querySelector<HTMLElement>('.task-check') ?? root.current.querySelector('h1'))?.focus({ preventScroll: true });
   };
   const held = useHeld((ids) => focusAfter(ids.filter((id) => todos.find((t) => t.id === id)?.doneAt != null)));
-  const open = openTodos(todos, held.ids);
+  /** Where a finished one still shows, the next one waits until it's gone. */
+  const waiting = todos.filter((t) => held.ids.includes(t.id) && t.doneAt !== null).map((t) => t.nextId);
+  const open = openTodos(todos, held.ids).filter((t) => !waiting.includes(t.id));
   const listed = sort === 'date' ? byDate(open) : open;
   const done = doneTodos(todos).filter((t) => !held.ids.includes(t.id));
 
@@ -114,6 +120,39 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
     writeIn.current = actions.add({ ...at, color }).id;
   };
 
+  const addOn = (due: string | null) => {
+    writeIn.current = actions.add({ due, color }).id;
+  };
+  /** To another day of the calendar, or to none. */
+  const replan = (todo: Todo, due: string | null) => {
+    actions.update(todo.id, due ? { due } : { due, repeat: null });
+    const name = `“${todoName(todo)}”`;
+    setNotice(due ? `Moved ${name} to ${dayName(due)}.` : `Took the date off ${name}.`, null, () =>
+      actions.update(todo.id, { due: todo.due, repeat: todo.repeat }),
+    );
+  };
+
+  /** The task you're choosing how often to repeat. */
+  const [repeating, setRepeating] = useState<string | null>(null);
+  const asked = todos.find((t) => t.id === repeating);
+  /** Its place may change with its date, and the focus goes along. */
+  const focusMenu = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusMenu.current) return;
+    rowOf(focusMenu.current)?.querySelector<HTMLElement>('.menu > button')?.focus({ preventScroll: true });
+    focusMenu.current = null;
+  });
+  const setRepeat = (todo: Todo, repeat: Repeat | null) => {
+    setRepeating(null);
+    focusMenu.current = todo.id;
+    if (!repeat && !todo.repeat) return;
+    actions.update(todo.id, { repeat, ...(repeat && { due: firstOn(repeat, todo.due ?? today) }) });
+    const name = `“${todoName(todo)}”`;
+    setNotice(repeat ? `${name} now repeats ${repeatLabel(repeat)}.` : `${name} no longer repeats.`, null, () =>
+      actions.update(todo.id, { repeat: todo.repeat, due: todo.due }),
+    );
+  };
+
   const arrange = (width: number) => {
     if (width === arranged) return;
     setArranged(width);
@@ -138,18 +177,24 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
     found: todo.id === found,
     leaving: held.leaving && held.ids.includes(todo.id) && todo.doneAt !== null,
     onChange: (patch) => {
-      actions.update(todo.id, patch);
+      actions.update(todo.id, patch.due === null ? { ...patch, repeat: null } : patch);
       if (!patch.color) return;
       setPicked(patch.color);
       stored.saveColor?.(patch.color);
     },
     onToggle: () => {
       const finished = todo.doneAt === null;
-      if (finished) held.hold(todo.id);
-      actions.update(todo.id, { doneAt: finished ? Date.now() : null });
-      if (finished) setNotice(finishedText(todo), null, () => actions.update(todo.id, { doneAt: null }));
-      else if (notice?.text === finishedText(todo)) setNotice('');
+      if (!finished) {
+        actions.reopen(todo.id);
+        if (notice?.text.startsWith(finishedText(todo))) setNotice('');
+        return;
+      }
+      held.hold(todo.id);
+      const next = actions.finish(todo.id, today);
+      const text = finishedText(todo) + (next?.due ? ` Next: ${dueLabel(next.due, today)}.` : '');
+      setNotice(text, null, () => actions.reopen(todo.id));
     },
+    onRepeat: () => setRepeating(todo.id),
     onDelete: () => remove([todo], `“${todoName(todo)}”`),
     onEmpty: () => actions.remove([todo.id]),
   });
@@ -161,18 +206,18 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
       {!onDeleted && (
         <header className="page-head">
           <h1 tabIndex={-1}>To-do</h1>
+          <Segmented
+            label="Show as"
+            options={VIEWS}
+            value={view}
+            onChange={(next) => {
+              setView(next);
+              // Undoing it would move notes you don't see.
+              if (notice?.text === TIDIED || notice?.text === REFITTED) setNotice('');
+              stored.save(next);
+            }}
+          />
           <div className="page-head__actions todos__actions">
-            <Segmented
-              label="Show as"
-              options={VIEWS}
-              value={view}
-              onChange={(next) => {
-                setView(next);
-                // Undoing it would move notes you don't see.
-                if (notice?.text === TIDIED || notice?.text === REFITTED) setNotice('');
-                stored.save(next);
-              }}
-            />
             {view === 'board' && (
               <>
                 <button
@@ -193,6 +238,11 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
                 New task
               </button>
             )}
+            {view === 'calendar' && (
+              <button type="button" className="button button--primary" onClick={() => addOn(null)}>
+                New task
+              </button>
+            )}
             <Menu
               label="To-do options"
               items={[
@@ -208,6 +258,9 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
       )}
 
       <Notice notice={notice} onClose={() => setNotice('')} />
+      {asked && (
+        <RepeatDialog todo={asked} today={today} onSubmit={(repeat) => setRepeat(asked, repeat)} onCancel={() => setRepeating(null)} />
+      )}
 
       {onDeleted ? (
         <DeletedList
@@ -249,6 +302,8 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
           />
           {open.length === 0 && <p className="board__empty">Double-click anywhere to stick a note here.</p>}
         </div>
+      ) : view === 'calendar' ? (
+        <Calendar todos={open} today={today} taskProps={taskProps} onAdd={addOn} onMove={replan} />
       ) : (
         <TaskList
           todos={listed}

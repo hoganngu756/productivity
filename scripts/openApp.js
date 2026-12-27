@@ -14,7 +14,7 @@ if (process.platform === 'darwin') {
   spawn('open', ['-a', 'Google Chrome', url], { stdio: 'ignore' }).on('error', () => {});
 }
 console.log(`
-Productivity is at ${url}
+Study Desk is at ${url}
 
 First time:  in Chrome, click the install icon at the right of the address bar.
 Updating:    click "Update now" in the app when it appears.

@@ -2995,16 +2995,26 @@ textarea {
   }
 }
 
-/* ----- To-do: a board or a list ----- */
+/* ----- To-do: a board, a list or a calendar ----- */
 
-.app[data-view='todo']:has(.todos[data-view='board']) .app__main {
+.app[data-view='todo']:has(.todos:not([data-view='deleted'])) .app__main {
   max-width: 1600px;
 }
 
-.todos:is([data-view='list'], [data-view='deleted']) {
+.todos[data-view='deleted'],
+.todos[data-view='list'] > :not(.page-head, .notice) {
   width: 100%;
   max-width: 680px;
-  margin: 0 auto;
+  margin-inline: auto;
+}
+
+/* The switch comes right after the title, so that it stays in place whatever each view has beside it. */
+.todos .page-head h1 {
+  flex: none;
+}
+
+.todos__actions {
+  margin-left: auto;
 }
 
 .todos__actions {
@@ -3264,6 +3274,96 @@ button.task-due:hover {
   text-wrap: balance;
 }
 
+.task-repeat {
+  flex: none;
+  display: inline-grid;
+  margin-left: 6px;
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+}
+
+.task-line .task-repeat {
+  height: 34px;
+  margin-left: -4px;
+  align-items: center;
+}
+
+.cal-task .task-repeat {
+  height: 20px;
+  margin: 0;
+  align-items: center;
+}
+
+.repeat {
+  display: grid;
+  gap: 4px;
+}
+
+.repeat__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.dialog .repeat__option input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.repeat__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px 28px;
+}
+
+.repeat__days label {
+  position: relative;
+}
+
+.dialog .repeat__days input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.repeat__days span {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 36px;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.repeat__days :checked + span {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.repeat__days :focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.repeat__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 /* Words and weight: a red would not show on every color of note. */
 .task-due:is([data-overdue], [data-today]) {
   color: var(--text);
@@ -3288,7 +3388,7 @@ button.task-due:hover {
   opacity: 0;
 }
 
-:is(.note-card, .task-line):is(:hover, :focus-within) .menu > .button--icon {
+:is(.note-card, .task-line, .cal-task):is(:hover, :focus-within) .menu > .button--icon {
   opacity: 0.75;
 }
 
@@ -3491,6 +3591,335 @@ button.task-due:hover {
   }
 }
 
+/* The month, with what has no date beside it. */
+.cal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  align-items: start;
+  gap: 24px;
+}
+
+.cal__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.cal__bar h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.cal__bar h2:focus {
+  outline: none;
+}
+
+.cal__grid {
+  width: 100%;
+  table-layout: fixed;
+  border: 1px solid var(--border);
+  border-spacing: 0;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.cal__grid th {
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+.cal__grid td {
+  height: 112px;
+  padding: 4px;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+  cursor: pointer;
+}
+
+.cal__grid td + td {
+  border-left: 1px solid var(--border);
+}
+
+.cal__grid tr:last-child td:first-child {
+  border-bottom-left-radius: 13px;
+}
+
+.cal__grid tr:last-child td:last-child {
+  border-bottom-right-radius: 13px;
+}
+
+.cal__grid td[data-outside] {
+  background: var(--bg);
+}
+
+.cal__day {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+[data-outside] .cal__day {
+  color: var(--muted);
+}
+
+.cal__day:hover {
+  background: var(--surface-2);
+}
+
+[data-today] .cal__day {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.cal [data-over] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.cal-tasks {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cal-task {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--note);
+  cursor: grab;
+}
+
+.cal-task__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.page .cal-task .task-text textarea,
+.cal-task .task-text::after {
+  padding: 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+/* Two lines, until you write in it. */
+.cal-task .task-text:not(:focus-within) {
+  max-height: 2.7em;
+  overflow: hidden;
+  font-size: 0.85rem;
+}
+
+/* A field can't end in "...", so its copy shows instead. */
+.page .cal-task textarea:not(:focus) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cal-task .task-text:not(:focus-within)::after {
+  display: -webkit-box;
+  overflow: hidden;
+  visibility: visible;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cal-task[data-done] .task-text::after {
+  opacity: 0.7;
+  text-decoration: line-through;
+}
+
+.cal-task:has(textarea:focus) {
+  outline: 2px solid color-mix(in srgb, var(--text) 45%, transparent);
+  cursor: auto;
+}
+
+.page .cal-task .task-check {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+.cal-task .task-check::before {
+  inset: -5px;
+}
+
+.cal-task .task-check::after {
+  top: 1px;
+  left: 4px;
+}
+
+.cal-task button.task-due {
+  margin: 0 0 0 -4px;
+}
+
+.cal-task :is(.task-check, .task-due, .button--icon):focus-visible {
+  outline-color: var(--text);
+}
+
+/* Over the end of the text, which needs the room. */
+.cal-task .task-menu {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+}
+
+.cal-task .task-menu .menu > .button--icon {
+  width: 26px;
+  min-height: 26px;
+  padding: 0;
+  background: var(--note);
+}
+
+.cal-task:is(:hover, :focus-within) .task-menu .menu > .button--icon {
+  opacity: 1;
+}
+
+.cal-task .task-menu .menu > .button--icon:is(:hover, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--text) 14%, var(--note));
+}
+
+.cal-task.found-block {
+  outline: 3px solid var(--accent);
+}
+
+.cal-task[data-dragging] {
+  opacity: 0.4;
+}
+
+.cal-task[data-leaving] {
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+
+.cal__side {
+  display: grid;
+  gap: 16px;
+  /* Level with the month. */
+  padding-top: 4px;
+}
+
+.cal__side section {
+  min-height: 72px;
+  padding: 8px;
+  border-radius: 10px;
+}
+
+.cal__side h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+
+.cal__side p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.cal__side .link-button {
+  margin-top: 4px;
+  padding: 8px 0;
+}
+
+@media (max-width: 960px) {
+  .cal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (hover: none) {
+  .cal-task {
+    padding-right: 32px;
+  }
+}
+
+/* Only dots fit in a day; the tasks of the one you pick are below. */
+@media (max-width: 640px) {
+  .cal__grid th {
+    padding: 8px 0;
+    text-align: center;
+  }
+
+  .cal__grid td {
+    height: auto;
+    padding: 2px;
+  }
+
+  .cal__grid td + td {
+    border-left: 0;
+  }
+
+  .cal__day {
+    width: 100%;
+    height: 44px;
+    padding: 0;
+    border-radius: 10px;
+    align-content: center;
+    gap: 3px;
+  }
+
+  [data-picked] .cal__day {
+    box-shadow: inset 0 0 0 2px var(--text);
+  }
+
+  [data-today][data-picked] .cal__day {
+    box-shadow:
+      inset 0 0 0 2px var(--text),
+      inset 0 0 0 4px var(--bg);
+  }
+
+  .cal__dots {
+    display: flex;
+    gap: 3px;
+    height: 5px;
+  }
+
+  .cal__dots i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .cal__side section {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .cal-task {
+    padding: 8px 40px 8px 10px;
+    cursor: pointer;
+  }
+
+  .page .cal-task .task-text textarea,
+  .cal-task .task-text::after,
+  .cal-task .task-text:not(:focus-within) {
+    font-size: 1rem;
+  }
+
+  .cal-task .task-menu .menu > .button--icon {
+    width: 34px;
+    min-height: 34px;
+  }
+}
+
 /* No room to drag things around: the notes follow each other. */
 @media (max-width: 640px) {
   .board-frame {
@@ -3528,6 +3957,7 @@ button.task-due:hover {
 @media (prefers-reduced-motion: reduce) {
   .note-card,
   .task-line,
+  .cal-task,
   .task-check {
     transition: none !important;
   }

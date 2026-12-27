@@ -1,6 +1,6 @@
 import type { HTMLAttributes, KeyboardEvent, ReactNode } from 'react';
 import type { MenuItem } from '../../../components/Menu';
-import { TaskCheck, TaskDue, TaskMenu, TaskText, taskState, type TaskProps } from './TaskParts';
+import { TaskCheck, TaskDue, TaskMenu, TaskRepeat, TaskText, taskState, type TaskProps } from './TaskParts';
 
 interface Props extends TaskProps {
   moves?: MenuItem[];
@@ -18,6 +18,7 @@ export function TaskLine({ moves, rowProps, handle, onKeyDown, ...task }: Props)
       <TaskCheck {...task} />
       <TaskText {...task} onKeyDown={onKeyDown} />
       <TaskDue {...task} />
+      <TaskRepeat {...task} />
       <TaskMenu {...task} moves={moves} />
     </li>
   );

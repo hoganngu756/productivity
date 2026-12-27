@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { addDays, createTodo, doneTodos, dueLabel, freeSpot, insertAfter, moveTodo, openTodos, sanitizeTodos, squeezed, tidy, todoEntries } from './todo';
+import { addDays, createTodo, doneTodos, dueLabel, freeSpot, insertAfter, monthDays, moveTodo, openTodos, sanitizeTodos, squeezed, stepMonth, tidy, todoEntries } from './todo';
 
 const TODAY = '2026-12-31';
 const at = (id: string, position: number, more = {}) => ({ ...createTodo({}, []), id, position, ...more });
@@ -69,7 +69,7 @@ it('names the days around today, also across months', () => {
 
 it('keeps what it can of damaged data, and tasks from before the board', () => {
   expect(sanitizeTodos([null, { title: 'no id' }, { id: 'x', title: 4, due: 'soon', doneAt: 'yes', color: 'beige', x: 7, y: -3 }])).toEqual([
-    { id: 'x', title: '', due: null, doneAt: null, position: 0, color: 'yellow', x: 1, y: 0, z: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },
+    { id: 'x', title: '', due: null, repeat: null, nextId: null, doneAt: null, position: 0, color: 'yellow', x: 1, y: 0, z: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },
   ]);
   expect(sanitizeTodos([{ id: 'old', title: 'Old' }])[0]).toMatchObject({ x: null, y: null });
   expect(sanitizeTodos([{ id: 'x', due: '2026-02-31' }])[0].due).toBeNull();
@@ -90,4 +90,18 @@ it('tells when a narrower board pushes notes over each other', () => {
   expect(squeezed(pair(214), pair(205))).toBe(false);
   expect(squeezed(pair(238, 300), pair(120, 300))).toBe(false);
   expect(squeezed(pair(60), pair(50))).toBe(false);
+});
+
+it('fills the weeks of a month, from Monday', () => {
+  const december = monthDays('2026-12');
+  expect([december[0], december.at(-1), december.length]).toEqual(['2026-11-30', '2027-01-03', 35]);
+  // Exactly four weeks, and six of them.
+  expect(monthDays('2027-02')).toHaveLength(28);
+  expect(monthDays('2026-08')).toHaveLength(42);
+  // Through both changes of the clocks.
+  for (const month of ['2026-03', '2026-10', '2026-11']) expect(new Set(monthDays(month)).size % 7).toBe(0);
+});
+
+it('steps from month to month, past the end of the year', () => {
+  expect([stepMonth('2026-12', 1), stepMonth('2027-01', -1), stepMonth('2026-05', 1)]).toEqual(['2027-01', '2026-12', '2026-06']);
 });

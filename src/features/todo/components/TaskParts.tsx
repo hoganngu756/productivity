@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Menu, type MenuItem } from '../../../components/Menu';
 import { useTabbed } from '../hooks/useTabbed';
 import type { TodoPatch } from '../hooks/useTodos';
+import { repeatLabel } from '../logic/repeat';
 import { COLORS, addDays, dueLabel, isDay, todoName, type Todo } from '../logic/todo';
 
 /** What a note and a line of the list have in common. */
@@ -15,6 +16,8 @@ export interface TaskProps {
   leaving: boolean;
   onChange: (patch: TodoPatch) => void;
   onToggle: () => void;
+  /** Asks how often it should repeat. */
+  onRepeat: () => void;
   onDelete: () => void;
   /** The text was left without anything in it. */
   onEmpty: () => void;
@@ -54,6 +57,19 @@ export function TaskDue({ todo, today }: TaskProps) {
   );
 }
 
+/** Marks a task that comes back. */
+export function TaskRepeat({ todo: { repeat, doneAt } }: TaskProps) {
+  if (!repeat || doneAt !== null) return null;
+  const label = `Repeats ${repeatLabel(repeat)}`;
+  return (
+    <span className="task-repeat" role="img" aria-label={label} title={label}>
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 7.5V7a2.5 2.5 0 0 1 2.5-2.5H13M11 2.5l2 2-2 2M13 8.5V9a2.5 2.5 0 0 1-2.5 2.5H3M5 13.5l-2-2 2-2" />
+      </svg>
+    </span>
+  );
+}
+
 /** The text, changed where it is shown. */
 export function TaskText({ todo, onChange, onEmpty, onKeyDown }: TaskProps & { onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void }) {
   /** The text as it was before you started changing it. */
@@ -84,7 +100,7 @@ export function TaskText({ todo, onChange, onEmpty, onKeyDown }: TaskProps & { o
   );
 }
 
-export function TaskMenu({ todo, today, onChange, onDelete, moves = [] }: TaskProps & { moves?: MenuItem[] }) {
+export function TaskMenu({ todo, today, onChange, onRepeat, onDelete, moves = [], floating }: TaskProps & { moves?: MenuItem[]; floating?: boolean }) {
   const name = todoName(todo);
   const { due } = todo;
   const date = useRef<HTMLInputElement>(null);
@@ -98,6 +114,7 @@ export function TaskMenu({ todo, today, onChange, onDelete, moves = [] }: TaskPr
     <div className="task-menu">
       <Menu
         label={`${name} options`}
+        floating={floating}
         top={(close) => (
           <div className="swatches">
             {COLORS.map((color) => (
@@ -122,6 +139,7 @@ export function TaskMenu({ todo, today, onChange, onDelete, moves = [] }: TaskPr
           day('Tomorrow', addDays(today, 1)),
           { label: 'Pick a date', onSelect: () => date.current?.showPicker?.() },
           ...(due ? [day('Remove date', null)] : []),
+          ...(todo.doneAt === null ? [{ label: 'Repeat', onSelect: onRepeat }] : []),
           ...moves,
           { label: 'Delete', danger: true, onSelect: onDelete },
         ]}

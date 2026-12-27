@@ -1,8 +1,12 @@
-import { dayStamp } from '../../../lib/backup';
 import { newId } from '../../../lib/id';
 import { moveInOrder } from '../../../lib/order';
 import type { SearchEntry } from '../../../lib/search';
+import { withEdit } from '../../../lib/sync';
 import { isLive, type Deletable } from '../../../lib/trash';
+import { addDays, dateOf, isDay, monthOf } from './day';
+import { nextAfter, sanitizeRepeat, type Repeat } from './repeat';
+
+export { addDays, isDay, monthOf, stepMonth } from './day';
 
 export const COLORS = ['yellow', 'pink', 'blue', 'green', 'orange', 'purple'] as const;
 export type Color = (typeof COLORS)[number];
@@ -13,6 +17,10 @@ export interface Todo extends Deletable {
   title: string;
   /** The day it's planned for, as "2026-12-31". */
   due: string | null;
+  /** When it comes back once it's finished. Only with a date. */
+  repeat: Repeat | null;
+  /** For a finished one that repeats: the task it came back as. */
+  nextId: string | null;
   /** When it was finished, in epoch ms, or null while it isn't. */
   doneAt: number | null;
   /** The list goes from low to high. */
@@ -37,6 +45,8 @@ export function createTodo(fields: Partial<Todo>, todos: readonly Todo[], now = 
     id: newId(),
     title: '',
     due: null,
+    repeat: null,
+    nextId: null,
     doneAt: null,
     position: top(todos.map((t) => t.position)) + 1,
     color: 'yellow',
@@ -78,6 +88,32 @@ export function insertAfter(todos: readonly Todo[], id: string): [added: Todo, t
   const from = openTodos(all).length - 1;
   const to = openTodos(todos).findIndex((t) => t.id === id) + 1;
   return [added, to > 0 && to < from ? moveTodo(all, from, to) : all];
+}
+
+/** Checks one off. If it repeats, the next one takes its place, on the first day for it that is still to come. */
+export function finishTodo(todos: readonly Todo[], id: string, today: string, now = Date.now()): Todo[] {
+  const todo = todos.find((t) => t.id === id);
+  if (!todo || todo.doneAt !== null) return [...todos];
+  const { repeat, due } = todo;
+  const next = repeat && {
+    ...todo,
+    id: newId(),
+    due: nextAfter(repeat, due && due > today ? due : today),
+    createdAt: now,
+    updatedAt: now,
+  };
+  const done = todos.map((t) => (t === todo ? withEdit(t, { doneAt: now, nextId: next?.id ?? null }, now) : t));
+  return next ? [...done, next] : done;
+}
+/** Takes that back, along with the next one. If you've finished or changed that already, it stays, and this one no longer repeats. */
+export function reopenTodo(todos: readonly Todo[], id: string): Todo[] {
+  const todo = todos.find((t) => t.id === id);
+  if (!todo) return [...todos];
+  const next = todos.find((t) => t.id === todo.nextId);
+  const untouched = !next || (isLive(next) && next.doneAt === null && next.title === todo.title);
+  return todos
+    .filter((t) => t !== next || !untouched)
+    .map((t) => (t === todo ? withEdit(t, { doneAt: null, nextId: null, ...(!untouched && { repeat: null }) }) : t));
 }
 
 /** The size of a note, in pixels; one with a lot of text is higher. CSS has the same. */
@@ -126,16 +162,19 @@ export function tidy<T extends Placed>(notes: readonly T[], width: number): T[] 
   });
 }
 
-/** Noon, so that no change of the clocks moves it to another day. */
-const dateOf = (day: string) => new Date(`${day}T12:00:00`);
-export const isDay = (v: unknown): v is string =>
-  typeof v === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(v) && !Number.isNaN(+dateOf(v)) && dayStamp(+dateOf(v)) === v;
-
-export function addDays(day: string, days: number): string {
-  const date = dateOf(day);
-  date.setDate(date.getDate() + days);
-  return dayStamp(+date);
+/** The days of the weeks that a month is in, from Monday. */
+export function monthDays(month: string): string[] {
+  const first = `${month}-01`;
+  const days: string[] = [];
+  for (let day = addDays(first, -((dateOf(first).getDay() + 6) % 7)); monthOf(day) <= month; day = addDays(day, 1)) {
+    days.push(day);
+  }
+  while (days.length % 7) days.push(addDays(days.at(-1)!, 1));
+  return days;
 }
+export const monthName = (month: string) => dateOf(`${month}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+export const weekdayName = (day: string, weekday: 'short' | 'long') => dateOf(day).toLocaleDateString(undefined, { weekday });
+export const dayName = (day: string) => dateOf(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** `overdue` says so, and leaves out the day of the week to make room for it. */
 export function dueLabel(due: string, today: string, overdue = false): string {
@@ -171,10 +210,13 @@ export const sanitizeTodos = (raw: unknown): Todo[] =>
     .map((v) => {
       const [x, y] = [number(v.x, null), number(v.y, null)];
       const placed = x !== null && y !== null;
+      const due = isDay(v.due) ? v.due : null;
       return {
         id: v.id,
         title: typeof v.title === 'string' ? v.title : '',
-        due: isDay(v.due) ? v.due : null,
+        due,
+        repeat: due === null ? null : sanitizeRepeat(v.repeat),
+        nextId: typeof v.nextId === 'string' ? v.nextId : null,
         doneAt: number(v.doneAt, null),
         position: number(v.position, 0),
         color: COLORS.find((c) => c === v.color) ?? 'yellow',

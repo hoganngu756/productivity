@@ -3,13 +3,13 @@ import type { ListStore } from '../../../lib/listStore';
 import { withEdit } from '../../../lib/sync';
 import { dropExpired, isLive, mergeLive } from '../../../lib/trash';
 import { useSyncedList } from '../../../lib/useSyncedList';
-import { createTodo, insertAfter, moveTodo, type Todo } from '../logic/todo';
+import { createTodo, finishTodo, insertAfter, moveTodo, reopenTodo, type Todo } from '../logic/todo';
 
 export interface TodoData {
   initial: Todo[];
   store: ListStore<Todo>;
 }
-export type TodoPatch = Partial<Pick<Todo, 'title' | 'due' | 'doneAt' | 'color' | 'x' | 'y' | 'z'>>;
+export type TodoPatch = Partial<Pick<Todo, 'title' | 'due' | 'repeat' | 'color' | 'x' | 'y' | 'z'>>;
 /** Where a note is on the board. */
 export type NotePlace = Pick<Todo, 'id' | 'x' | 'y'>;
 
@@ -21,7 +21,7 @@ export function useTodos({ initial, store }: TodoData) {
     const edit = (ids: readonly string[], patch: Partial<Todo>) =>
       change((todos) => todos.map((t) => (ids.includes(t.id) ? withEdit(t, patch) : t)));
     return {
-      add(fields: Partial<Pick<Todo, 'title' | 'color' | 'x' | 'y'>>): Todo {
+      add(fields: Partial<Pick<Todo, 'title' | 'due' | 'color' | 'x' | 'y'>>): Todo {
         const todo = createTodo(fields, latestAll());
         change((todos) => [...todos, todo]);
         return todo;
@@ -32,6 +32,13 @@ export function useTodos({ initial, store }: TodoData) {
         return added;
       },
       update: (id: string, patch: TodoPatch) => edit([id], patch),
+      finish(id: string, today: string): Todo | undefined {
+        const all = finishTodo(latestAll(), id, today);
+        change(() => all);
+        const { nextId } = all.find((t) => t.id === id) ?? {};
+        return all.find((t) => t.id === nextId);
+      },
+      reopen: (id: string) => change((todos) => reopenTodo(todos, id)),
       /** Puts several notes somewhere else on the board. */
       place(places: readonly NotePlace[]) {
         const byId = new Map(places.map(({ id, x, y }) => [id, { x, y }]));
