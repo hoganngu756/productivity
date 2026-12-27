@@ -13,6 +13,8 @@ import type { RichDoc } from '../../lib/richDoc';
 import { PagesContext } from '../../lib/usePages';
 import { Callout } from './callout';
 import { CodeColors } from './codeColors';
+import { Diagram, saveDiagram, type DiagramTarget } from './diagram';
+import { DiagramDialog } from './DiagramDialog';
 import { EditorToolbar } from './EditorToolbar';
 import { Found, showFound } from './found';
 import { fromMarkdown } from './fromMarkdown';
@@ -45,7 +47,7 @@ const formats = (levels: (1 | 2 | 3 | 4 | 5 | 6)[]): AnyExtension[] => [
 ];
 const EXTENSIONS = [...formats([1, 2, 3]), CodeColors, Callout];
 
-const schema = getSchema([...EXTENSIONS, PageLink, MathFormula, Picture]);
+const schema = getSchema([...EXTENSIONS, PageLink, MathFormula, Picture, Diagram]);
 /** One paragraph per line. */
 const plain = (text: string): JSONContent => ({
   type: 'doc',
@@ -121,6 +123,9 @@ export default function RichTextEditor({
   /** The formula being written in the dialog. */
   const [math, setMath] = useState<MathTarget | null>(null);
   const images = useContext(ImagesContext);
+  /** The diagram being drawn in the window. */
+  const [diagram, setDiagram] = useState<DiagramTarget | null>(null);
+  const newDiagram = () => setDiagram({ id: null, pos: editorRef.current!.state.selection.to });
   /** Why the last image couldn't be added. */
   const [problem, setProblem] = useState('');
   const filePicker = useRef<HTMLInputElement>(null);
@@ -162,8 +167,9 @@ export default function RichTextEditor({
     PageLink.configure({ pages, self: page }),
     MathFormula.configure({ onEdit: setMath }),
     Picture.configure({ images }),
+    Diagram.configure({ images, onEdit: setDiagram }),
     PictureFiles.configure({ onFiles: (files, pos) => addFiles(editorRef.current!, files, pos), onProblem: setProblem }),
-    SlashMenu.configure({ onMath: setMath, onImage: pickImages }),
+    SlashMenu.configure({ onMath: setMath, onImage: pickImages, onDiagram: newDiagram }),
     Placeholder.configure({ placeholder }),
   ]);
   const editor = useEditor({
@@ -235,7 +241,7 @@ export default function RichTextEditor({
     <div className="rich-editor-frame">
       <Outline editor={editor} />
       <div className="rich-editor">
-        <EditorToolbar editor={editor} onMath={setMath} onImage={pickImages} />
+        <EditorToolbar editor={editor} onMath={setMath} onImage={pickImages} onDiagram={newDiagram} />
         <input
           ref={filePicker}
           type="file"
@@ -256,6 +262,21 @@ export default function RichTextEditor({
           </p>
         )}
         <EditorContent editor={editor} />
+        {diagram && (
+          <DiagramDialog
+            id={diagram.id}
+            onClose={() => {
+              setDiagram(null);
+              // Later, once the page can be reached again.
+              setTimeout(() => editor.isDestroyed || editor.view.focus());
+            }}
+            onSave={(id, drawing) => {
+              setDiagram(null);
+              saveDiagram(editor, diagram, id, drawing);
+              setTimeout(() => editor.isDestroyed || editor.view.focus());
+            }}
+          />
+        )}
         {math && (
           <MathDialog
             source={math.source}

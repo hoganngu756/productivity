@@ -11,6 +11,7 @@ import { toggleSection } from './section';
 interface Options {
   onMath: (target: MathTarget) => void;
   onImage: () => void;
+  onDiagram: () => void;
 }
 
 interface Item {
@@ -37,7 +38,8 @@ const ITEMS: Item[] = [
   { title: 'Numbered list', words: 'ordered steps', run: (e) => e.chain().focus().toggleOrderedList().run() },
   { title: 'Checklist', words: 'todo to-do tasks', run: (e) => e.chain().focus().toggleTaskList().run() },
   { title: 'Code block', words: 'snippet python', run: (e) => e.chain().focus().setCodeBlock({ language: 'python' }).run() },
-  { title: 'Image', words: 'picture photo screenshot diagram', run: (_e, { onImage }) => onImage() },
+  { title: 'Image', words: 'picture photo screenshot', run: (_e, { onImage }) => onImage() },
+  { title: 'Diagram', words: 'drawing sketch whiteboard architecture tree graph boxes', run: (_e, { onDiagram }) => onDiagram() },
   { title: 'Math', words: 'formula equation latex', run: (e, { onMath }) => onMath(newMath(e)) },
   {
     title: 'Table',
@@ -69,7 +71,7 @@ function search(editor: Editor, query: string): Item[] {
 /** Typing / at the start of a line or after a space offers everything that can be inserted. */
 export const SlashMenu = Extension.create<Options>({
   name: 'slashMenu',
-  addOptions: () => ({ onMath: () => {}, onImage: () => {} }),
+  addOptions: () => ({ onMath: () => {}, onImage: () => {}, onDiagram: () => {} }),
   addProseMirrorPlugins() {
     return [
       Suggestion<Item, Item>({

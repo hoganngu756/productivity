@@ -1,8 +1,23 @@
 # Productivity
 
-A local-only personal productivity app: a Pomodoro timer, a LeetCode tracker and a notes section. There is no backend and there are no accounts; everything is stored in your browser.
+A local-only personal productivity app: a to-do list, a Pomodoro timer, a LeetCode tracker and a notes section. There is no backend and there are no accounts; everything is stored in your browser.
 
-## Run it
+## Install it as an app
+
+Requires Node 20+ and Google Chrome.
+
+```sh
+npm install
+npm run app      # http://localhost:4827
+```
+
+This builds the app and opens it in Chrome. Click the install icon at the right of the address bar, then press Ctrl+C in the terminal. From then on, open **Productivity** from Spotlight or the Dock. It works without the server and without internet, because Chrome keeps a copy of the whole app.
+
+- **To update it** after changing the code, run `npm run app` again and click **Update now** in the app when it appears. Your notes stay.
+- **Your notes** are in the Chrome profile you installed it from. Clearing Chrome's data for this site erases them, so turn on [automatic backups](#backups).
+- **To bring over what you have** at another address, such as `localhost:5173`, use Export backup there and Import backup in the installed app.
+
+## Run it for development
 
 Requires Node 20+.
 
@@ -11,14 +26,14 @@ npm install
 npm run dev      # http://localhost:5173
 ```
 
-The port is fixed because browsers keep saved data separately for each address. If 5173 is already in use, the command stops with an error: close the other copy of the app and run it again.
+The port is fixed because browsers keep saved data separately for each address. This one has its own data, apart from the installed app's, so trying things out can't harm your real notes. If 5173 is already in use, the command stops with an error: close the other copy of the app and run it again.
 
 Other scripts:
 
 ```sh
 npm test         # unit + UI tests (Vitest)
 npm run build    # type-check and build to dist/
-npm run preview  # serve the production build (same port, so stop `npm run dev` first)
+npm run preview  # serve the build at the installed app's address, without opening Chrome
 ```
 
 ## Using the timer
@@ -28,9 +43,19 @@ npm run preview  # serve the production build (same port, so stop `npm run dev` 
 - **Hide the countdown in the tab** (on by default) keeps the browser tab title to just "Focus", "Short break" or "Long break". The settings panel shows a live preview of the tab. The favicon is static and never shows the time.
 - Chime, desktop notification, auto-start for the next session, and a click sound on button presses (on by default) are in Settings. Your browser asks for notification permission the first time you turn notifications on.
 
+## Using the to-do list
+
+One list, under **To-do** (`#/todo`). The app opens here.
+
+- **Add a task** by typing it and pressing Enter. New tasks go on top. Click a task's text to change it.
+- **Due date:** use the calendar at the end of a row. A date that has passed turns red. There are no reminders.
+- **Reorder** by dragging the handle left of a task, or with Move up and Move down in its "..." menu.
+- **Check off** a task and it moves to **Completed**, below the list; uncheck it there to bring it back. **Clear completed** is in the "..." menu at the top.
+- Deleting can be undone with **Undo**, until you delete something else or close the app.
+
 ## Using the LeetCode tracker
 
-Switch views with **Timer / LeetCode / Notes** in the header (or go to `#/leetcode`). The timer keeps running while you're on the tracker, but Space only starts and pauses it on the Timer view.
+Switch views with **To-do / Timer / LeetCode / Notes** in the header (or go to `#/leetcode`). The timer keeps running while you're on the tracker, but Space only starts and pauses it on the Timer view.
 
 - **The list** shows every problem in a table. The ones edited last come first; click a column heading to sort by it instead, and again to reverse. Search looks for every word you type in titles, numbers, tags, notes and approaches.
 - **Add problem** takes a LeetCode link (the title is filled in from it), `1. Two Sum`, or any title. A link or number you already track opens the existing problem.
@@ -44,7 +69,7 @@ Switch views with **Timer / LeetCode / Notes** in the header (or go to `#/leetco
 
 ## Searching everything
 
-Press **⌘K** (Ctrl+K on Windows), or the Search button at the top, from anywhere in the app. It looks through notes, topics and LeetCode problems, including tags, approaches and code. Every word you type has to match somewhere in the title or the text. Use the arrow keys and Enter, or click, to open a result. If the match is in the text, the page opens at that line with the words marked. Before you type, it lists what you edited last.
+Press **⌘K** (Ctrl+K on Windows), or the Search button at the top, from anywhere in the app. It looks through notes, topics, tasks and LeetCode problems, including tags, approaches and code. Every word you type has to match somewhere in the title or the text. Use the arrow keys and Enter, or click, to open a result. If the match is in the text, the page opens at that line with the words marked. Before you type, it lists what you edited last.
 
 ## Using notes
 
@@ -60,6 +85,7 @@ General notes, grouped by topic (`#/notes`). Notes on a single problem stay on t
 - **Link to a note or problem** by typing `@` and part of its title, or with the @ button. The link always shows the current title, and the page it leads to lists it under **Linked from**. Click a link to follow it. Links to something you've deleted are crossed out.
 - **Insert with `/`**: type it on a new line or after a space, then part of a name, such as `/table` or `/h2`, and press Enter.
 - **Images:** paste one, drop it in, or use the image button or `/image`. Drag its right edge to change its size, or click it and pick a size in the toolbar. Drag the image itself to move it. Large photos are shrunk to 2560 pixels, and files over 20 MB aren't taken. An image you remove is deleted for good after a week or more.
+- **Diagrams:** choose the diagram button or type `/diagram` to draw boxes, arrows, labels and freehand lines in a window that covers the page. Save puts the drawing in your note as a picture; click it to change it. Its labels are found by search, and its size changes like an image's. Drawing uses [Excalidraw](https://excalidraw.com), which runs entirely in this app.
 - **Math** adds a formula, typed plainly: `O(n log n)`, `2^n`, `x_1`, `sqrt(n)`, `a <= b`. LaTeX works too. Click a formula to change it, or clear it to remove it.
 - **Callouts** make something stand out in a colored box: type `/key idea`, `/common mistake` or `/good to know`, or `/callout` to see all three. While the cursor is in one, the toolbar can change its kind or take the box away. Press Enter twice to go on below it.
 - **Outline:** a text with three or more headings lists them beside it, or folded above it in a narrow window. Click one to go there.
@@ -76,7 +102,7 @@ Everything is stored in this browser only, and clearing its site data erases it,
 
 **Export backup** and **Import backup** are in the "..." menus of Notes and LeetCode, and in the timer's Settings. All three do the same thing.
 
-- One file holds your notes, topics, templates, images, LeetCode problems, timer settings and focus sessions. The light or dark theme, the running timer and recently deleted items aren't included.
+- One file holds your notes, topics, templates, images, LeetCode problems, tasks, timer settings and focus sessions. The light or dark theme, the running timer and recently deleted items aren't included.
 - Importing adds to what you have. Nothing is deleted, and when both have the same note, topic, template or problem, the more recently edited copy wins. Notes and problems you've deleted since come back if the file has them.
 - Timer settings are only taken from the file if you haven't changed yours. Turn on desktop notifications again yourself, since each browser asks for permission.
 - The separate Notes and LeetCode files from earlier versions can still be imported.
@@ -85,7 +111,7 @@ Everything is stored in this browser only, and clearing its site data erases it,
 
 ```
 src/
-  app/                 App shell and theme (system / light / dark)
+  app/                 App shell and theme (system / light / dark), and the installed app's offline copy and updates
   components/          UI shared by features: dialog, menu, tabs
     richText/          The rich text editor (Tiptap). Use RichTextField wherever notes are written
   lib/                 Shared logic: storage.ts (async key-value StorageAdapter, localStorage today), syncing
@@ -94,6 +120,7 @@ src/
   features/
     leetcode/          Same layout: logic/ (problem model, parsing, filters), services/, hooks/, components/
     notes/             Same layout: topics and rich text notes
+    todo/              Same layout: one list of tasks
     timer/
       logic/           Pure TypeScript: phases, settings, state machine, title. Unit-tested.
       services/        Web Worker ticker, Web Audio chime, notifications, repository
@@ -102,7 +129,7 @@ src/
       index.ts         The feature's public API
 ```
 
-Add new features (tasks, calendar, email) as sibling folders under `src/features/`, with the same layout.
+Add new features (calendar, email) as sibling folders under `src/features/`, with the same layout.
 
 **Switching storage:** every save except images goes through `StorageAdapter` in `src/lib/storage.ts`. To use SQLite or a server instead, write another adapter with the same `get`/`set`/`remove`/`subscribe` methods and export it as `storage`. `set` resolves to `false` when a value couldn't be stored. Images are too big for localStorage, so they are kept in IndexedDB by `src/lib/images.ts`; notes only hold their ids.
 

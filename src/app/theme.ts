@@ -15,6 +15,13 @@ export async function loadTheme(): Promise<ThemePreference> {
 export function applyTheme(theme: ThemePreference) {
   if (theme === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
+  colorTitleBar();
+}
+
+/** The installed app's title bar goes with the page. */
+function colorTitleBar() {
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
 }
 
 export function useTheme(initial: ThemePreference) {
@@ -22,6 +29,10 @@ export function useTheme(initial: ThemePreference) {
   useEffect(() => {
     applyTheme(theme);
     void storage.set(KEY, theme);
+    if (theme !== 'system') return;
+    const dark = window.matchMedia?.('(prefers-color-scheme: dark)');
+    dark?.addEventListener('change', colorTitleBar);
+    return () => dark?.removeEventListener('change', colorTitleBar);
   }, [theme]);
   return [theme, setTheme] as const;
 }

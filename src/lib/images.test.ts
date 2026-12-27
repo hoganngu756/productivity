@@ -6,8 +6,8 @@ const png = () => new Blob(['x'], { type: 'image/png' });
 
 it('finds the images in a document, however deep', () => {
   const picture = (id: unknown) => ({ type: 'picture', attrs: { id } });
-  const doc = { type: 'doc', content: [picture('a'), { type: 'blockquote', content: [picture('b'), picture('a')] }, picture(7), null] };
-  expect(imagesIn(doc as RichDoc)).toEqual(['a', 'b']);
+  const doc = { type: 'doc', content: [picture('a'), { type: 'blockquote', content: [picture('b'), picture('a')] }, picture(7), null, { type: 'diagram', attrs: { id: 'd' } }] };
+  expect(imagesIn(doc as RichDoc)).toEqual(['a', 'b', 'd']);
   expect(imagesIn(null)).toEqual([]);
 });
 

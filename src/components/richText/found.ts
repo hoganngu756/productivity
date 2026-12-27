@@ -1,5 +1,5 @@
 import { Extension, getTextBetween, getTextSerializersFromSchema, type Editor } from '@tiptap/core';
-import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { findWords, untilNextAction } from '../../lib/jump';
 import { bestLine } from '../../lib/search';
@@ -22,6 +22,24 @@ export const Found = Extension.create({
   ],
 });
 
+/** Clears the marks when you do something. */
+const clearLater = (editor: Editor) =>
+  untilNextAction(() => {
+    if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(key, DecorationSet.empty));
+  });
+
+/** For a diagram, whose labels are part of a picture. */
+function showBlock(editor: Editor, pos: number) {
+  const { view } = editor;
+  unfold(view, pos);
+  const { doc, tr } = view.state;
+  const marks = DecorationSet.create(doc, [Decoration.node(pos, pos + 1, { class: 'found-block' })]);
+  view.dispatch(tr.setMeta(key, marks).setSelection(NodeSelection.create(doc, pos)).setMeta('addToHistory', false));
+  const el = view.nodeDOM(pos);
+  if (el instanceof HTMLElement) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - window.innerHeight / 4);
+  clearLater(editor);
+}
+
 /** Scrolls to the line with the most of `words`, and marks them there until you do something. */
 export function showFound(editor: Editor, words: string[]) {
   const { state, view } = editor;
@@ -29,7 +47,7 @@ export function showFound(editor: Editor, words: string[]) {
   // The same lines that search looks at.
   const lines: { text: string; pos: number; start: number }[] = [];
   state.doc.descendants((node, pos) => {
-    if (!node.isTextblock) return true;
+    if (!node.isTextblock && !node.isAtom) return true;
     const whole = { from: pos, to: pos + node.nodeSize };
     // As shown: math and links are one character long in the document, but have text of their own.
     const shown = getTextBetween(state.doc, whole, { textSerializers }).split('\n');
@@ -46,6 +64,7 @@ export function showFound(editor: Editor, words: string[]) {
   if (!line) return;
 
   const block = state.doc.nodeAt(line.pos)!;
+  if (block.isAtom) return showBlock(editor, line.pos);
   const text = block
     .textBetween(line.start - line.pos - 1, block.content.size, undefined, (leaf) => (leaf.type.name === 'hardBreak' ? '\n' : '\ufffc'))
     .split('\n')[0];
@@ -62,7 +81,5 @@ export function showFound(editor: Editor, words: string[]) {
   );
   // A third of the way down, clear of the toolbar.
   window.scrollTo(0, view.coordsAtPos(at).top + window.scrollY - window.innerHeight / 3);
-  untilNextAction(() => {
-    if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(key, DecorationSet.empty));
-  });
+  clearLater(editor);
 }

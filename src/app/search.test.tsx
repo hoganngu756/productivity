@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createLeetCodeRepository } from '../features/leetcode';
 import { createNotesRepository } from '../features/notes';
 import { createTimerRepository } from '../features/timer';
+import { createTodoStore } from '../features/todo';
 import { createImageStore, createMemoryRecords } from '../lib/images';
 import { memoryRecords } from '../lib/records';
 import { createMemoryAdapter } from '../lib/storage';
@@ -25,13 +26,16 @@ async function start() {
   ]);
   const timer = createTimerRepository(storage);
   const leetcode = createLeetCodeRepository(storage);
+  await storage.set('todo.todos', [{ id: 't', title: 'Renew passport', position: 0, createdAt: 1, updatedAt: 99 }]);
   const notes = createNotesRepository(storage);
+  const todos = createTodoStore(storage);
   render(
     <App
       initialTheme="light"
       timer={{ initial: await timer.load(), repository: timer }}
       leetcode={{ initial: await leetcode.load(), repository: leetcode }}
       notes={{ initial: await notes.load(), repository: notes }}
+      todos={{ initial: (await todos.load()) ?? [], store: todos }}
       images={createImageStore(createMemoryRecords())}
       backupFolder={memoryRecords()}
     />,
@@ -111,4 +115,14 @@ it('stays closed while another dialog is open', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Add problem' }));
   openWithKeys();
   expect(screen.queryByRole('combobox', { name: 'Search everything' })).toBeNull();
+});
+
+it('finds tasks, but leaves them out of what was edited last', async () => {
+  await start();
+  openWithKeys();
+  expect(options().join()).not.toContain('passport');
+  type('passport');
+  expect(options()).toEqual(['Renew passportTask']);
+  fireEvent.keyDown(box(), { key: 'Enter' });
+  await waitFor(() => expect(window.location.hash).toBe('#/todo/t'));
 });

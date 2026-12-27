@@ -2,6 +2,7 @@ import { useMemo, type RefObject } from 'react';
 import type { ProblemsData } from '../features/leetcode';
 import type { NotesState } from '../features/notes';
 import { DEFAULT_SETTINGS, mergeSessions, type TimerHandle } from '../features/timer';
+import type { TodosState } from '../features/todo';
 import { backupFileName, mergeItems } from '../lib/backup';
 import { download } from '../lib/download';
 import type { ImageStore } from '../lib/images';
@@ -16,6 +17,7 @@ const sentence = (parts: string[]) =>
 interface Sources {
   notes: Pick<NotesState, 'latest' | 'actions'>;
   leetcode: Pick<ProblemsData, 'latest' | 'actions'>;
+  todos: Pick<TodosState, 'latest' | 'actions'>;
   timer: RefObject<TimerHandle>;
   images: ImageStore;
   /** Called when a backup file was handed to the browser. */
@@ -23,12 +25,14 @@ interface Sources {
 }
 
 /** One backup file for the whole app. */
-export function useBackups({ notes, leetcode, timer, images, onExported }: Sources) {
+export function useBackups({ notes, leetcode, todos, timer, images, onExported }: Sources) {
   const { latest: latestNotes, actions: noteActions } = notes;
   const { latest: latestProblems, actions: problemActions } = leetcode;
 
+  const { latest: latestTodos, actions: todoActions } = todos;
+
   return useMemo(() => {
-    const latest = () => ({ ...latestNotes(), problems: latestProblems(), ...timer.current!.latest() });
+    const latest = () => ({ ...latestNotes(), problems: latestProblems(), todos: latestTodos(), ...timer.current!.latest() });
 
     const collect = async () => {
       const data = latest();
@@ -58,6 +62,7 @@ export function useBackups({ notes, leetcode, timer, images, onExported }: Sourc
         const contents = counts([
           [data.notes.length, 'note'],
           [data.problems.length, 'problem'],
+          [data.todos.length, 'task'],
           [blobs.size, 'image'],
           [data.sessions.length, 'timer session'],
         ]);
@@ -76,6 +81,7 @@ export function useBackups({ notes, leetcode, timer, images, onExported }: Sourc
         const allNotes = mergeItems(mine.notes, theirs.notes);
         const templates = mergeItems(mine.templates, theirs.templates);
         const problems = mergeItems(mine.problems, theirs.problems);
+        const tasks = mergeItems(mine.todos, theirs.todos);
         const sessions = mergeSessions(mine.sessions, theirs.sessions);
         // Settings have no edit time to compare, so yours stay unless you never changed them.
         const untouched = JSON.stringify(mine.settings) === JSON.stringify(DEFAULT_SETTINGS);
@@ -94,10 +100,11 @@ export function useBackups({ notes, leetcode, timer, images, onExported }: Sourc
           [topics.added, 'topic'],
           [templates.added, 'template'],
           [problems.added, 'problem'],
+          [tasks.added, 'task'],
           [missing.length, 'image'],
           [sessions.added, 'timer session'],
         ]);
-        const replaced = allNotes.updated + topics.updated + templates.updated + problems.updated;
+        const replaced = allNotes.updated + topics.updated + templates.updated + problems.updated + tasks.updated;
         const summary = [
           added.length > 0 && `${sentence(added)} added`,
           replaced > 0 && `${replaced} replaced by a newer copy`,
@@ -113,6 +120,7 @@ export function useBackups({ notes, leetcode, timer, images, onExported }: Sourc
         for (const [id, blob] of missing) if (!(await images.put(id, blob))) failed += 1;
         noteActions.merge(theirs.topics, theirs.notes, theirs.templates);
         problemActions.merge(theirs.problems);
+        todoActions.merge(theirs.todos);
         timer.current!.restore(theirs.sessions, newSettings ? settings : null);
         const full =
           failed > 0
@@ -121,5 +129,5 @@ export function useBackups({ notes, leetcode, timer, images, onExported }: Sourc
         return `Imported: ${summary}.${skipped}${full}`;
       },
     };
-  }, [latestNotes, noteActions, latestProblems, problemActions, timer, images, onExported]);
+  }, [latestNotes, noteActions, latestProblems, problemActions, latestTodos, todoActions, timer, images, onExported]);
 }

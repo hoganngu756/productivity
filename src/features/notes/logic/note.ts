@@ -1,8 +1,8 @@
 import { newId } from '../../../lib/id';
+import { moveInOrder } from '../../../lib/order';
 import { linksIn, type Page } from '../../../lib/pages';
 import { sanitizeDoc, type RichDoc } from '../../../lib/richDoc';
 import { hasWords, searchWords } from '../../../lib/search';
-import { withEdit } from '../../../lib/sync';
 import { isLive, type Deletable } from '../../../lib/trash';
 
 export interface Topic extends Deletable {
@@ -69,19 +69,8 @@ export const sortTopics = (topics: readonly Topic[]) =>
   [...topics].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 
 /** `topics` with the one at place `from` moved to place `to`, counting in sorted order. */
-export function moveTopic(topics: readonly Topic[], from: number, to: number): Topic[] {
-  const order = sortTopics(topics);
-  const [moved] = order.splice(from, 1);
-  order.splice(to, 0, moved);
-  const before = order[to - 1]?.position ?? order[to + 1].position - 2;
-  const after = order[to + 1]?.position ?? before + 2;
-  const position = (before + after) / 2;
-  if (before < position && position < after) {
-    return order.map((t) => (t === moved ? withEdit(t, { position }) : t));
-  }
-  // No room left between the two: number them all afresh.
-  return order.map((t, i) => (t.position === i ? t : withEdit(t, { position: i })));
-}
+export const moveTopic = (topics: readonly Topic[], from: number, to: number): Topic[] =>
+  moveInOrder(sortTopics(topics), from, to);
 
 /** Whether a note was deleted because its topic was, rather than on its own. */
 export const deletedWith = (topic: Topic, note: Note) =>

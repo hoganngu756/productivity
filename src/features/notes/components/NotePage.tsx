@@ -37,6 +37,9 @@ export function NotePage({ note, topics, templates, back, saved, onChange, onSav
     <article ref={root} className="note">
       <div className="note__bar">
         <BackLink href={back.href}>{back.label}</BackLink>
+        <p className="page__saved">
+          {saved ? 'Saved' : 'Not saved'}, last edited {formatEdited(note.updatedAt, now)}
+        </p>
         <Menu
           label="Note options"
           items={[
@@ -112,10 +115,6 @@ export function NotePage({ note, topics, templates, back, saved, onChange, onSav
       />
 
       <LinkedFrom page={page} />
-
-      <p className="page__saved">
-        {saved ? 'Saved' : 'Not saved'}, last edited {formatEdited(note.updatedAt, now)}
-      </p>
     </article>
   );
 }

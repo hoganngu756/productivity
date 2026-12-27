@@ -622,6 +622,7 @@ textarea {
 /* ---------- Wide views ---------- */
 
 .app[data-view='leetcode'] .app__main,
+.app[data-view='todo'] .app__main,
 .app[data-view='notes'] .app__main {
   max-width: 1080px;
 }
@@ -2403,6 +2404,65 @@ textarea {
   opacity: 1;
 }
 
+.rich-text .picture img[title] {
+  cursor: pointer;
+  filter: var(--drawing-filter);
+}
+
+.rich-text .found-block {
+  outline: 3px solid var(--found);
+  outline-offset: 4px;
+}
+
+/* ----- Drawing a diagram ----- */
+
+.diagram-dialog {
+  --accent: var(--focus);
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  outline: none;
+}
+
+.diagram-dialog__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.diagram-dialog__bar h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.diagram-dialog__problem,
+.diagram-dialog__loading {
+  margin: 0;
+  padding: 12px 16px;
+}
+
+.diagram-dialog__problem {
+  border-bottom: 1px solid var(--border);
+  color: var(--hard);
+}
+
+.diagram-dialog__canvas {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Its library of shapes comes from another website. */
+.diagram-dialog .excalidraw .sidebar-trigger {
+  display: none;
+}
+
 .rich-text .picture__missing {
   margin: 0;
   padding: 16px;
@@ -2495,6 +2555,351 @@ textarea {
   }
 }
 
+/* ----- To-do list ----- */
+
+.page.todos {
+  max-width: 680px;
+}
+
+.todos__add {
+  display: flex;
+  gap: 8px;
+}
+
+.todos__add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.todos__notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.todos__notice > span {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+
+.todos__notice .link-button {
+  padding: 0;
+  color: var(--text);
+}
+
+.todos__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todo {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.todo.found-block {
+  border-radius: 6px;
+  outline: 3px solid var(--found);
+}
+
+.todo[data-dragging] {
+  opacity: 0.5;
+}
+
+/* Where a dragged task would land. */
+.todo[data-drop='before'] {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.todo[data-drop='after'] {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+/* In the margin, so the boxes line up with the rest of the page. */
+.todo__handle {
+  position: absolute;
+  left: -24px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 36px;
+  color: var(--muted);
+  cursor: grab;
+  opacity: 0;
+}
+
+.todo:hover > .todo__handle {
+  opacity: 1;
+}
+
+.page .todo > input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 9px 6px 9px 2px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* As the title of a note: the field and a hidden copy of its text share one cell. */
+.todo__title {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.page .todo__title textarea,
+.todo__title::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px;
+  border: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.page .todo__title textarea {
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+}
+
+.todo__title::after {
+  content: attr(data-value) ' ';
+  visibility: hidden;
+}
+
+.todo[data-done] textarea {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* The date field lies on top of it, unseen, and takes the clicks. */
+.todo__due {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.todo__due:not([data-set]) {
+  opacity: 0;
+}
+
+.todo:hover .todo__due,
+.todo:focus-within .todo__due {
+  opacity: 1;
+}
+
+.todo__due:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.todo__due:focus-within {
+  outline: 2px solid var(--accent);
+}
+
+.todo__due[data-overdue] {
+  color: var(--hard);
+  font-weight: 500;
+}
+
+.todo__due svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.page .todo__due input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.todo .button--icon {
+  width: 36px;
+  min-height: 36px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.todo .button--icon:hover,
+.todo .button--icon[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.todos__done summary {
+  width: fit-content;
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+/* Nothing to hover with: the date is always there, and tasks are moved from their menu. */
+@media (hover: none) {
+  .todo__due:not([data-set]) {
+    opacity: 1;
+  }
+
+  .todo__handle {
+    display: none;
+  }
+}
+
+/* ----- A note, as a document ----- */
+/* The whole window is the sheet: no box around the text, which runs down the middle and scrolls with the page. */
+
+:where(html, body):has(.app[data-view='notes'] .note) {
+  background: var(--surface);
+}
+
+.app[data-view='notes']:has(.note) .app__main {
+  max-width: none;
+  padding: 8px 0 0;
+}
+
+.page[data-width='reading']:has(> .note) {
+  width: 100%;
+  max-width: none;
+}
+
+.note {
+  /* At the sides of the text. */
+  --gutter: max(16px, calc(50% - 410px));
+  position: relative;
+}
+
+/* The toolbar goes above the title and stays in view for the whole page, so its boxes give way to the page's. */
+.note :where(.rich-editor-frame, .rich-editor) {
+  display: contents;
+}
+
+.note__bar,
+.note__head,
+.note .template-choice,
+.note .outline:not(.outline--beside),
+.note .rich-editor__loading,
+.note .rich-editor__plain,
+.note .linked-from,
+.note > .page__notice {
+  margin-inline: var(--gutter);
+}
+
+.note__bar {
+  gap: 8px 16px;
+}
+
+.note__bar .page__saved {
+  margin-left: auto;
+  text-align: right;
+}
+
+.note .toolbar {
+  order: 1;
+  padding: 6px var(--gutter);
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.note .rich-editor__problem {
+  order: 2;
+  padding-inline: var(--gutter);
+}
+
+.note__head {
+  order: 3;
+  margin-block: 24px 8px;
+}
+
+.note .template-choice {
+  order: 4;
+}
+
+.note .outline:not(.outline--beside) {
+  order: 5;
+  margin-bottom: 0;
+}
+
+.note :where(.rich-editor__loading, .rich-editor__plain, .page__notice, .rich-editor > :has(> .rich-editor__text)) {
+  order: 6;
+}
+
+.note .linked-from {
+  order: 7;
+  padding-bottom: 48px;
+}
+
+.note .title-field textarea,
+.note .title-field::after {
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Like the text, the cursor shows that you're in it. */
+.note .title-field textarea:focus {
+  outline: none;
+}
+
+.note .rich-editor__text {
+  /* Fills the window, so clicking anywhere under the text goes on writing. */
+  min-height: 65vh;
+  padding: 0 var(--gutter) 96px;
+  font-size: 1.0625rem;
+}
+
+/* Beside the text, below the toolbar. Over the margin, which belongs to the text. */
+.note .outline--beside {
+  z-index: 1;
+  top: 136px;
+  left: calc(50% + 410px + 24px);
+}
+
+.note .outline--beside > div {
+  top: 72px;
+  max-height: calc(100vh - 96px);
+}
+
+@media (max-width: 720px) {
+  .note__head {
+    margin-top: 8px;
+  }
+
+  .note .title-field textarea,
+  .note .title-field::after {
+    font-size: 1.75rem;
+  }
+}
+
 /* ---------- Tab preview ---------- */
 
 .tab-preview {
@@ -2545,7 +2950,7 @@ textarea {
   background: var(--surface);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 660px) {
   /* Too narrow for three columns: wrap, with the theme switch on its own row. */
   .app__header {
     display: flex;
@@ -2564,7 +2969,7 @@ textarea {
 }
 
 /* Room for the icon only beside the view switch. */
-@media (min-width: 601px) and (max-width: 940px) {
+@media (min-width: 661px) and (max-width: 940px) {
   .search-button :where(span, kbd) {
     display: none;
   }

@@ -1,11 +1,27 @@
 import type { Editor } from '@tiptap/core';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RichDoc } from '../../lib/richDoc';
 import { ImagesContext, createImageStore, createMemoryRecords } from '../../lib/images';
 import { prepareImage } from '../../lib/prepareImage';
 import RichTextEditor from './RichTextEditor';
 
+// So does drawing. This stands in for the canvas; `drawing` is what's on it.
+const drawing = vi.hoisted(() => ({ from: null as Blob | null, dirty: false, text: 'API, Database', empty: false }));
+vi.mock('./DiagramCanvas', () => ({
+  default: ({ from, onReady }: { from: Blob | null; onReady: (canvas: unknown) => void }) => {
+    useEffect(() => {
+      drawing.from = from;
+      onReady({
+        isChanged: () => drawing.dirty,
+        save: async () =>
+          drawing.empty ? null : { blob: new Blob(['drawn'], { type: 'image/png' }), width: 300, height: 200, text: drawing.text },
+      });
+    }, []);
+    return <div>canvas</div>;
+  },
+}));
 // Reading pictures takes a real browser.
 vi.mock('../../lib/prepareImage', () => ({ prepareImage: vi.fn() }));
 
@@ -397,6 +413,97 @@ describe('RichTextEditor', () => {
       const doc = { type: 'doc', content: [{ type: 'picture', attrs: { id: 'nope' } }, { type: 'paragraph' }] };
       const { box } = open('', doc as unknown as RichDoc);
       await waitFor(() => expect(box.textContent).toMatch(/image isn’t in this browser/));
+    });
+  });
+
+  describe('diagrams', () => {
+    async function openWith(doc: unknown = null, set?: () => Promise<void>) {
+      Object.assign(drawing, { from: null, dirty: false, text: 'API, Database', empty: false });
+      const records = createMemoryRecords();
+      await records.set('old', { blob: new Blob(['old drawing'], { type: 'image/png' }) });
+      const images = createImageStore(set ? { ...records, set } : records);
+      const onChange = vi.fn();
+      render(
+        <ImagesContext.Provider value={images}>
+          <RichTextEditor label="Note" text="" doc={doc as RichDoc | null} onChange={onChange} />
+        </ImagesContext.Provider>,
+      );
+      const box = screen.getByRole('textbox', { name: 'Note' });
+      const { editor } = box as unknown as { editor: Editor };
+      return { images, box, editor, onChange, nodes: () => editor.getJSON().content! };
+    }
+    const SAVED = {
+      type: 'doc',
+      content: [{ type: 'diagram', attrs: { id: 'old', text: 'Cache', width: 50 } }, { type: 'paragraph' }],
+    };
+    const dialog = () => screen.queryByRole('dialog', { name: 'Diagram' });
+    const ready = async (name: string) => {
+      const button = await screen.findByRole('button', { name });
+      await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+      await act(async () => void fireEvent.click(button));
+    };
+
+    it('draws a new one into the text, found by its labels', async () => {
+      const { images, box, nodes, onChange } = await openWith();
+      click('Diagram');
+      expect(dialog()).toBeTruthy();
+      await ready('Save');
+      await waitFor(() => expect(dialog()).toBeNull());
+      expect(nodes().map((n) => n.type)).toEqual(['diagram', 'paragraph']);
+      const { id, ...attrs } = nodes()[0].attrs!;
+      expect(attrs).toMatchObject({ text: 'API, Database', naturalWidth: 300, naturalHeight: 200 });
+      expect(await images.get(id)).toBeTruthy();
+      expect(within(box).getByRole('img', { name: 'Diagram: API, Database' })).toBeTruthy();
+      expect(onChange.mock.lastCall![0].text).toBe('API, Database');
+    });
+
+    it('opens one with a click, and keeps its size but not its old picture', async () => {
+      const { images, box, editor, nodes } = await openWith(SAVED);
+      const img = within(box).getByRole('img', { name: 'Diagram: Cache' });
+      await waitFor(() => expect(img.getAttribute('src')).toBeTruthy());
+      fireEvent.click(img);
+      await waitFor(() => expect(drawing.from).toBeTruthy());
+      await ready('Save');
+      await waitFor(() => expect(dialog()).toBeNull());
+      expect(nodes()[0].attrs).toMatchObject({ text: 'API, Database', width: 50 });
+      expect(nodes()[0].attrs!.id).not.toBe('old');
+      // For undo.
+      expect(await images.get('old')).toBeTruthy();
+      act(() => void editor.commands.undo());
+      expect(nodes()[0].attrs!.id).toBe('old');
+    });
+
+    it('asks before throwing a drawing away, and removes one that was emptied', async () => {
+      const { box, nodes, onChange } = await openWith(SAVED);
+      const openIt = async () => {
+        const img = within(box).getByRole('img');
+        await waitFor(() => expect(img.getAttribute('src')).toBeTruthy());
+        fireEvent.click(img);
+        await waitFor(() => expect(drawing.from).toBeTruthy());
+      };
+      await openIt();
+      drawing.dirty = true;
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      click('Cancel');
+      expect(dialog()).toBeTruthy();
+      confirm.mockReturnValue(true);
+      click('Cancel');
+      expect(dialog()).toBeNull();
+      expect(onChange).not.toHaveBeenCalled();
+      confirm.mockRestore();
+      await openIt();
+      drawing.empty = true;
+      await ready('Save');
+      await waitFor(() => expect(nodes().map((n) => n.type)).toEqual(['paragraph']));
+    });
+
+    it('stays open when it can’t be stored', async () => {
+      const { onChange } = await openWith(null, () => Promise.reject(new Error('full')));
+      click('Diagram');
+      await ready('Save');
+      expect((await screen.findByRole('alert')).textContent).toMatch(/storage/);
+      expect(dialog()).toBeTruthy();
+      expect(onChange).not.toHaveBeenCalled();
     });
   });
 

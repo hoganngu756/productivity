@@ -20,7 +20,7 @@ const focusPage = () =>
     document.querySelector<HTMLElement>('main > :not([hidden]) h1')?.focus({ preventScroll: true });
   });
 
-/** Finds notes, problems and topics by their title or anything written in them. Focus stays in the text field. */
+/** Finds notes, problems, topics and tasks by their title or anything written in them. Focus stays in the text field. */
 export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
@@ -74,7 +74,7 @@ export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onC
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="go"
-            placeholder="Search notes, problems and code"
+            placeholder="Search notes, tasks, problems and code"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);

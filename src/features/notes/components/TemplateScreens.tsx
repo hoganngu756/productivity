@@ -63,6 +63,10 @@ export function TemplatePage({ template, topics, saved, onChange, onDelete }: Pa
     <article ref={root} className="note">
       <div className="note__bar">
         <BackLink href={TEMPLATES_HREF}>Templates</BackLink>
+        <p className="page__saved">
+          {saved ? 'Saved' : 'Not saved'}
+          {template.updatedAt > 0 && `, last edited ${formatEdited(template.updatedAt, now)}`}
+        </p>
         <Menu
           label="Template options"
           items={[
@@ -106,10 +110,6 @@ export function TemplatePage({ template, topics, saved, onChange, onDelete }: Pa
         oldFormat="markdown"
         onChange={({ text, doc }) => onChange({ body: text, doc })}
       />
-      <p className="page__saved">
-        {saved ? 'Saved' : 'Not saved'}
-        {template.updatedAt > 0 && `, last edited ${formatEdited(template.updatedAt, now)}`}
-      </p>
     </article>
   );
 }

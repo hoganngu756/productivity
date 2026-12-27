@@ -52,6 +52,7 @@ const ICONS = {
       <circle cx="12.8" cy="7.6" r="1.1" />
     </>,
   ),
+  diagram: icon(<path d="M2.5 3.5h6v5h-6zM11.5 11.5h6v5h-6zM5.5 8.5V14h6M9.5 12l2 2-2 2" />),
   math: icon(<path d="M2.5 11h2l2.5 5L10 4h7.5M11.5 9l5 6M16.5 9l-5 6" />),
   table: icon(<path d="M3 4h14v12H3zM3 8.5h14M3 12.2h14M10 4v12" />),
 };
@@ -63,10 +64,11 @@ interface Props {
   editor: Editor;
   onMath: (target: MathTarget) => void;
   onImage: () => void;
+  onDiagram: () => void;
 }
 
 /** Formatting for the text the cursor is in. Links, code, tables, callouts and images show their own controls while you're on one. */
-export function EditorToolbar({ editor, onMath, onImage }: Props) {
+export function EditorToolbar({ editor, onMath, onImage, onDiagram }: Props) {
   const [linking, setLinking] = useState(false);
   const on = useEditorState({
     editor,
@@ -172,6 +174,7 @@ export function EditorToolbar({ editor, onMath, onImage }: Props) {
             on.code ? run().setParagraph().run() : run().setCodeBlock({ language: 'python' }).run(),
           )}
           {button('Image', undefined, ICONS.image, onImage)}
+          {button('Diagram', undefined, ICONS.diagram, onDiagram)}
           {button('Math', undefined, ICONS.math, () => onMath(newMath(editor)), { disabled: textOnly })}
           {button('Collapsible section', on.section, ICONS.section, () => toggleSection(editor), {
             disabled: inList && !on.section,

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { problemEntries, type Problem } from '../features/leetcode';
 import { noteEntries, type Note, type Topic } from '../features/notes';
+import { todoEntries, type Todo } from '../features/todo';
 import { SearchDialog } from './SearchDialog';
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -9,6 +10,7 @@ interface Props {
   topics: Topic[];
   notes: Note[];
   problems: Problem[];
+  todos: Todo[];
 }
 
 /** Opens the search from the header, or with ⌘K (Ctrl+K elsewhere) from anywhere. */
@@ -23,7 +25,7 @@ export function SearchButton(props: Props) {
       e.preventDefault();
       if (e.repeat) return;
       if (open) setOpen(false);
-      else if (!document.querySelector('dialog[open]')) setOpen(true);
+      else if (!document.querySelector('dialog[open], [aria-modal="true"]')) setOpen(true);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -45,7 +47,10 @@ export function SearchButton(props: Props) {
 }
 
 /** Collects what can be found only while the search is open. */
-function OpenSearch({ topics, notes, problems, onClose }: Props & { onClose: () => void }) {
-  const entries = useMemo(() => [...noteEntries(notes, topics), ...problemEntries(problems)], [topics, notes, problems]);
+function OpenSearch({ topics, notes, problems, todos, onClose }: Props & { onClose: () => void }) {
+  const entries = useMemo(
+    () => [...noteEntries(notes, topics), ...problemEntries(problems), ...todoEntries(todos)],
+    [topics, notes, problems, todos],
+  );
   return <SearchDialog entries={entries} onClose={onClose} />;
 }

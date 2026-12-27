@@ -73,7 +73,7 @@ export function imagesIn(doc: RichDoc | null): string[] {
   const visit = (value: unknown) => {
     if (typeof value !== 'object' || value === null) return;
     const { type, attrs, content } = value as { type?: unknown; attrs?: { id?: unknown }; content?: unknown };
-    if (type === 'picture' && typeof attrs?.id === 'string') found.add(attrs.id);
+    if ((type === 'picture' || type === 'diagram') && typeof attrs?.id === 'string') found.add(attrs.id);
     if (Array.isArray(content)) content.forEach(visit);
   };
   visit(doc);

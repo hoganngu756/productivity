@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createLeetCodeRepository } from '../features/leetcode';
 import { createNotesRepository } from '../features/notes';
 import { createTimerRepository } from '../features/timer';
+import { createTodoStore } from '../features/todo';
 import { download } from '../lib/download';
 import { createImageStore, createMemoryRecords } from '../lib/images';
 import { memoryRecords } from '../lib/records';
@@ -39,12 +40,14 @@ async function start(data: Record<string, unknown> = {}, pictures: Record<string
   const timer = createTimerRepository(storage);
   const leetcode = createLeetCodeRepository(storage);
   const notes = createNotesRepository(storage);
+  const todos = createTodoStore(storage);
   render(
     <App
       initialTheme="light"
       timer={{ initial: await timer.load(), repository: timer }}
       leetcode={{ initial: await leetcode.load(), repository: leetcode }}
       notes={{ initial: await notes.load(), repository: notes }}
+      todos={{ initial: (await todos.load()) ?? [], store: todos }}
       images={images}
       backupFolder={memoryRecords()}
     />,
@@ -52,7 +55,7 @@ async function start(data: Record<string, unknown> = {}, pictures: Record<string
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   const load = async () => {
     await act(() => new Promise((r) => setTimeout(r, 10)));
-    return { ...(await notes.load()), ...(await leetcode.load()), ...(await timer.load()) };
+    return { ...(await notes.load()), ...(await leetcode.load()), ...(await timer.load()), todos: await todos.load() };
   };
   return { images, load };
 }
@@ -239,4 +242,17 @@ it('reminds you to export where the browser can’t save to a folder', async () 
   await start(FULL);
   await act(() => new Promise((r) => setTimeout(r, 20)));
   expect(screen.queryByRole('region', { name: 'Backups' })).toBeNull();
+});
+
+it('backs up tasks, without the deleted ones, and brings them back', async () => {
+  const task = { id: 't', title: 'Email Sam', due: '2026-12-31', doneAt: null, position: 0, deletedAt: null, createdAt: 1, updatedAt: 5 };
+  await start({ 'todo.todos': [task, { ...task, id: 'gone', deletedAt: Date.now() }] });
+  const file = await exported();
+  expect(JSON.parse(file).todos).toEqual([task]);
+  expect(await screen.findByText(/1 task\b/)).toBeTruthy();
+  cleanup();
+  const { load } = await start();
+  fireEvent.change(screen.getByLabelText('Backup file'), { target: { files: [new File([file], 'b.json')] } });
+  expect(await screen.findByText('Imported: 1 task added.')).toBeTruthy();
+  expect((await load()).todos).toEqual([task]);
 });

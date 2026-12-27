@@ -29,6 +29,8 @@
   --field-border: #958b7e;
   /* Behind words that a search found. */
   --found: #f9dc93;
+  /* Diagrams are drawn for a light page; this is how Excalidraw shows them on a dark one. */
+  --drawing-filter: none;
   --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Solution highlighting: at least 4.5:1 against --surface. */
@@ -61,6 +63,7 @@
     --hard: #e27a62;
     --field-border: #766e62;
     --found: #6a5220;
+  --drawing-filter: invert(93%) hue-rotate(180deg);
 
     /* Solution highlighting: at least 4.5:1 against --surface. */
     --code-keyword: #e28a74;
@@ -92,6 +95,7 @@
   --hard: #e27a62;
   --field-border: #766e62;
   --found: #6a5220;
+  --drawing-filter: invert(93%) hue-rotate(180deg);
 
   /* Solution highlighting: at least 4.5:1 against --surface. */
   --code-keyword: #e28a74;

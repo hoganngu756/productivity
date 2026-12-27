@@ -1,0 +1,8 @@
+{
+  "name": "@excalidraw/mermaid-to-excalidraw",
+  "version": "0.0.0-stub",
+  "description": "Stands in for Excalidraw's Mermaid importer, which this app doesn't use: it is large, and some of what it needs has known security problems.",
+  "private": true,
+  "type": "module",
+  "main": "index.js"
+}

@@ -2,10 +2,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { usedImages } from './app/backup';
+import { createAppUpdate } from './app/appUpdate';
 import { applyTheme, loadTheme } from './app/theme';
 import { createLeetCodeRepository } from './features/leetcode';
 import { createNotesRepository } from './features/notes';
 import { createTimerRepository } from './features/timer';
+import { createTodoStore } from './features/todo';
 import { createImageStore, createIndexedDbRecords } from './lib/images';
 import { indexedDbRecords } from './lib/records';
 import { startScrollMemory } from './lib/scrollMemory';
@@ -17,15 +19,22 @@ async function bootstrap() {
   const repository = createTimerRepository(storage);
   const leetcodeRepository = createLeetCodeRepository(storage);
   const notesRepository = createNotesRepository(storage);
+  const todos = createTodoStore(storage);
   const images = createImageStore(createIndexedDbRecords());
-  const [initialTheme, initial, leetcodeInitial, notesInitial] = await Promise.all([
+  const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial] = await Promise.all([
     loadTheme(),
     repository.load(),
     leetcodeRepository.load(),
     notesRepository.load(),
+    todos.load(),
   ]);
   applyTheme(initialTheme);
   startScrollMemory();
+
+  // In development it would keep showing old code.
+  const update = createAppUpdate(import.meta.env.PROD ? navigator.serviceWorker : undefined, () => location.reload());
+  // Asks the browser not to clear the notes when the disk is full.
+  if (import.meta.env.PROD) void navigator.storage?.persist?.();
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
@@ -34,8 +43,10 @@ async function bootstrap() {
         timer={{ initial, repository }}
         leetcode={{ initial: leetcodeInitial, repository: leetcodeRepository }}
         notes={{ initial: notesInitial, repository: notesRepository }}
+        todos={{ initial: todosInitial ?? [], store: todos }}
         images={images}
         backupFolder={indexedDbRecords('productivity-backups', 'folders')}
+        update={update}
       />
     </StrictMode>,
   );
