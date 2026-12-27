@@ -1,4 +1,4 @@
-import { Extension, getSchema, type AnyExtension, type Editor, type JSONContent } from '@tiptap/core';
+import { Extension, getSchema, textInputRule, type AnyExtension, type Editor, type JSONContent } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
@@ -58,6 +58,12 @@ const BracketKeys = Extension.create({
     };
     return { 'Mod-]': tab(false), 'Mod-[': tab(true) };
   },
+});
+
+/** Typing --> makes an arrow, except in code. Backspace right after puts it back. */
+const Arrows = Extension.create({
+  name: 'arrows',
+  addInputRules: () => [textInputRule({ find: /-->$/, replace: '→' })],
 });
 
 const formats = (levels: (1 | 2 | 3 | 4 | 5 | 6)[]): AnyExtension[] => [
@@ -196,6 +202,7 @@ export default function RichTextEditor({
   const [extensions] = useState(() => [
     ...EXTENSIONS,
     Found,
+    Arrows,
     KeepTab,
     BracketKeys,
     BlockIndent,
