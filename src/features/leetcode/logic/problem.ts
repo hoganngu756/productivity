@@ -5,6 +5,8 @@ import { sanitizeDoc, type RichDoc } from '../../../lib/richDoc';
 import { hasWords, searchWords } from '../../../lib/search';
 import { withEdit } from '../../../lib/sync';
 import { isLive, type Deletable } from '../../../lib/trash';
+import { knownProblem, problemUrl, slugOf } from './neetcode';
+import { PATTERNS, PATTERN_LABELS, isPattern, patternFromTags, type Pattern } from './pattern';
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -44,6 +46,8 @@ export interface Problem extends Deletable {
   url: string;
   difficulty: Difficulty;
   status: Status;
+  /** What NeetCode would file it under. Null when that isn't known. */
+  pattern: Pattern | null;
   tags: string[];
   /** Free-form notes on the whole problem: insights, mistakes. The text without formatting, for search. */
   notes: string;
@@ -96,10 +100,11 @@ export function parseProblemInput(input: string): ParsedInput | null {
   const text = input.trim();
   if (!text) return null;
 
-  const urlMatch = text.match(/leetcode\.(?:com|cn)\/problems\/([a-z0-9-]+)/i);
-  if (urlMatch) {
-    const slug = urlMatch[1].toLowerCase();
-    return { title: titleFromSlug(slug), url: `https://leetcode.com/problems/${slug}/`, number: null };
+  const slug = slugOf(text);
+  if (slug != null) {
+    const url = problemUrl(slug);
+    const known = knownProblem({ title: '', url, number: null });
+    return { title: known?.title ?? titleFromSlug(slug), url, number: known?.number ?? null };
   }
 
   const numbered = text.match(/^(\d+)\.\s*(.+)$/);
@@ -110,13 +115,15 @@ export function parseProblemInput(input: string): ParsedInput | null {
 
 export { normalizeUrl } from '../../../lib/url';
 
-const slugOf = (url: string) => url.match(/leetcode\.(?:com|cn)\/problems\/([a-z0-9-]+)/i)?.[1].toLowerCase();
-
-/** The problem already tracked under the same LeetCode link or number, if any. Titles alone may repeat. */
+/** The problem already tracked under the same LeetCode link or number, if any. Titles alone may repeat, unless NeetCode has them. */
 export function findExisting(problems: readonly Problem[], fields: ParsedInput): Problem | undefined {
   const slug = slugOf(fields.url);
+  const known = knownProblem(fields);
   return problems.find(
-    (p) => (slug != null && slugOf(p.url) === slug) || (fields.number != null && p.number === fields.number),
+    (p) =>
+      (slug != null && slugOf(p.url) === slug) ||
+      (fields.number != null && p.number === fields.number) ||
+      (known != null && knownProblem(p) === known),
   );
 }
 
@@ -166,14 +173,17 @@ export function createSolution(name: string, language: Language, code = ''): Sol
   return { id: newId(), name, time: '', space: '', approach: '', code, language };
 }
 
+/** Problems of the NeetCode 250 start with what it says about them. */
 export function createProblem(fields: ParsedInput, now = Date.now(), language = DEFAULT_LANGUAGE): Problem {
+  const known = knownProblem(fields);
   return {
     id: newId(),
-    number: fields.number,
+    number: fields.number ?? known?.number ?? null,
     title: fields.title,
-    url: fields.url,
-    difficulty: 'medium',
+    url: fields.url || (known ? problemUrl(known.slug) : ''),
+    difficulty: known?.difficulty ?? 'medium',
     status: 'todo',
+    pattern: known?.pattern ?? null,
     tags: [],
     notes: '',
     notesDoc: null,
@@ -225,6 +235,7 @@ export function sanitizeProblems(raw: unknown): Problem[] {
     const p = value as Partial<Problem>;
     if (!p || typeof p.id !== 'string' || typeof p.title !== 'string') return [];
     const createdAt = typeof p.createdAt === 'number' ? p.createdAt : 0;
+    const tags = Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === 'string') : [];
     return [
       {
         id: p.id,
@@ -233,7 +244,9 @@ export function sanitizeProblems(raw: unknown): Problem[] {
         url: typeof p.url === 'string' ? p.url : '',
         difficulty: isDifficulty(p.difficulty) ? p.difficulty : 'medium',
         status: isStatus(p.status) ? p.status : 'todo',
-        tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === 'string') : [],
+        // Saved before there were patterns: the tags may tell.
+        pattern: p.pattern === undefined ? patternFromTags(tags) : isPattern(p.pattern) ? p.pattern : null,
+        tags,
         notes: typeof p.notes === 'string' ? p.notes : '',
         notesDoc: sanitizeDoc(p.notesDoc),
         solutions: sanitizeSolutions(p),
@@ -254,11 +267,12 @@ export interface ProblemFilter {
 export const EMPTY_FILTER: ProblemFilter = { query: '', difficulty: 'all', status: 'all' };
 
 /** In table order. */
-export const SORT_COLUMNS = ['number', 'title', 'difficulty', 'status', 'edited'] as const;
+export const SORT_COLUMNS = ['number', 'title', 'pattern', 'difficulty', 'status', 'edited'] as const;
 export type SortColumn = (typeof SORT_COLUMNS)[number];
 export const SORT_LABELS: Record<SortColumn, string> = {
   number: 'Number',
   title: 'Title',
+  pattern: 'Pattern',
   difficulty: 'Difficulty',
   status: 'Status',
   edited: 'Edited',
@@ -268,7 +282,14 @@ export interface Sort {
   descending: boolean;
 }
 
-/** Search finds every word in the title, tags, notes and approaches, or as the exact number. */
+/** The latest edits first, unless something else was saved. */
+export function sanitizeSort(raw: unknown): Sort {
+  const { column, descending } = (raw ?? {}) as Partial<Sort>;
+  if (!SORT_COLUMNS.includes(column as SortColumn)) return { column: 'edited', descending: true };
+  return { column: column as SortColumn, descending: descending === true };
+}
+
+/** Search finds every word in the title, pattern, tags, notes and approaches, or as the exact number. */
 export function filterProblems(problems: readonly Problem[], filter: ProblemFilter): Problem[] {
   const words = searchWords(filter.query);
   return problems
@@ -277,7 +298,7 @@ export function filterProblems(problems: readonly Problem[], filter: ProblemFilt
     .filter(
       (p) =>
         hasWords(
-          [p.title, ...p.tags, p.notes, ...p.solutions.map((s) => s.approach)],
+          [p.title, p.pattern ? PATTERN_LABELS[p.pattern] : '', ...p.tags, p.notes, ...p.solutions.map((s) => s.approach)],
           words.filter((word) => p.number == null || word.replace(/\.$/, '') !== String(p.number)),
         ),
     );
@@ -287,6 +308,7 @@ const byTitle = (a: Problem, b: Problem) => a.title.localeCompare(b.title);
 const compareBy: Record<SortColumn, (a: Problem, b: Problem) => number> = {
   number: (a, b) => (a.number ?? 0) - (b.number ?? 0),
   title: byTitle,
+  pattern: (a, b) => PATTERNS.indexOf(a.pattern!) - PATTERNS.indexOf(b.pattern!),
   difficulty: (a, b) => DIFFICULTIES.indexOf(a.difficulty) - DIFFICULTIES.indexOf(b.difficulty),
   status: (a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status),
   edited: (a, b) => a.updatedAt - b.updatedAt,
@@ -295,13 +317,20 @@ const compareBy: Record<SortColumn, (a: Problem, b: Problem) => number> = {
 const byNumber = (a: Problem, b: Problem) =>
   Number(a.number == null) - Number(b.number == null) || compareBy.number(a, b) || byTitle(a, b);
 
-/** Ties go by number. Sorting by number keeps problems without one last in both directions. */
+/** Ties go by number. Sorting by number or pattern keeps problems without one last in both directions. */
 export function sortProblems(problems: readonly Problem[], { column, descending }: Sort): Problem[] {
   const sign = descending ? -1 : 1;
   return [...problems].sort((a, b) => {
     if (column === 'number' && (a.number == null || b.number == null)) return byNumber(a, b);
+    if (column === 'pattern' && (!a.pattern || !b.pattern)) return Number(!a.pattern) - Number(!b.pattern) || byNumber(a, b);
     return sign * compareBy[column](a, b) || byNumber(a, b);
   });
+}
+
+/** "5 of 12 solved, 2 to review". */
+export function progressText(problems: readonly Problem[]): string {
+  const toReview = problems.filter((p) => p.status === 'review').length;
+  return `${countSolved(problems).total} of ${problems.length} solved${toReview > 0 ? `, ${toReview} to review` : ''}`;
 }
 
 export function countSolved(problems: readonly Problem[]): Record<Difficulty, number> & { total: number } {

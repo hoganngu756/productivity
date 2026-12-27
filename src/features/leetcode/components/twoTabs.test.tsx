@@ -100,7 +100,7 @@ it('keeps everything in the page when the saved data disappears, and saves it wi
   await addProblem(tab, 'Two Sum');
   localStorage.clear();
   await notify();
-  expect(tab.getByRole('heading', { level: 1 }).textContent).toBe('Two Sum');
+  expect(tab.getByRole('heading', { level: 1 }).textContent).toBe('1. Two Sum');
   await addProblem(tab, 'LRU Cache');
   expect(await savedTitles()).toEqual(['LRU Cache', 'Two Sum']);
 });

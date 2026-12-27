@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { Menu, type MenuItem } from '../../../components/Menu';
+import { Notice } from '../../../components/Notice';
 import { SaveAlert } from '../../../components/SaveAlert';
 import { useBackup } from '../../../components/useBackup';
 import { useNotice } from '../../../lib/useNotice';
@@ -97,7 +98,9 @@ export function NotesFeature({ data }: { data: NotesState }) {
     <div ref={root} className="page" data-width={screen === null ? 'wide' : 'reading'}>
       {saveFailed && <SaveAlert onExport={exportBackup} onRetry={() => void retrySave()} />}
 
-      {screen === null ? (
+      <Notice notice={notice} onClose={() => setNotice('')} />
+
+      {screen === null && (
         <div className="notes">
           <TopicList
             topics={topics}
@@ -130,9 +133,6 @@ export function NotesFeature({ data }: { data: NotesState }) {
                 {backupInput}
               </div>
             </header>
-            <p className="page__notice" role="status">
-              {notice}
-            </p>
             <NoteList
               notes={notes}
               topics={topics}
@@ -143,10 +143,6 @@ export function NotesFeature({ data }: { data: NotesState }) {
             />
           </section>
         </div>
-      ) : (
-        <p className="page__notice" role="status">
-          {notice}
-        </p>
       )}
 
       {onDeleted && (
@@ -207,6 +203,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
           onDelete={() => {
             actions.removeNote(note.id);
             goToTopic(backTopic?.id ?? null);
+            setNotice(`Deleted “${noteTitle(note)}”.`, null, () => actions.restoreNote(note.id));
           }}
         />
       )}

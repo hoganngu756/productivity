@@ -1,0 +1,95 @@
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { NOTE, type Spot } from '../logic/todo';
+import { TaskCheck, TaskDue, TaskMenu, TaskText, taskState, type TaskProps } from './TaskParts';
+
+/** Less than this and it was a click. In pixels. */
+const SLACK = 4;
+const STEP = 24;
+const ARROWS: Partial<Record<string, [x: number, y: number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/** Between -2 and 2 degrees, always the same for a note. */
+const tilt = (id: string) => ([...id].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 997, 7) % 41) / 10 - 2;
+
+interface Props extends TaskProps {
+  /** The board, in pixels. Null where notes just follow each other, on phones. */
+  size: { width: number; height: number } | null;
+  onMove: (spot: Spot) => void;
+  onRaise: () => void;
+}
+
+/** Drag it anywhere, or move it with the arrow keys from its checkbox. Click it to write. */
+export function StickyNote({ size, onMove, onRaise, ...task }: Props) {
+  const { todo } = task;
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const [drag, setDrag] = useState<Spot | null>(null);
+
+  const reach = size ? Math.max(1, size.width - NOTE.width) : 1;
+  const home = { left: (todo.x ?? 0) * reach, top: todo.y ?? 0 };
+  const within = ({ left, top }: Spot): Spot => ({
+    left: Math.min(reach, Math.max(0, left)),
+    top: Math.min(Math.max(0, size!.height - 60), Math.max(0, top)),
+  });
+
+  const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement;
+    // A text you're writing in takes the mouse for itself.
+    if (e.button !== 0 || target.closest('button, input, textarea, .menu')) return;
+    start.current = { x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onPointerMove = (e: PointerEvent) => {
+    if (!start.current || !size) return;
+    const [dx, dy] = [e.clientX - start.current.x, e.clientY - start.current.y];
+    if (drag || Math.hypot(dx, dy) > SLACK) setDrag(within({ left: home.left + dx, top: home.top + dy }));
+  };
+  const onPointerUp = (e: PointerEvent<HTMLElement>) => {
+    if (!start.current) return;
+    start.current = null;
+    if (drag) {
+      onMove(drag);
+      setDrag(null);
+      return;
+    }
+    onRaise();
+    const text = e.currentTarget.querySelector('textarea')!;
+    text.focus({ preventScroll: true });
+    text.setSelectionRange(text.value.length, text.value.length);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    const arrow = ARROWS[e.key];
+    if (!arrow || !size || (e.target as HTMLElement).closest('textarea, [role="menu"]')) return;
+    e.preventDefault();
+    onMove(within({ left: home.left + arrow[0] * STEP, top: home.top + arrow[1] * STEP }));
+  };
+
+  const at = drag ?? home;
+  const { className, ...state } = taskState(task);
+  return (
+    <li
+      {...state}
+      className={`note-card ${className}`}
+      data-dragging={drag !== null || undefined}
+      style={{ ...(size && { left: at.left, top: at.top, zIndex: todo.z }), '--tilt': `${tilt(todo.id)}deg` } as object}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => {
+        start.current = null;
+        setDrag(null);
+      }}
+      onKeyDown={onKeyDown}
+    >
+      <TaskText {...task} />
+      <div className="note-card__foot">
+        <TaskCheck {...task} />
+        <TaskDue {...task} />
+        <TaskMenu {...task} />
+      </div>
+    </li>
+  );
+}

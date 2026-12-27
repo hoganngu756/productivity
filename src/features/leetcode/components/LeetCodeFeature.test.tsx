@@ -64,7 +64,7 @@ describe('LeetCodeFeature', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
 
     addProblem('https://leetcode.com/problems/two-sum/');
-    expect(heading()).toBe('Two Sum');
+    expect(heading()).toBe('1. Two Sum');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
 
@@ -88,6 +88,16 @@ describe('LeetCodeFeature', () => {
     expect(screen.getByText('1 of 1 solved')).toBeTruthy();
     // Back where you left off.
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Two Sum' }));
+  });
+
+  it('says at the top of a problem whether it is saved, next to the way back', async () => {
+    await setup();
+    addProblem('Two Sum');
+    const bar = screen.getByRole('link', { name: 'Problems' }).parentElement!;
+    expect(within(bar).getByText('Saved, last edited just now')).toBeTruthy();
+    // A row of its own, above the title.
+    expect(within(bar).queryByRole('heading')).toBeNull();
+    expect(screen.getAllByText(/last edited/)).toHaveLength(1);
   });
 
   it('filters the list, and keeps the filters while you visit a problem', async () => {
@@ -116,7 +126,7 @@ describe('LeetCodeFeature', () => {
     render(<Feature initial={await repository.load()} repository={repository} />);
     addProblem('https://leetcode.com/problems/lru-cache/');
     back();
-    expect(rows()).toEqual(['Lru Cache', 'Two Sum']);
+    expect(rows()).toEqual(['LRU Cache', 'Two Sum']);
     expect(screen.getByRole('columnheader', { name: 'Edited' }).getAttribute('aria-sort')).toBe('descending');
   });
 
@@ -139,6 +149,193 @@ describe('LeetCodeFeature', () => {
     // The latest edits are what you'd look for first.
     click('button', 'Edited');
     expect(sorted('Edited')).toBe('descending');
+  });
+
+  it('remembers how you sorted the list', async () => {
+    const { repository } = await setup();
+    for (const title of ['Two Sum', '3Sum']) {
+      addProblem(title);
+      back();
+    }
+    click('button', 'Number');
+    click('button', 'Number');
+    expect(rows()).toEqual(['3Sum', 'Two Sum']);
+    click('button', 'Number');
+    const initial = await repository.load();
+    cleanup();
+    render(<Feature initial={initial} repository={repository} />);
+    expect(rows()).toEqual(['Two Sum', '3Sum']);
+    expect(screen.getByRole('columnheader', { name: 'Number' }).getAttribute('aria-sort')).toBe('ascending');
+  });
+
+  it('sorts by the latest edits when what was saved makes no sense', async () => {
+    const storage = createMemoryAdapter();
+    await storage.set('leetcode.sort', { column: 'nonsense', descending: false });
+    expect((await createLeetCodeRepository(storage).load()).sort).toEqual({ column: 'edited', descending: true });
+  });
+
+  it('groups the list by pattern, which it remembers', async () => {
+    const { repository } = await setup();
+    addProblem('Two Sum');
+    pick('Pattern', 'arrays-hashing');
+    pick('Status', 'solved');
+    back();
+    addProblem('Valid Anagram');
+    pick('Pattern', 'arrays-hashing');
+    back();
+    addProblem('3Sum');
+    // From the tags, once you're done typing them.
+    type('Tags', 'array, two pointers');
+    fireEvent.blur(field('Tags'));
+    expect((screen.getByRole('combobox', { name: 'Pattern' }) as HTMLSelectElement).value).toBe('two-pointers');
+    back();
+    addProblem('Mystery');
+    back();
+
+    expect(screen.queryByRole('rowheader')).toBeNull();
+    click('radio', 'By pattern');
+    const groups = () => screen.getAllByRole('rowheader').map((g) => g.textContent);
+    const links = () => within(screen.getByRole('table')).getAllByRole('link').map((a) => a.textContent);
+    expect(groups()).toEqual(['Arrays & Hashing1 of 2 solved', 'Two Pointers0 of 1 solved', 'No pattern0 of 1 solved']);
+    expect(links()).toEqual(['Valid Anagram', 'Two Sum', '3Sum', 'Mystery']);
+    expect((await repository.load()).grouped).toBe(true);
+
+    click('button', /^Arrays & Hashing/);
+    expect(links()).toEqual(['3Sum', 'Mystery']);
+    // Closed groups must not hide what you search for.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'anagram' } });
+    expect(links()).toEqual(['Valid Anagram']);
+    expect(groups()).toEqual(['Arrays & Hashing1 of 2 solved']);
+    click('button', 'Clear filters');
+    expect(links()).toEqual(['3Sum', 'Mystery']);
+    click('radio', 'All');
+    expect(rows()).toHaveLength(4);
+  });
+
+  it('keeps patterns closed while you visit a problem and next time, and closes or opens all', async () => {
+    const { repository } = await setup();
+    for (const title of ['Two Sum', '3Sum', 'Mystery']) {
+      addProblem(title);
+      back();
+    }
+    expect(screen.queryByRole('button', { name: 'Close all' })).toBeNull();
+    click('radio', 'By pattern');
+    const links = () => within(screen.getByRole('table')).queryAllByRole('link').map((a) => a.textContent);
+    click('button', /^Arrays & Hashing/);
+    click('button', /^No pattern/);
+    expect(links()).toEqual(['3Sum']);
+    open('3Sum');
+    back();
+    expect(links()).toEqual(['3Sum']);
+
+    const initial = await repository.load();
+    cleanup();
+    render(<Feature initial={initial} repository={repository} />);
+    expect(links()).toEqual(['3Sum']);
+    click('button', 'Close all');
+    expect(links()).toEqual([]);
+    click('button', 'Open all');
+    expect(links()).toEqual(['Two Sum', '3Sum', 'Mystery']);
+    // Nothing is closed while you search.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'sum' } });
+    expect(screen.queryByRole('button', { name: 'Close all' })).toBeNull();
+  });
+
+  it('changes the status from the list, without the row moving away', async () => {
+    const { repository } = await setup();
+    addProblem('Two Sum');
+    back();
+    addProblem('Mystery');
+    back();
+    expect(rows()).toEqual(['Mystery', 'Two Sum']);
+    click('button', 'Status of Two Sum: To do');
+    expect(screen.getAllByRole('menuitemradio').map((i) => [i.textContent, i.getAttribute('aria-checked')])).toEqual([
+      ['To do', 'true'],
+      ['Attempted', 'false'],
+      ['Solved', 'false'],
+      ['Needs review', 'false'],
+    ]);
+    click('menuitemradio', 'Solved');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Status of Two Sum: Solved' }));
+    expect(screen.getByText('1 of 2 solved')).toBeTruthy();
+    expect(rows()).toEqual(['Mystery', 'Two Sum']);
+    expect((await repository.load()).problems.find((p) => p.title === 'Two Sum')!.status).toBe('solved');
+
+    // It stays in a filtered list too, until you filter again.
+    pick('Filter by status', 'solved');
+    click('button', 'Status of Two Sum: Solved');
+    click('menuitemradio', 'Needs review');
+    expect(rows()).toEqual(['Two Sum']);
+    pick('Filter by status', 'todo');
+    expect(rows()).toEqual(['Mystery']);
+    click('button', 'Clear filters');
+    expect(rows()).toEqual(['Two Sum', 'Mystery']);
+  });
+
+  it('fills in problems from before from NeetCode, and can undo it', async () => {
+    const storage = createMemoryAdapter();
+    const repository = createLeetCodeRepository(storage);
+    const old = (title: string, at: number) => ({
+      ...createProblem({ title, url: '', number: null }, at),
+      number: null,
+      url: '',
+      pattern: null,
+      difficulty: 'medium' as const,
+    });
+    const before = [old('Mystery', 3000), old('Two Sum', 2000), old('Trapping Rain Water', 1000)];
+    await repository.saveProblems(before);
+    render(<Feature initial={await repository.load()} repository={repository} />);
+    const load = async () => {
+      await act(() => new Promise((r) => setTimeout(r, 5)));
+      return (await repository.load()).problems.map((p) => [p.title, p.number, p.difficulty, p.pattern]);
+    };
+    choose('List options', 'Fill in from NeetCode 250');
+    expect(screen.getByRole('status').textContent).toBe('Filled in 2 problems from NeetCode 250.');
+    expect(await load()).toEqual([
+      ['Mystery', null, 'medium', null],
+      ['Two Sum', 1, 'easy', 'arrays-hashing'],
+      ['Trapping Rain Water', 42, 'hard', 'two-pointers'],
+    ]);
+    // It is not an edit of yours.
+    expect(rows()).toEqual(['Mystery', 'Two Sum', 'Trapping Rain Water']);
+    click('button', 'Undo');
+    expect(await load()).toEqual(before.map((p) => [p.title, null, 'medium', null]));
+
+    choose('List options', 'Fill in from NeetCode 250');
+    choose('List options', 'Fill in from NeetCode 250');
+    expect(screen.getByRole('status').textContent).toBe('Nothing to fill in from NeetCode 250.');
+  });
+
+  it('shows the pattern in the plain list only, and sorts by it', async () => {
+    await setup();
+    for (const title of ['Mystery', 'Course Schedule', 'Two Sum']) {
+      addProblem(title);
+      back();
+    }
+    const patterns = () => screen.getAllByRole('row').slice(1).map((r) => r.querySelector('[data-column=pattern]')?.textContent);
+    expect(patterns()).toEqual(['Arrays & Hashing', 'Graphs', '']);
+    click('button', 'Pattern');
+    expect(rows()).toEqual(['Two Sum', 'Course Schedule', 'Mystery']);
+    // Those without one stay last.
+    click('button', 'Pattern');
+    expect(rows()).toEqual(['Course Schedule', 'Two Sum', 'Mystery']);
+    click('radio', 'By pattern');
+    expect(screen.queryByRole('columnheader', { name: 'Pattern' })).toBeNull();
+  });
+
+  it('counts what needs review next to what is solved', async () => {
+    await setup();
+    for (const [title, status] of [['Two Sum', 'solved'], ['Valid Anagram', 'review'], ['3Sum', 'todo']]) {
+      addProblem(title);
+      pick('Status', status);
+      back();
+    }
+    expect(screen.getByText('1 of 3 solved, 1 to review')).toBeTruthy();
+    click('radio', 'By pattern');
+    expect(screen.getAllByRole('rowheader').map((g) => g.textContent)).toEqual([
+      'Arrays & Hashing1 of 2 solved, 1 to review',
+      'Two Pointers0 of 1 solved',
+    ]);
   });
 
   it('edits the title, number and link in a dialog', async () => {
@@ -169,7 +366,7 @@ describe('LeetCodeFeature', () => {
     choose('Problem options', 'Edit title and link');
     type('Title', 'Other');
     click('button', 'Cancel');
-    expect(heading()).toBe('Two Sum');
+    expect(heading()).toBe('1. Two Sum');
     expect((await repository.load()).problems[0].title).toBe('Two Sum');
   });
 
@@ -180,23 +377,25 @@ describe('LeetCodeFeature', () => {
     addProblem('LRU Cache');
     back();
     addProblem('https://leetcode.com/problems/two-sum/description/');
-    expect(heading()).toBe('Two Sum');
+    expect(heading()).toBe('1. Two Sum');
     expect(screen.getByRole('status').textContent).toMatch(/already track/);
     back();
     expect(rows()).toHaveLength(2);
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
-  it('deletes a problem after asking, and returns to the list', async () => {
+  it('deletes a problem, returns to the list, and can undo it', async () => {
     const { repository } = await setup();
     addProblem('Two Sum');
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirm = vi.spyOn(window, 'confirm');
     choose('Problem options', 'Delete problem');
-    expect(heading()).toBe('Two Sum');
-    choose('Problem options', 'Delete problem');
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
     expect(heading()).toBe('Problems');
     expect((await repository.load()).problems.filter((p) => p.deletedAt === null)).toEqual([]);
-    confirm.mockRestore();
+    expect(screen.getByRole('status').textContent).toBe('Deleted “Two Sum”.');
+    click('button', 'Undo');
+    expect(rows()).toEqual(['Two Sum']);
   });
 
   describe('recently deleted', () => {
@@ -233,7 +432,7 @@ describe('LeetCodeFeature', () => {
       goHash(address);
       expect(heading()).toBe('Problem deleted');
       click('button', 'Restore problem');
-      expect(heading()).toBe('Two Sum');
+      expect(heading()).toBe('1. Two Sum');
     });
 
     it('restores a deleted problem instead of adding it a second time', async () => {
@@ -297,6 +496,8 @@ describe('LeetCodeFeature', () => {
     const editor = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
     act(() => editor.dispatch({ changes: { from: 0, insert: 'def f():\n    return 1' } }));
     expect((await repository.load()).problems[0].solutions[0].code).toBe('def f():\n    return 1');
+    const hint = document.getElementById(document.querySelector('.cm-content')!.getAttribute('aria-describedby')!);
+    expect(hint?.textContent).toBe('Tab indents. Press Esc, then Tab, to leave.');
     const keyword = [...document.querySelectorAll('.cm-line span')].find((el) => el.textContent === 'def');
     expect(keyword?.className).toBeTruthy();
 

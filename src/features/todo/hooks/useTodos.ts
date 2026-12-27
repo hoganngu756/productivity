@@ -3,14 +3,17 @@ import type { ListStore } from '../../../lib/listStore';
 import { withEdit } from '../../../lib/sync';
 import { dropExpired, isLive, mergeLive } from '../../../lib/trash';
 import { useSyncedList } from '../../../lib/useSyncedList';
-import { createTodo, moveTodo, type Todo } from '../logic/todo';
+import { createTodo, insertAfter, moveTodo, type Todo } from '../logic/todo';
 
 export interface TodoData {
   initial: Todo[];
   store: ListStore<Todo>;
 }
+export type TodoPatch = Partial<Pick<Todo, 'title' | 'due' | 'doneAt' | 'color' | 'x' | 'y' | 'z'>>;
+/** Where a note is on the board. */
+export type NotePlace = Pick<Todo, 'id' | 'x' | 'y'>;
 
-/** The to-do list, kept in storage and in step with other tabs. */
+/** The tasks, kept in storage and in step with other tabs. */
 export function useTodos({ initial, store }: TodoData) {
   const { items, latest: latestAll, change, saveFailed, retrySave } = useSyncedList(initial, store);
 
@@ -18,18 +21,34 @@ export function useTodos({ initial, store }: TodoData) {
     const edit = (ids: readonly string[], patch: Partial<Todo>) =>
       change((todos) => todos.map((t) => (ids.includes(t.id) ? withEdit(t, patch) : t)));
     return {
-      add: (title: string) => change((todos) => [createTodo(title, todos), ...todos]),
-      update: (id: string, patch: Partial<Pick<Todo, 'title' | 'due' | 'doneAt'>>) => edit([id], patch),
+      add(fields: Partial<Pick<Todo, 'title' | 'color' | 'x' | 'y'>>): Todo {
+        const todo = createTodo(fields, latestAll());
+        change((todos) => [...todos, todo]);
+        return todo;
+      },
+      addAfter(id: string): Todo {
+        const [added, all] = insertAfter(latestAll(), id);
+        change(() => all);
+        return added;
+      },
+      update: (id: string, patch: TodoPatch) => edit([id], patch),
+      /** Puts several notes somewhere else on the board. */
+      place(places: readonly NotePlace[]) {
+        const byId = new Map(places.map(({ id, x, y }) => [id, { x, y }]));
+        change((todos) => todos.map((t) => (byId.has(t.id) ? withEdit(t, byId.get(t.id)!) : t)));
+      },
       /** Places count in the list of what is left to do. */
       move: (from: number, to: number) => change((todos) => moveTodo(todos, from, to)),
       remove: (ids: readonly string[]) => edit(ids, { deletedAt: Date.now() }),
       restore: (ids: readonly string[]) => edit(ids, { deletedAt: null }),
+      /** Erases everything that was deleted. */
+      emptyDeleted: () => change((todos) => todos.filter(isLive)),
       /** Adds those from a backup. */
       merge: (todos: Todo[]) => change((mine) => mergeLive(mine, todos)),
     };
-  }, [change]);
+  }, [change, latestAll]);
 
-  // Deleted ones are kept for a while, so that other tabs hear of it.
+  // Deleted ones can be restored for a while.
   useEffect(() => {
     if (dropExpired(latestAll()) !== latestAll()) change((todos) => dropExpired(todos));
   }, [latestAll, change]);
@@ -37,9 +56,11 @@ export function useTodos({ initial, store }: TodoData) {
   /** Without what was deleted. */
   const latest = useCallback(() => latestAll().filter(isLive), [latestAll]);
   const todos = useMemo(() => items.filter(isLive), [items]);
+  /** Those that can still be restored. A task left without text also ends up deleted, but is nothing to restore. */
+  const deleted = useMemo(() => items.filter((t) => !isLive(t) && t.title.trim()), [items]);
   return useMemo(
-    () => ({ todos, all: items, latest, actions, saveFailed, retrySave }),
-    [todos, items, latest, actions, saveFailed, retrySave],
+    () => ({ todos, deleted, all: items, latest, actions, saveFailed, retrySave }),
+    [todos, deleted, items, latest, actions, saveFailed, retrySave],
   );
 }
 

@@ -141,12 +141,16 @@ function NumberField(props: {
   const id = useId();
   const [draft, setDraft] = useState(String(props.value));
   useEffect(() => setDraft(String(props.value)), [props.value]);
+  /** Left with something that can't be used, so the old value is back. */
+  const [kept, setKept] = useState(false);
 
   const parse = (text: string) => {
     const n = Number(text);
     return text.trim() !== '' && Number.isInteger(n) && n >= props.min && n <= props.max ? n : null;
   };
 
+  const wrong = draft.trim() !== '' && parse(draft) == null;
+  const rule = `Use a whole number from ${props.min} to ${props.max}.`;
   return (
     <div className="number-field">
       <label htmlFor={id}>{props.label}</label>
@@ -160,15 +164,23 @@ function NumberField(props: {
           step={1}
           value={draft}
           aria-invalid={parse(draft) == null}
+          aria-describedby={`${id}-error`}
           onChange={(e) => {
             setDraft(e.target.value);
+            setKept(false);
             const n = parse(e.target.value);
             if (n != null && n !== props.value) props.onCommit(n);
           }}
-          onBlur={() => setDraft(String(props.value))}
+          onBlur={() => {
+            if (parse(draft) == null) setKept(true);
+            setDraft(String(props.value));
+          }}
         />
         {props.suffix && <span className="number-field__suffix">{props.suffix}</span>}
       </div>
+      <p id={`${id}-error`} className="field__error" aria-live="polite">
+        {wrong ? rule : kept && `Kept ${props.value}. ${rule}`}
+      </p>
     </div>
   );
 }

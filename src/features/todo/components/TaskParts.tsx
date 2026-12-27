@@ -1,0 +1,130 @@
+import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { Menu, type MenuItem } from '../../../components/Menu';
+import type { TodoPatch } from '../hooks/useTodos';
+import { COLORS, addDays, dueLabel, isDay, todoName, type Todo } from '../logic/todo';
+
+/** What a note and a line of the list have in common. */
+export interface TaskProps {
+  todo: Todo;
+  /** As "2026-12-31". */
+  today: string;
+  /** The one a search opened. */
+  found: boolean;
+  /** Finished, and about to go. */
+  leaving: boolean;
+  onChange: (patch: TodoPatch) => void;
+  onToggle: () => void;
+  onDelete: () => void;
+  /** The text was left without anything in it. */
+  onEmpty: () => void;
+}
+
+export const taskState = ({ todo, found, leaving }: TaskProps) => ({
+  'data-id': todo.id,
+  'data-color': todo.color,
+  'data-done': todo.doneAt !== null || undefined,
+  'data-leaving': leaving || undefined,
+  className: found ? 'found-block' : '',
+});
+
+export const TaskCheck = ({ todo, onToggle }: TaskProps) => (
+  <input type="checkbox" className="task-check" aria-label={todoName(todo)} checked={todo.doneAt !== null} onChange={onToggle} />
+);
+
+export function TaskDue({ todo: { due, doneAt }, today }: TaskProps) {
+  if (!due) return null;
+  const overdue = doneAt === null && due < today;
+  return (
+    <span className="task-due" data-overdue={overdue || undefined}>
+      {dueLabel(due, today, overdue)}
+    </span>
+  );
+}
+
+/** The text, changed where it is shown. */
+export function TaskText({ todo, onChange, onEmpty, onKeyDown }: TaskProps & { onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void }) {
+  /** The text as it was before you started changing it. */
+  const before = useRef(todo.title);
+  return (
+    // A hidden copy of the text gives the field its height.
+    <div className="task-text" data-value={todo.title}>
+      <textarea
+        rows={1}
+        aria-label="Task"
+        value={todo.title}
+        onFocus={() => (before.current = todo.title)}
+        onChange={(e) => onChange({ title: e.target.value })}
+        onBlur={() => {
+          if (todo.title.trim()) return;
+          if (before.current.trim()) onChange({ title: before.current });
+          else onEmpty();
+        }}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === 'Escape') e.currentTarget.blur();
+          else onKeyDown?.(e);
+        }}
+      />
+    </div>
+  );
+}
+
+export function TaskMenu({ todo, today, onChange, onDelete, moves = [] }: TaskProps & { moves?: MenuItem[] }) {
+  const name = todoName(todo);
+  const { due } = todo;
+  const date = useRef<HTMLInputElement>(null);
+  // Not controlled by React, which would undo a date that is only half typed.
+  useEffect(() => {
+    if (date.current && date.current.value !== (due ?? '')) date.current.value = due ?? '';
+  }, [due]);
+
+  const day = (label: string, value: string | null) => ({ label, onSelect: () => onChange({ due: value }) });
+  return (
+    <div className="task-menu">
+      <Menu
+        label={`${name} options`}
+        top={(close) => (
+          <div className="swatches">
+            {COLORS.map((color) => (
+              <button
+                key={color}
+                type="button"
+                role="menuitemradio"
+                aria-checked={todo.color === color}
+                aria-label={color[0].toUpperCase() + color.slice(1)}
+                tabIndex={-1}
+                data-color={color}
+                onClick={() => {
+                  close();
+                  onChange({ color });
+                }}
+              />
+            ))}
+          </div>
+        )}
+        items={[
+          day('Today', today),
+          day('Tomorrow', addDays(today, 1)),
+          { label: 'Pick a date', onSelect: () => date.current?.showPicker?.() },
+          ...(due ? [day('Remove date', null)] : []),
+          ...moves,
+          { label: 'Delete', danger: true, onSelect: onDelete },
+        ]}
+      />
+      <input
+        ref={date}
+        className="task-date"
+        type="date"
+        tabIndex={-1}
+        aria-label={`Date for ${name}`}
+        defaultValue={due ?? ''}
+        onChange={(e) => {
+          const { value } = e.target;
+          if (!value) onChange({ due: null });
+          // While a year is typed, it starts as 0002.
+          else if (isDay(value)) onChange({ due: value });
+        }}
+      />
+    </div>
+  );
+}

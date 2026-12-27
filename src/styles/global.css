@@ -239,7 +239,7 @@ textarea {
 
 .segmented__option[aria-checked='true'],
 .segmented__option[aria-current='page'] {
-  background: var(--surface);
+  background: var(--thumb);
   color: var(--text);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 }
@@ -569,6 +569,7 @@ textarea {
 }
 
 .toggle__input:checked::after {
+  background: var(--on-accent);
   transform: translateX(16px);
 }
 
@@ -611,7 +612,11 @@ textarea {
 }
 
 .number-field input[aria-invalid='true'] {
-  border-color: var(--focus);
+  border-color: var(--hard);
+}
+
+.number-field .field__error:empty {
+  display: none;
 }
 
 .number-field__suffix {
@@ -717,12 +722,6 @@ textarea {
   font-size: 0.9rem;
 }
 
-/* Stays in the page while empty, so screen readers announce what appears in it. */
-.page__notice:empty {
-  position: absolute;
-  padding: 0;
-}
-
 .page__empty {
   margin: 0;
   padding: 48px 24px;
@@ -738,6 +737,47 @@ textarea {
 
 .page__empty p {
   margin: 0;
+}
+
+/* Over the bottom of the window, so that the page doesn't move. */
+.notice {
+  --surface: var(--popup);
+  position: fixed;
+  z-index: 20;
+  bottom: 16px;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  width: max-content;
+  max-width: min(600px, 100% - 32px);
+}
+
+.notice[data-open] {
+  padding: 8px 12px 8px 16px;
+  border: 1px solid var(--popup-border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 0.9rem;
+}
+
+/* Above the warning that nothing is saved. */
+.page__alert ~ .notice {
+  bottom: 132px;
+}
+
+.notice p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice .link-button {
+  flex: none;
+  min-height: 28px;
+  padding: 4px 6px;
+  color: var(--text);
 }
 
 /* The changes only exist in this page: in view wherever you are on it. */
@@ -826,7 +866,17 @@ textarea {
   flex: none;
 }
 
+/* What is inside them uses these too, e.g. fields and the item you point at. */
+.menu__list,
+.popup-menu,
+.dialog {
+  --surface: var(--popup);
+  --surface-2: var(--popup-2);
+  --border: var(--popup-border);
+}
+
 .menu__list {
+  outline: none;
   position: absolute;
   z-index: 10;
   top: calc(100% + 4px);
@@ -862,6 +912,21 @@ textarea {
   outline-offset: -2px;
 }
 
+/* The one that is picked has a check mark, and all leave room for it. */
+.menu__item[role='menuitemradio'] {
+  padding-left: 32px;
+}
+
+.menu__item[aria-checked='true'] {
+  font-weight: 600;
+}
+
+.menu__item[aria-checked='true']::before {
+  content: '✓' / '';
+  float: left;
+  margin-left: -20px;
+}
+
 .menu__item[data-danger] {
   color: var(--hard);
 }
@@ -885,7 +950,7 @@ textarea {
   background: var(--surface);
 }
 
-.page :where(input, textarea)::placeholder {
+:is(.page, .dialog) :where(input, textarea)::placeholder {
   color: var(--muted);
 }
 
@@ -976,13 +1041,19 @@ textarea {
 
 .problems__count {
   display: flex;
+  align-items: baseline;
   gap: 16px;
   font-size: 0.9rem;
   color: var(--muted);
 }
 
 .problems__count .link-button {
+  min-height: 24px;
   padding: 0;
+}
+
+.problems__count .problems__close-all {
+  margin-left: auto;
 }
 
 .problems {
@@ -1046,12 +1117,110 @@ textarea {
   background: var(--surface-2);
 }
 
-.problems tbody tr:last-child td:first-child {
+.problems tbody:last-child tr:last-child td:first-child {
   border-bottom-left-radius: 11px;
 }
 
-.problems tbody tr:last-child td:last-child {
+.problems tbody:last-child tr:last-child td:last-child {
   border-bottom-right-radius: 11px;
+}
+
+/* Columns stay where they are when patterns are closed. */
+@media (min-width: 641px) {
+  .problems th[data-column='number'] {
+    min-width: 72px;
+  }
+
+  .problems th[data-column='title'] {
+    width: 100%;
+  }
+
+  .problems th[data-column='difficulty'] {
+    min-width: 103px;
+  }
+
+  .problems th[data-column='status'] {
+    min-width: 150px;
+  }
+
+  .problems th[data-column='edited'] {
+    min-width: 112px;
+  }
+}
+
+/* A pattern and its problems. Its name stays in view as long as they are. */
+.problems__group th {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.problems tbody:last-child .problems__group:last-child th {
+  border-radius: 0 0 11px 11px;
+}
+
+.problems .problems__group button {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  font-weight: 400;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.problems .problems__group button:focus-visible {
+  outline-offset: -2px;
+}
+
+.problems .problems__group button:disabled {
+  cursor: default;
+}
+
+.problems .problems__group svg {
+  opacity: 1;
+}
+
+.problems__group [aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+
+.problems__pattern {
+  margin-right: auto;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.problems__group progress {
+  appearance: none;
+  width: 96px;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.problems__group progress + span {
+  min-width: 172px;
+}
+
+.problems__group progress::-webkit-progress-bar {
+  /* What needs review follows in a lighter color. The words beside it say the same. */
+  background: linear-gradient(to right, color-mix(in srgb, var(--easy) 40%, var(--border)) var(--seen), var(--border) var(--seen));
+}
+
+.problems__group progress::-webkit-progress-value {
+  background: var(--easy);
+}
+
+.problems__group progress::-moz-progress-bar {
+  background: var(--easy);
 }
 
 .problems td[data-column='number'] {
@@ -1066,6 +1235,8 @@ textarea {
 }
 
 .problems td a {
+  /* Not under the pattern's name. */
+  scroll-margin-top: 64px;
   color: var(--text);
   font-weight: 500;
   text-decoration: none;
@@ -1092,8 +1263,35 @@ textarea {
   color: var(--difficulty);
 }
 
-.problems td[data-column='edited'] {
+.problems td:is([data-column='pattern'], [data-column='edited']) {
   color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .problems [data-column='pattern'] {
+    display: none;
+  }
+}
+
+/* Goes over the row's link. Its text stays in line with the heading. */
+.problems button.problems__status {
+  min-height: 32px;
+  margin: -3px -8px -5px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.problems button.problems__status:is(:hover, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.problems .menu__list {
+  right: auto;
+  left: -8px;
 }
 
 /* Stands in for the difficulty and status columns on phones. */
@@ -1133,9 +1331,52 @@ textarea {
   gap: 24px;
 }
 
+/* A white sheet, as a note is, with nothing around the text. */
+:where(html, body):has(.app[data-view='leetcode'] .problem) {
+  background: var(--surface);
+}
+
+.problem__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: -8px;
+}
+
+.problem__bar .page__back {
+  align-self: center;
+}
+
+.problem__bar .page__saved {
+  text-align: right;
+}
+
+.problem .rich-editor {
+  border: 0;
+  border-radius: 0;
+}
+
+/* Like in a note, the cursor shows that you're in the text. */
+.problem .rich-editor:has(.rich-editor__text:focus) {
+  outline: none;
+}
+
+.problem .toolbar {
+  padding-inline: 0;
+  border-radius: 0;
+}
+
+.problem .rich-editor__text {
+  min-height: 50vh;
+  /* As wide as a note's, in line with the title. The room beside it still takes clicks. */
+  padding: 24px max(0px, calc(100% - 640px)) 64px 0;
+  font-size: 1.125rem;
+}
+
 .problem__properties {
   display: grid;
-  grid-template-columns: 140px 160px minmax(0, 1fr);
+  grid-template-columns: 120px 150px 230px minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -1217,6 +1458,7 @@ textarea {
 }
 
 .solutions__tab[aria-selected='true'] {
+  border-color: var(--field-border);
   background: var(--surface-2);
   color: var(--text);
 }
@@ -1229,6 +1471,26 @@ textarea {
 
 .solutions__name {
   font-weight: 500;
+}
+
+[aria-selected='true'] > .solutions__name {
+  font-weight: 700;
+}
+
+.code-field {
+  position: relative;
+}
+
+/* Across from the label, while you're in the editor. */
+.code-field .field__hint {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  display: none;
+}
+
+.code-field:focus-within .field__hint {
+  display: block;
 }
 
 .solutions__time {
@@ -1387,7 +1649,20 @@ textarea {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  .problem__properties > :last-child,
+  .problems__group progress {
+    display: none;
+  }
+
+  .problems .problems__group button {
+    white-space: normal;
+  }
+
+  .problems__group progress + span {
+    min-width: 0;
+    text-align: right;
+  }
+
+  .problem__properties > :nth-last-child(-n + 2),
   .solutions__facts > :first-child {
     grid-column: 1 / -1;
   }
@@ -2555,223 +2830,507 @@ textarea {
   }
 }
 
-/* ----- To-do list ----- */
+/* ----- To-do: a board or a list ----- */
 
-.page.todos {
+.app[data-view='todo']:has(.todos[data-view='board']) .app__main {
+  max-width: 1600px;
+}
+
+.todos:is([data-view='list'], [data-view='deleted']) {
+  width: 100%;
   max-width: 680px;
+  margin: 0 auto;
 }
 
-.todos__add {
-  display: flex;
-  gap: 8px;
-}
-
-.todos__add input {
-  flex: 1;
-  min-width: 0;
-}
-
-.todos__notice {
-  display: flex;
+.todos__actions {
   flex-wrap: wrap;
-  gap: 4px 16px;
+  align-items: center;
 }
 
-.todos__notice > span {
-  flex: 1 1 200px;
-  overflow-wrap: anywhere;
+[data-color='yellow'] {
+  --note: var(--note-yellow);
+}
+[data-color='pink'] {
+  --note: var(--note-pink);
+}
+[data-color='blue'] {
+  --note: var(--note-blue);
+}
+[data-color='green'] {
+  --note: var(--note-green);
+}
+[data-color='orange'] {
+  --note: var(--note-orange);
+}
+[data-color='purple'] {
+  --note: var(--note-purple);
 }
 
-.todos__notice .link-button {
-  padding: 0;
-  color: var(--text);
+.board-frame {
+  position: relative;
+  /* So that a note's menu goes over what is below the board. */
+  z-index: 1;
+  display: grid;
+  min-height: calc(100vh - 170px);
 }
 
-.todos__list {
+.board {
+  /* Notes stay among themselves, below menus and the search. */
+  isolation: isolate;
+  position: relative;
   margin: 0;
   padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: radial-gradient(circle, var(--border) 1px, transparent 1.5px) 0 0 / 24px 24px var(--board);
   list-style: none;
 }
 
-.todo {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.todo.found-block {
-  border-radius: 6px;
-  outline: 3px solid var(--found);
-}
-
-.todo[data-dragging] {
-  opacity: 0.5;
-}
-
-/* Where a dragged task would land. */
-.todo[data-drop='before'] {
-  box-shadow: 0 -2px 0 var(--accent);
-}
-
-.todo[data-drop='after'] {
-  box-shadow: 0 2px 0 var(--accent);
-}
-
-/* In the margin, so the boxes line up with the rest of the page. */
-.todo__handle {
+.board__empty {
   position: absolute;
-  left: -24px;
+  inset: 0;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 36px;
+  margin: 0;
+  padding: 24px;
   color: var(--muted);
+  text-align: center;
+  pointer-events: none;
+}
+
+.note-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  /* The same as NOTE in todo.ts. */
+  width: 190px;
+  min-height: 170px;
+  padding: 14px 8px 4px 14px;
+  border-radius: 2px 2px 14px 2px;
+  background: linear-gradient(rgb(255 255 255 / 0.12), transparent 40%) var(--note);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.14),
+    0 6px 14px rgb(0 0 0 / 0.1);
+  rotate: var(--tilt);
   cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition:
+    rotate 0.15s ease-out,
+    scale 0.15s ease-out,
+    box-shadow 0.15s ease-out;
+}
+
+/* Straight and on top while you use it. */
+.note-card:focus-within,
+.note-card:has([aria-expanded='true']) {
+  z-index: 100000 !important;
+  rotate: 0deg;
+}
+
+.note-card:has(textarea:focus) {
+  outline: 2px solid color-mix(in srgb, var(--text) 45%, transparent);
+}
+
+.note-card[data-dragging] {
+  z-index: 100001 !important;
+  rotate: 0deg;
+  scale: 1.04;
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 0.14),
+    0 16px 32px rgb(0 0 0 / 0.22);
+  cursor: grabbing;
+}
+
+.note-card.found-block {
+  outline: 4px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Peels off. */
+.note-card[data-leaving] {
+  translate: 24px 40px;
+  rotate: 12deg;
   opacity: 0;
+  transition:
+    translate 0.25s ease-in,
+    rotate 0.25s ease-in,
+    opacity 0.25s ease-in;
 }
 
-.todo:hover > .todo__handle {
-  opacity: 1;
+.note-card__foot {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
 }
 
-.page .todo > input[type='checkbox'] {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  min-height: 0;
-  margin: 9px 6px 9px 2px;
-  accent-color: var(--accent);
-  cursor: pointer;
+.note-card__foot .task-menu {
+  margin-left: auto;
 }
 
-/* As the title of a note: the field and a hidden copy of its text share one cell. */
-.todo__title {
+/* The field and a hidden copy of its text share one cell, so the field is as tall as the text. */
+.task-text {
   flex: 1;
   min-width: 0;
   display: grid;
 }
 
-.page .todo__title textarea,
-.todo__title::after {
+.page .task-text textarea,
+.task-text::after {
   grid-area: 1 / 1;
   min-width: 0;
   min-height: 0;
-  padding: 6px;
+  padding: 0 4px 0 0;
   border: 0;
   font-size: 1rem;
-  line-height: 1.5;
+  line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.page .todo__title textarea {
+.page .task-text textarea {
   background: transparent;
   resize: none;
   overflow: hidden;
 }
 
-.todo__title::after {
+.page .task-text textarea:focus {
+  outline: none;
+}
+
+.task-text::after {
   content: attr(data-value) ' ';
   visibility: hidden;
 }
 
-.todo[data-done] textarea {
-  color: var(--muted);
+/* Until you write in it, a note is dragged by its text too. */
+.note-card textarea:not(:focus) {
+  pointer-events: none;
+}
+
+.note-card textarea:focus {
+  cursor: text;
+}
+
+[data-done] > .task-text textarea {
+  opacity: 0.7;
   text-decoration: line-through;
 }
 
-/* The date field lies on top of it, unseen, and takes the clicks. */
-.todo__due {
+.page .task-check {
+  appearance: none;
   position: relative;
   flex: none;
-  display: grid;
-  place-items: center;
-  min-width: 36px;
-  height: 36px;
-  padding: 0 8px;
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 0.9rem;
-  white-space: nowrap;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--text) 60%, transparent);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.12s ease-out;
 }
 
-.todo__due:not([data-set]) {
+/* More room to hit it. */
+.task-check::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+
+.task-check::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--bg);
+  border-width: 0 2px 2px 0;
   opacity: 0;
+  transform: rotate(45deg);
 }
 
-.todo:hover .todo__due,
-.todo:focus-within .todo__due {
+.page .task-check:hover {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+.page .task-check:checked {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.task-check:checked::after {
   opacity: 1;
 }
 
-.todo__due:hover {
-  background: var(--surface-2);
-  color: var(--text);
+.task-due {
+  flex: none;
+  margin-left: 10px;
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  font-size: 0.8rem;
+  white-space: nowrap;
 }
 
-.todo__due:focus-within {
-  outline: 2px solid var(--accent);
-}
-
-.todo__due[data-overdue] {
-  color: var(--hard);
-  font-weight: 500;
-}
-
-.todo__due svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.page .todo__due input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+/* On a note, a long one takes two lines rather than push the menu off. */
+.note-card .task-due {
+  flex: 0 1 auto;
   min-width: 0;
-  height: 100%;
+  line-height: 1.3;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+/* Words and weight: a red would not show on every color of note. */
+.task-due[data-overdue] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The accent is too close to some colors of note. */
+.note-card :is(.task-check, .button--icon):focus-visible {
+  outline-color: var(--text);
+}
+
+.task-menu {
+  position: relative;
+}
+
+.task-menu .menu > .button--icon {
+  width: 34px;
+  min-height: 34px;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  opacity: 0;
+}
+
+:is(.note-card, .task-line):is(:hover, :focus-within) .menu > .button--icon {
+  opacity: 0.75;
+}
+
+.task-menu .menu > .button--icon:is(:hover, [aria-expanded='true']) {
+  opacity: 1;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.task-menu .menu__list {
+  cursor: default;
+}
+
+.swatches {
+  display: flex;
+  gap: 4px;
+  padding: 6px 6px 8px;
+}
+
+.swatches button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
+  border-radius: 50%;
+  background: var(--note);
+  cursor: pointer;
+}
+
+.swatches button[aria-checked='true'] {
+  position: relative;
+  border-color: var(--text);
+}
+
+.swatches button[aria-checked='true']::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 9px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--text);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+/* Only there to open the calendar, by the menu it is opened from. */
+.page .task-date {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
   min-height: 0;
   padding: 0;
   border: 0;
   opacity: 0;
-  cursor: pointer;
+  pointer-events: none;
 }
 
-.todo .button--icon {
-  width: 36px;
-  min-height: 36px;
-  border-color: transparent;
-  background: transparent;
+.todos :is(.task-list, .todos__done) ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-line {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 4px 0;
+  border-radius: 6px;
+}
+
+.task-line .task-text {
+  padding: 5px 0;
+}
+
+/* The bullet: a dot in the color of the note, which turns out to be a checkbox when you point at it. */
+.page .task-line .task-check {
+  width: 18px;
+  height: 18px;
+  margin-top: 8px;
+  background: var(--note);
+}
+
+.page .task-line .task-check:checked {
+  background: var(--text);
+}
+
+.task-line .task-due {
+  margin: 0;
+  line-height: 34px;
+}
+
+.task-line.found-block {
+  outline: 3px solid var(--found);
+}
+
+.task-line[data-leaving] {
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+
+.task-line[data-dragging] {
+  opacity: 0.4;
+}
+
+.task-line[data-drop='before'] {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.task-line[data-drop='after'] {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+.task-line__handle {
+  position: absolute;
+  left: -24px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 34px;
   color: var(--muted);
+  cursor: grab;
+  opacity: 0;
 }
 
-.todo .button--icon:hover,
-.todo .button--icon[aria-expanded='true'] {
-  background: var(--surface-2);
-  color: var(--text);
+.task-line:hover .task-line__handle {
+  opacity: 1;
+}
+
+.task-list__add {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.task-list__add svg {
+  flex: none;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.page .task-list__add input {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1rem;
+}
+
+.page .task-list__add input:focus {
+  outline: none;
+}
+
+.todos__done {
+  width: 100%;
+  max-width: 680px;
 }
 
 .todos__done summary {
   width: fit-content;
   padding: 8px 0;
   color: var(--muted);
-  font-size: 0.95rem;
   cursor: pointer;
 }
 
-/* Nothing to hover with: the date is always there, and tasks are moved from their menu. */
+.todos__done .link-button {
+  padding: 4px 0;
+  color: var(--muted);
+}
+
 @media (hover: none) {
-  .todo__due:not([data-set]) {
-    opacity: 1;
+  .task-menu .menu > .button--icon {
+    opacity: 0.75;
   }
 
-  .todo__handle {
+  .task-line__handle {
     display: none;
+  }
+}
+
+/* No room to drag things around: the notes follow each other. */
+@media (max-width: 640px) {
+  .board-frame {
+    min-height: 0;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 14px;
+    min-height: 320px;
+    padding: 14px;
+  }
+
+  .note-card {
+    position: relative;
+    width: auto;
+    min-height: 150px;
+    touch-action: auto;
+    cursor: pointer;
+  }
+
+  .todos__tidy {
+    display: none;
+  }
+
+  /* From the left column it would leave the screen. */
+  .note-card:nth-child(odd) .menu__list {
+    right: auto;
+    left: -100px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-card,
+  .task-line,
+  .task-check {
+    transition: none !important;
   }
 }
 
@@ -2793,8 +3352,10 @@ textarea {
 }
 
 .note {
+  /* Half the width of the text: at most about 80 characters on a line. */
+  --half: 320px;
   /* At the sides of the text. */
-  --gutter: max(16px, calc(50% - 410px));
+  --gutter: max(16px, calc(50% - var(--half)));
   position: relative;
 }
 
@@ -2809,8 +3370,7 @@ textarea {
 .note .outline:not(.outline--beside),
 .note .rich-editor__loading,
 .note .rich-editor__plain,
-.note .linked-from,
-.note > .page__notice {
+.note .linked-from {
   margin-inline: var(--gutter);
 }
 
@@ -2825,7 +3385,8 @@ textarea {
 
 .note .toolbar {
   order: 1;
-  padding: 6px var(--gutter);
+  /* A little wider than the text, to fit on one row. */
+  padding: 6px max(16px, calc(var(--gutter) - 20px));
   border-top: 1px solid var(--border);
   border-radius: 0;
 }
@@ -2874,14 +3435,14 @@ textarea {
   /* Fills the window, so clicking anywhere under the text goes on writing. */
   min-height: 65vh;
   padding: 0 var(--gutter) 96px;
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
 }
 
 /* Beside the text, below the toolbar. Over the margin, which belongs to the text. */
 .note .outline--beside {
   z-index: 1;
   top: 136px;
-  left: calc(50% + 410px + 24px);
+  left: calc(50% + var(--half) + 24px);
 }
 
 .note .outline--beside > div {

@@ -1,0 +1,74 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { createLeetCodeRepository } from '../features/leetcode';
+import { createNotesRepository } from '../features/notes';
+import { createTimerRepository } from '../features/timer';
+import { createTodoStore } from '../features/todo';
+import { createImageStore, createMemoryRecords } from '../lib/images';
+import { memoryRecords } from '../lib/records';
+import { createMemoryAdapter } from '../lib/storage';
+import { App } from './App';
+
+beforeEach(() => history.replaceState(null, '', '#/timer'));
+afterEach(cleanup);
+
+async function start() {
+  const storage = createMemoryAdapter();
+  await storage.set('notes.notes', [
+    { id: 'h', topicId: 'data-structures', title: 'Heaps', body: 'Use heapq.\nPush is O(log n)', createdAt: 1, updatedAt: 5 },
+    { id: 'u', topicId: 'gone', title: '', body: 'loose thought', createdAt: 1, updatedAt: 9 },
+  ]);
+  await storage.set('leetcode.problems', [
+    {
+      id: 'p', title: 'Kth Largest', number: 215, tags: ['array'], notes: '', createdAt: 1, updatedAt: 7,
+      solutions: [{ id: 's', name: 'Optimal', approach: 'Keep k biggest', code: 'heapq.nlargest(k, nums)', language: 'python' }],
+    },
+  ]);
+  const timer = createTimerRepository(storage);
+  const leetcode = createLeetCodeRepository(storage);
+  await storage.set('todo.todos', [{ id: 't', title: 'Renew passport', position: 0, createdAt: 1, updatedAt: 99 }]);
+  const notes = createNotesRepository(storage);
+  const todos = createTodoStore(storage);
+  render(
+    <App
+      initialTheme="light"
+      timer={{ initial: await timer.load(), repository: timer }}
+      leetcode={{ initial: await leetcode.load(), repository: leetcode }}
+      notes={{ initial: await notes.load(), repository: notes }}
+      todos={{ initial: (await todos.load()) ?? [], store: todos }}
+      images={createImageStore(createMemoryRecords())}
+      backupFolder={memoryRecords()}
+    />,
+  );
+}
+const go = (hash: string) =>
+  act(() => {
+    history.replaceState(null, '', hash);
+    window.dispatchEvent(new Event('hashchange'));
+  });
+
+it('names the window after what is open', async () => {
+  await start();
+  expect(document.title).toBe('Focus');
+  go('#/todo');
+  expect(document.title).toBe('To-do');
+  go('#/notes');
+  expect(document.title).toBe('Notes');
+  go('#/notes/h');
+  expect(document.title).toBe('Heaps');
+  go('#/notes/u');
+  expect(document.title).toBe('Untitled');
+  go('#/leetcode/p');
+  expect(document.title).toBe('215. Kth Largest');
+});
+
+it('shows the timer everywhere while it runs', async () => {
+  await start();
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  go('#/notes/h');
+  expect(document.title).toBe('Focus');
+  go('#/timer');
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  go('#/notes/h');
+  expect(document.title).toBe('Heaps');
+});

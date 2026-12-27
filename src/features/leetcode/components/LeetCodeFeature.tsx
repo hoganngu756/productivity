@@ -2,16 +2,23 @@ import { useState } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { DeletedList } from '../../../components/DeletedList';
 import { Menu } from '../../../components/Menu';
+import { Notice } from '../../../components/Notice';
 import { SaveAlert } from '../../../components/SaveAlert';
+import { Segmented } from '../../../components/Segmented';
 import { useBackup } from '../../../components/useBackup';
 import { useNotice } from '../../../lib/useNotice';
 import { useScreens } from '../../../lib/useScreens';
 import { LIST_HREF, useOpenProblem } from '../hooks/useOpenProblem';
 import type { ProblemsData } from '../hooks/useProblems';
-import { EMPTY_FILTER, displayTitle, findExisting, type ParsedInput, type ProblemFilter, type Sort } from '../logic/problem';
+import { EMPTY_FILTER, displayTitle, findExisting, type ParsedInput, type ProblemFilter } from '../logic/problem';
 import { AddProblemDialog } from './AddProblemDialog';
 import { ProblemList } from './ProblemList';
 import { ProblemPage } from './ProblemPage';
+
+const GROUPINGS = [
+  { value: 'all', label: 'All' },
+  { value: 'pattern', label: 'By pattern' },
+] as const;
 
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
@@ -25,7 +32,9 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
   const deletedProblem = deleted.find((p) => p.id === openId);
   // Kept here so the list looks the same when you come back to it.
   const [filter, setFilter] = useState<ProblemFilter>(EMPTY_FILTER);
-  const [sort, setSort] = useState<Sort>({ column: 'edited', descending: true });
+  const [sort, setSort] = useState(data.sort);
+  const [grouped, setGrouped] = useState(data.grouped);
+  const [closed, setClosed] = useState(data.closed);
   const [adding, setAdding] = useState(false);
 
   const [notice, setNotice] = useNotice(screen);
@@ -43,6 +52,12 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
     if (before) setNotice(`You deleted “${displayTitle(before)}” before, so it was restored with its notes and solutions.`, id);
   };
 
+  const fillIn = () => {
+    const { count: filled, undo } = actions.fillIn();
+    if (filled === 0) return setNotice('Nothing to fill in from NeetCode 250.', screen);
+    setNotice(`Filled in ${count(filled, 'problem')} from NeetCode 250.`, screen, undo);
+  };
+
   /** For when the button that was pressed is gone. */
   const focusHeading = () => root.current?.querySelector('h1')?.focus({ preventScroll: true });
 
@@ -51,17 +66,30 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
   return (
     <div ref={root} className="page" data-width={screen === null ? 'wide' : 'reading'}>
       {saveFailed && <SaveAlert onExport={exportBackup} onRetry={() => void retrySave()} />}
-      {screen !== null && <BackLink href={LIST_HREF}>Problems</BackLink>}
+      {/* A problem has its own, with more beside it. */}
+      {screen !== null && !problem && <BackLink href={LIST_HREF}>Problems</BackLink>}
       {screen === null && (
         <header className="page-head">
           <h1 tabIndex={-1}>Problems</h1>
           <div className="page-head__actions">
+            {problems.length > 0 && (
+              <Segmented
+                label="Show problems"
+                options={GROUPINGS}
+                value={grouped ? 'pattern' : 'all'}
+                onChange={(next) => {
+                  setGrouped(next === 'pattern');
+                  actions.rememberGrouped(next === 'pattern');
+                }}
+              />
+            )}
             <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
               Add problem
             </button>
             <Menu
               label="List options"
               items={[
+                { label: 'Fill in from NeetCode 250', onSelect: fillIn },
                 { label: 'Export backup', onSelect: exportBackup },
                 { label: 'Import backup', onSelect: importBackup },
                 { label: 'Automatic backups', onSelect: autoBackup },
@@ -72,9 +100,7 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
           </div>
         </header>
       )}
-      <p className="page__notice" role="status">
-        {notice}
-      </p>
+      <Notice notice={notice} onClose={() => setNotice('')} />
 
       {screen === null && problems.length > 0 && (
         <ProblemList
@@ -82,7 +108,17 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
           filter={filter}
           onFilter={setFilter}
           sort={sort}
-          onSort={setSort}
+          onSort={(next) => {
+            setSort(next);
+            actions.rememberSort(next);
+          }}
+          grouped={grouped}
+          closed={closed}
+          onClosed={(next) => {
+            setClosed(next);
+            actions.rememberClosed(next);
+          }}
+          onStatus={(id, status) => actions.update(id, { status })}
         />
       )}
       {screen === null && problems.length === 0 && (
@@ -121,6 +157,7 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
           onDelete={() => {
             actions.remove(problem.id);
             goTo(null);
+            setNotice(`Deleted “${displayTitle(problem)}”.`, null, () => actions.restore(problem.id));
           }}
         />
       )}

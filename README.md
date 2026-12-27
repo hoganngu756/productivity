@@ -40,30 +40,32 @@ npm run preview  # serve the build at the installed app's address, without openi
 
 - **Space** starts and pauses. Click a phase tab to switch phases. Reset restarts the current phase. Skip moves to the next phase without counting the current one.
 - After every 4 focus sessions (configurable), you get a long break instead of a short one.
-- **Hide the countdown in the tab** (on by default) keeps the browser tab title to just "Focus", "Short break" or "Long break". The settings panel shows a live preview of the tab. The favicon is static and never shows the time.
+- **Hide the countdown in the tab** (on by default) keeps the browser tab title to just "Focus", "Short break" or "Long break". The settings panel shows a live preview of the tab. In the other views the title is the open note, problem or view, unless the timer is running. The favicon is static and never shows the time.
 - Chime, desktop notification, auto-start for the next session, and a click sound on button presses (on by default) are in Settings. Your browser asks for notification permission the first time you turn notifications on.
 
-## Using the to-do list
+## Using the to-do board
 
-One list, under **To-do** (`#/todo`). The app opens here.
+The app opens here (`#/todo`). **Board** and **List** at the top show the same tasks in two ways, and the app remembers which one you used last.
 
-- **Add a task** by typing it and pressing Enter. New tasks go on top. Click a task's text to change it.
-- **Due date:** use the calendar at the end of a row. A date that has passed turns red. There are no reminders.
-- **Reorder** by dragging the handle left of a task, or with Move up and Move down in its "..." menu.
-- **Check off** a task and it moves to **Completed**, below the list; uncheck it there to bring it back. **Clear completed** is in the "..." menu at the top.
-- Deleting can be undone with **Undo**, until you delete something else or close the app.
+- **On the board**, double-click an empty spot or press **New note** to stick a note there, and click a note to write on it. Drag notes anywhere. With the keyboard, move one with the arrow keys while its checkbox has the focus. **Tidy up** puts them in rows, and can be undone. In a window as narrow as a phone, the notes follow each other in the order of the list.
+- **In the list**, Enter starts the next task, Shift+Enter a new line in the same one, and Backspace in an empty task removes it. Drag the handle left of a task to reorder, or use Move up and Move down in its "..." menu. The order of the list and the places on the board don't affect each other.
+- **Color and date** are in the "..." of a task, which shows when you point at it. A new note gets the color you used last. A date that has passed shows as **Overdue**. There are no reminders.
+- **Check off** a task and it moves to **Done**, at the bottom, after a moment; uncheck it to bring it back. **Clear all** empties Done.
+- Deleting can be undone with **Undo**, at the bottom for ten seconds. **Recently deleted**, in the "..." menu at the top, keeps deleted tasks for 30 days.
 
 ## Using the LeetCode tracker
 
 Switch views with **To-do / Timer / LeetCode / Notes** in the header (or go to `#/leetcode`). The timer keeps running while you're on the tracker, but Space only starts and pauses it on the Timer view.
 
-- **The list** shows every problem in a table. The ones edited last come first; click a column heading to sort by it instead, and again to reverse. Search looks for every word you type in titles, numbers, tags, notes and approaches.
-- **Add problem** takes a LeetCode link (the title is filled in from it), `1. Two Sum`, or any title. A link or number you already track opens the existing problem.
+- **The list** shows every problem in a table. The ones edited last come first; click a column heading to sort by it instead, and again to reverse; the app remembers it. Search looks for every word you type in titles, numbers, tags, notes and approaches.
+- **Add problem** takes a LeetCode link (the title is filled in from it), `1. Two Sum`, or any title. If it is in the NeetCode 250, its number, link, difficulty and pattern are filled in too. A problem you already track opens instead of being added twice.
 - **A problem's page** has its difficulty, status and tags, then two tabs: **Notes** and **Solutions**. Notes use the same editor as the Notes section, links included, described under [Using notes](#using-notes). Each problem has its own address, so the browser's Back button and bookmarks work. Change the title, number or link, or delete the problem, from the "..." menu.
 - **Solutions** can be several per problem (Brute force, Better, Optimal, or any name you like), each with its own time and space complexity, approach, language and code. Drag them to reorder, or use the "..." menu beside them. The code editor highlights Python, Java, C++, JavaScript and TypeScript; new problems start in the language you picked last. Tab indents; press Escape, then Tab, to leave the editor. Everything saves as you type.
 - **Several browser tabs** stay in step: an edit in one shows up in the others. If two tabs change the same problem at once, the newer edit wins.
-- Filter the list by difficulty and status.
-- **Recently deleted**, in the list's "..." menu, keeps deleted problems for 30 days. Adding a problem you deleted, by its link or number, restores it too. Single solutions are deleted right away.
+- Filter the list by difficulty and status. Click a problem's status in the list to change it there; the row keeps its place until you filter or sort again.
+- **Fill in from NeetCode 250**, in the list's "..." menu, adds missing numbers, links and patterns to problems you already have, and corrects a difficulty that is still on Medium. The list is in `src/features/leetcode/logic/neetcode250.ts`.
+- **By pattern**, above the list, groups it by the topics NeetCode uses (Arrays & Hashing, Two Pointers and so on), each with how many you've solved and how many need review. Click a pattern to close or open it, or use **Close all** and **Open all**; the app remembers which are closed. Set a problem's **Pattern** on its page; it is filled in from the tags when they name one.
+- **Recently deleted**, in the list's "..." menu, keeps deleted problems for 30 days. Right after deleting one, there is also **Undo**. Adding a problem you deleted, by its link or number, restores it too. Single solutions are deleted right away.
 - **Export backup** and **Import backup** are in the list's "..." menu, and cover the whole app: see [Backups](#backups).
 - If the browser refuses to save, a warning appears at the top of the tracker.
 
@@ -76,7 +78,7 @@ Press **⌘K** (Ctrl+K on Windows), or the Search button at the top, from anywhe
 General notes, grouped by topic (`#/notes`). Notes on a single problem stay on that problem's page.
 
 - **Topics** start as LeetCode, Data structures, AI-assisted coding and System design. **Add topic** makes more; rename or delete any of them, the starting ones included, from the "..." beside its name (on phones, from the "..." next to New note). Drag topics to reorder them, or use Move up and Move down in the same menu. Deleting a topic deletes its notes too, after asking.
-- **Recently deleted**, in the "..." menu, keeps deleted notes and topics for 30 days. Restoring a topic also brings back the notes that were deleted with it. Templates are deleted right away.
+- **Recently deleted**, in the "..." menu, keeps deleted notes and topics for 30 days. Right after deleting a note, there is also **Undo**. Restoring a topic also brings back the notes that were deleted with it. Templates are deleted right away.
 - **New note** adds a note to the open topic. Change its Topic to move it. A note you leave completely empty is removed.
 - **Pin** a note to keep it at the top of its topic and of All notes: use the pin at the end of its row, or **Pin note** in the note's "..." menu (the only way on phones).
 - **Templates:** a new note offers a few to start with: Data structure, Pattern, System design and AI workflow, the one for the note's topic first. Pick another, or press the same one again to take it back, until you start writing. To make your own, choose **Save as template** in a note's "..." menu. **Edit templates**, in the "..." menu of the notes list, is where you rename, change, add or delete them. Notes you already made from a template don't change with it.
@@ -116,7 +118,7 @@ src/
     richText/          The rich text editor (Tiptap). Use RichTextField wherever notes are written
   lib/                 Shared logic: storage.ts (async key-value StorageAdapter, localStorage today), syncing
                        lists between browser tabs, backups, addresses
-  styles/tokens.css    All colors and fonts; change these to restyle the app
+  styles/tokens.css    All colors and fonts; change these to restyle the app (Figtree itself is loaded in main.tsx)
   features/
     leetcode/          Same layout: logic/ (problem model, parsing, filters), services/, hooks/, components/
     notes/             Same layout: topics and rich text notes

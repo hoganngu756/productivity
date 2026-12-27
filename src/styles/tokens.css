@@ -4,12 +4,20 @@
  */
 :root {
   color-scheme: light;
-  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-clock: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+  --font-ui: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-clock: var(--font-ui);
 
   --bg: #f6f3ee;
   --surface: #ffffff;
   --surface-2: #efeae3;
+  /* The chosen option of a switch, raised from its --surface-2 track. */
+  --thumb: #ffffff;
+  /* Menus and dialogs, which lie over everything else. In the dark, what is higher is lighter. */
+  --popup: #ffffff;
+  --popup-2: #efeae3;
+  --popup-border: #e2dbd2;
+  /* Behind the sticky notes. */
+  --board: #efeae3;
   --text: #1f1c19;
   --muted: #6c655d;
   --border: #e2dbd2;
@@ -31,6 +39,13 @@
   --found: #f9dc93;
   /* Diagrams are drawn for a light page; this is how Excalidraw shows them on a dark one. */
   --drawing-filter: none;
+  /* Sticky notes. */
+  --note-yellow: #fdf0a3;
+  --note-pink: #fcd3dd;
+  --note-blue: #cde5fb;
+  --note-green: #d2efc3;
+  --note-orange: #fedbb3;
+  --note-purple: #e3d8f9;
   --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Solution highlighting: at least 4.5:1 against --surface. */
@@ -47,7 +62,12 @@
     color-scheme: dark;
     --bg: #141312;
     --surface: #1d1b19;
-    --surface-2: #29261f;
+    --surface-2: #2a2724;
+    --thumb: #46413b;
+    --popup: #26231f;
+    --popup-2: #35312c;
+    --popup-border: #46413b;
+    --board: #1d1b19;
     --text: #f2eee8;
     --muted: #a39b91;
     --border: #35312b;
@@ -64,6 +84,13 @@
     --field-border: #766e62;
     --found: #6a5220;
   --drawing-filter: invert(93%) hue-rotate(180deg);
+  /* Sticky notes. */
+  --note-yellow: #574c1c;
+  --note-pink: #5e303e;
+  --note-blue: #27455f;
+  --note-green: #33502c;
+  --note-orange: #5f4123;
+  --note-purple: #473b67;
 
     /* Solution highlighting: at least 4.5:1 against --surface. */
     --code-keyword: #e28a74;
@@ -79,7 +106,12 @@
   color-scheme: dark;
   --bg: #141312;
   --surface: #1d1b19;
-  --surface-2: #29261f;
+  --surface-2: #2a2724;
+  --thumb: #46413b;
+  --popup: #26231f;
+  --popup-2: #35312c;
+  --popup-border: #46413b;
+  --board: #1d1b19;
   --text: #f2eee8;
   --muted: #a39b91;
   --border: #35312b;
@@ -96,6 +128,13 @@
   --field-border: #766e62;
   --found: #6a5220;
   --drawing-filter: invert(93%) hue-rotate(180deg);
+  /* Sticky notes. */
+  --note-yellow: #574c1c;
+  --note-pink: #5e303e;
+  --note-blue: #27455f;
+  --note-green: #33502c;
+  --note-orange: #5f4123;
+  --note-purple: #473b67;
 
   /* Solution highlighting: at least 4.5:1 against --surface. */
   --code-keyword: #e28a74;

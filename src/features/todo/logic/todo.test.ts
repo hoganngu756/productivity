@@ -1,44 +1,81 @@
 import { expect, it } from 'vitest';
-import { createTodo, doneTodos, dueLabel, moveTodo, openTodos, sanitizeTodos } from './todo';
+import { addDays, createTodo, doneTodos, dueLabel, freeSpot, insertAfter, moveTodo, openTodos, sanitizeTodos, tidy, todoEntries } from './todo';
 
-const at = (id: string, position: number, more = {}) => ({ ...createTodo(id, []), id, position, ...more });
+const TODAY = '2026-12-31';
+const at = (id: string, position: number, more = {}) => ({ ...createTodo({}, []), id, position, ...more });
+const ids = (todos: { id: string }[]) => todos.map((t) => t.id);
+const overlap = (a: { left: number; top: number }, b: { left: number; top: number }) =>
+  Math.abs(a.left - b.left) < 190 && Math.abs(a.top - b.top) < 170;
 
-it('puts a new task on top', () => {
-  const first = createTodo('First', []);
-  const second = createTodo('Second', [first]);
-  expect(openTodos([first, second]).map((t) => t.title)).toEqual(['Second', 'First']);
+it('puts a new task at the end, or right after another', () => {
+  const list = [at('a', 0), at('b', 1)];
+  expect(createTodo({ title: 'New' }, list).position).toBeGreaterThan(1);
+  const [added, all] = insertAfter(list, 'a');
+  expect(ids(openTodos(all))).toEqual(['a', added.id, 'b']);
 });
 
-it('moves a task without touching the others', () => {
-  const list = [at('a', 0), at('b', 1), at('c', 2)];
-  const moved = moveTodo(list, 0, 1);
-  expect(openTodos(moved).map((t) => t.id)).toEqual(['b', 'a', 'c']);
-  expect(moved.filter((t) => list.includes(t))).toHaveLength(2);
-});
-
-it('leaves finished and deleted tasks where they are when moving', () => {
+it('moves a task, leaving finished and deleted ones alone', () => {
   const list = [at('a', 0), at('done', 0.5, { doneAt: 5 }), at('gone', 0.6, { deletedAt: 5 }), at('b', 1)];
   const moved = moveTodo(list, 1, 0);
-  expect(openTodos(moved).map((t) => t.id)).toEqual(['b', 'a']);
+  expect(ids(openTodos(moved))).toEqual(['b', 'a']);
   expect(moved).toHaveLength(4);
 });
 
 it('lists finished tasks, the last one first', () => {
-  expect(doneTodos([at('a', 0, { doneAt: 1 }), at('b', 1), at('c', 2, { doneAt: 9 })]).map((t) => t.id)).toEqual(['c', 'a']);
+  expect(ids(doneTodos([at('a', 0, { doneAt: 1 }), at('b', 1), at('c', 2, { doneAt: 9 })]))).toEqual(['c', 'a']);
+});
+
+it('finds room on the board, below when it is full', () => {
+  const taken = [{ left: 24, top: 24, height: 170 }];
+  const spot = freeSpot(taken, 700);
+  expect(overlap(spot, taken[0])).toBe(false);
+  expect(spot.top).toBe(24);
+  for (let i = 0; i < 12; i++) {
+    const next = freeSpot(taken, 700);
+    expect(taken.some((t) => overlap(t, next))).toBe(false);
+    expect(next.left + 190).toBeLessThanOrEqual(700);
+    taken.push({ ...next, height: 170 });
+  }
+  // A tall one doesn't fit above another.
+  const low = [{ left: 24, top: 218, height: 170 }];
+  expect(freeSpot(low, 240).top).toBe(24);
+  expect(freeSpot(low, 240, 300).top).toBeGreaterThanOrEqual(388);
+  // Narrower than a note.
+  expect(freeSpot([], 100).left).toBeGreaterThanOrEqual(0);
+});
+
+it('tidies notes into rows, in the order they were in, whatever their height', () => {
+  const notes = [
+    { id: 'low', left: 5, top: 600, height: 170 },
+    { id: 'right', left: 300, top: 10, height: 170 },
+    { id: 'left', left: 3, top: 22, height: 400 },
+  ];
+  const tidied = tidy(notes, 480);
+  expect(ids(tidied)).toEqual(['left', 'right', 'low']);
+  expect(tidied[0].top).toBe(tidied[1].top);
+  expect(tidied[2].top).toBeGreaterThan(tidied[0].top + 400);
 });
 
 it('names the days around today, also across months', () => {
-  expect(dueLabel('2026-12-31', '2026-12-31')).toEqual({ text: 'Today', overdue: false });
-  expect(dueLabel('2027-01-01', '2026-12-31')).toEqual({ text: 'Tomorrow', overdue: false });
-  expect(dueLabel('2026-12-30', '2026-12-31')).toEqual({ text: 'Yesterday', overdue: true });
-  expect(dueLabel('2026-12-01', '2026-12-31').overdue).toBe(true);
-  expect(dueLabel('2028-03-04', '2026-12-31').text).toContain('2028');
+  expect(dueLabel(TODAY, TODAY)).toBe('Today');
+  expect(addDays(TODAY, 1)).toBe('2027-01-01');
+  expect(dueLabel('2027-01-01', TODAY)).toBe('Tomorrow');
+  expect(dueLabel('2026-12-30', TODAY)).toBe('Yesterday');
+  expect(dueLabel('2026-12-30', TODAY, true)).toBe('Overdue, yesterday');
+  expect(dueLabel('2026-12-23', TODAY, true)).toMatch(/^Overdue, .*23/);
+  expect(dueLabel('2026-12-23', TODAY, true)).not.toMatch(/Wed/);
+  expect(dueLabel('2028-03-04', TODAY)).toContain('2028');
 });
 
-it('keeps what it can of damaged data', () => {
-  expect(sanitizeTodos([null, { title: 'no id' }, { id: 'x', title: 4, due: 'soon', doneAt: 'yes' }])).toEqual([
-    { id: 'x', title: '', due: null, doneAt: null, position: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },
+it('keeps what it can of damaged data, and tasks from before the board', () => {
+  expect(sanitizeTodos([null, { title: 'no id' }, { id: 'x', title: 4, due: 'soon', doneAt: 'yes', color: 'beige', x: 7, y: -3 }])).toEqual([
+    { id: 'x', title: '', due: null, doneAt: null, position: 0, color: 'yellow', x: 1, y: 0, z: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },
   ]);
+  expect(sanitizeTodos([{ id: 'old', title: 'Old' }])[0]).toMatchObject({ x: null, y: null });
   expect(sanitizeTodos([{ id: 'x', due: '2026-02-31' }])[0].due).toBeNull();
   expect(sanitizeTodos('nope')).toEqual([]);
+});
+
+it('gives search the text on one line, and nothing without text', () => {
+  expect(todoEntries([at('a', 0, { title: 'Buy\nmilk' }), at('b', 1)]).map((e) => e.title)).toEqual(['Buy milk']);
 });

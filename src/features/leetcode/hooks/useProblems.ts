@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { withEdit } from '../../../lib/sync';
 import { dropExpired, isLive, mergeLive } from '../../../lib/trash';
 import { useSyncedList } from '../../../lib/useSyncedList';
-import { applyPatch, createProblem, type Language, type ParsedInput, type Problem, type ProblemPatch } from '../logic/problem';
+import { fillFromNeetCode, type Filled } from '../logic/neetcode';
+import { applyPatch, createProblem, type Language, type ParsedInput, type Problem, type ProblemPatch, type Sort } from '../logic/problem';
 import type { LeetCodeData, LeetCodeRepository } from '../services/repository';
 
 export interface UseProblemsOptions {
@@ -38,6 +39,28 @@ export function useProblems({ initial, repository }: UseProblemsOptions) {
         lastLanguage.current = language;
         void repository.saveLanguage(language);
       },
+      /** Whether the list is grouped, for next time. */
+      rememberGrouped: (grouped: boolean) => void repository.saveGrouped(grouped),
+      /** Which patterns are closed in it, for next time. */
+      rememberClosed: (closed: string[]) => void repository.saveClosed(closed),
+      /** How the list is sorted, for next time. */
+      rememberSort: (sort: Sort) => void repository.saveSort(sort),
+      /** Adds what the NeetCode 250 knows to problems that lack it. Says how many, and how to take it back. */
+      fillIn() {
+        const before = new Map<string, Filled>();
+        const patches = new Map<string, Filled>();
+        for (const p of latestAll().filter(isLive)) {
+          const filled = fillFromNeetCode(p);
+          if (!filled) continue;
+          patches.set(p.id, filled);
+          before.set(p.id, Object.fromEntries(Object.keys(filled).map((key) => [key, p[key as keyof Filled]])));
+        }
+        // Keeps its time, or everything would count as edited just now.
+        const apply = (all: Map<string, Filled>) =>
+          change((ps) => ps.map((p) => (all.has(p.id) ? applyPatch(p, all.get(p.id)!, p.updatedAt) : p)));
+        if (patches.size > 0) apply(patches);
+        return { count: patches.size, undo: () => apply(before) };
+      },
       /** Adds those from a backup. */
       merge: (problems: Problem[]) => change((mine) => mergeLive(mine, problems)),
       remove(id: string) {
@@ -49,7 +72,7 @@ export function useProblems({ initial, repository }: UseProblemsOptions) {
       /** Erases everything that was deleted. */
       emptyDeleted: () => change((ps) => ps.filter(isLive)),
     }),
-    [repository, change],
+    [repository, change, latestAll],
   );
 
   useEffect(() => {
@@ -62,7 +85,7 @@ export function useProblems({ initial, repository }: UseProblemsOptions) {
   const deleted = useMemo(() => items.filter((p) => !isLive(p)), [items]);
 
   return useMemo(
-    () => ({ problems, deleted, latest, actions, saveFailed, retrySave }),
+    () => ({ problems, deleted, grouped: initial.grouped, closed: initial.closed, sort: initial.sort, latest, actions, saveFailed, retrySave }),
     [problems, deleted, latest, actions, saveFailed, retrySave],
   );
 }

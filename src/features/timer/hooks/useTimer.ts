@@ -11,6 +11,8 @@ import { startTicker } from '../services/ticker';
 export interface UseTimerOptions {
   initial: TimerData;
   repository: TimerRepository;
+  /** What the window is called while another view shows and the timer isn't running. */
+  otherTitle?: string;
 }
 
 /** What the rest of the app may do with the timer: back it up. */
@@ -21,7 +23,7 @@ export interface TimerHandle {
 }
 
 /** Wires the pure timer logic to the clock, the worker ticker, storage, sound and notifications. */
-export function useTimer({ initial, repository }: UseTimerOptions) {
+export function useTimer({ initial, repository, otherTitle }: UseTimerOptions) {
   const [settings, setSettingsState] = useState(initial.settings);
   const [state, setState] = useState(initial.state);
   const [sessions, setSessions] = useState(initial.sessions);
@@ -136,9 +138,10 @@ export function useTimer({ initial, repository }: UseTimerOptions) {
   const remainingMs = timer.getRemainingMs(state, now);
   const title = documentTitle(state.phase, remainingMs, settings.hideCountdownInTab);
 
+  const shownTitle = state.status === 'running' ? title : (otherTitle ?? title);
   useEffect(() => {
-    document.title = title;
-  }, [title]);
+    document.title = shownTitle;
+  }, [shownTitle]);
 
   return { settings, state, sessions, remainingMs, title, actions, handle };
 }

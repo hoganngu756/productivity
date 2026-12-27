@@ -1,54 +1,78 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BackLink } from '../../../components/BackLink';
+import { DeletedList } from '../../../components/DeletedList';
 import { Menu } from '../../../components/Menu';
+import { Notice } from '../../../components/Notice';
 import { SaveAlert } from '../../../components/SaveAlert';
+import { Segmented } from '../../../components/Segmented';
 import { useBackup } from '../../../components/useBackup';
-import { useDragOrder } from '../../../components/useDragOrder';
 import { dayStamp } from '../../../lib/backup';
 import { whenShown } from '../../../lib/jump';
-import { decodeId } from '../../../lib/useAddress';
+import { useNotice } from '../../../lib/useNotice';
 import { useNow } from '../../../lib/useNow';
+import { useScreens } from '../../../lib/useScreens';
+import { useFound } from '../hooks/useFound';
+import { useHeld } from '../hooks/useHeld';
+import { DELETED_HREF, useOnDeleted } from '../hooks/useOnDeleted';
 import type { TodosState } from '../hooks/useTodos';
-import { doneTodos, openTodos, type Todo } from '../logic/todo';
-import { TodoRow } from './TodoRow';
+import { doneTodos, openTodos, todoName, type Todo } from '../logic/todo';
+import { Board, type BoardHandle } from './Board';
+import { TaskLine } from './TaskLine';
+import { TaskList } from './TaskList';
+import type { TaskProps } from './TaskParts';
 
-const ADDRESS = '#/todo/';
-
-/** The task a search opened, from the address, until you do something. */
-function useFound() {
-  const [found, setFound] = useState<string | null>(null);
-  useEffect(() => {
-    const read = () => {
-      const { hash } = window.location;
-      setFound(hash.startsWith(ADDRESS) ? decodeId(hash.slice(ADDRESS.length)) : null);
-    };
-    read();
-    window.addEventListener('hashchange', read);
-    return () => window.removeEventListener('hashchange', read);
-  }, []);
-  useEffect(() => {
-    if (found === null) return;
-    const clear = () => setFound(null);
-    const events = ['pointerdown', 'keydown'] as const;
-    events.forEach((type) => window.addEventListener(type, clear));
-    return () => events.forEach((type) => window.removeEventListener(type, clear));
-  }, [found]);
-  return found;
+export type TodoView = 'board' | 'list';
+export interface TodoViewStore {
+  initial: TodoView;
+  save: (view: TodoView) => void;
 }
+const VIEWS = [
+  { value: 'board', label: 'Board' },
+  { value: 'list', label: 'List' },
+] as const;
 
-export function TodoFeature({ data }: { data: TodosState }) {
-  const { todos, actions, saveFailed, retrySave } = data;
-  const [text, setText] = useState('');
-  const [notice, setNotice] = useState<{ text: string; undo?: readonly string[] } | null>(null);
-  const [moved, setMoved] = useState('');
+const TIDIED = 'Tidied up.';
+
+/** The tasks, as sticky notes on a board or as a list. */
+export function TodoFeature({ data, view: stored }: { data: TodosState; view: TodoViewStore }) {
+  const { todos, deleted, actions, saveFailed, retrySave } = data;
+  const [view, setView] = useState(stored.initial);
   const [showDone, setShowDone] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const onDeleted = useOnDeleted();
+  const screen = onDeleted ? 'deleted' : null;
+  const root = useScreens(screen);
+  const [notice, setNotice] = useNotice(screen);
+  const board = useRef<BoardHandle | null>(null);
   const today = dayStamp(Math.max(useNow(), Date.now()));
   const found = useFound();
-  const { exportBackup, importBackup, autoBackup, input } = useBackup((result) => setNotice(result ? { text: result } : null));
+  const { exportBackup, importBackup, autoBackup, input } = useBackup((text) => setNotice(text, screen));
 
-  const open = openTodos(todos);
-  const done = doneTodos(todos);
+  const rowOf = (id: string) =>
+    [...(root.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === id);
+  /** `gone` are about to go: gives the focus, if one of them has it, to the next one. */
+  const focusAfter = (gone: readonly string[]) => {
+    const row = document.activeElement?.closest<HTMLElement>('[data-id]');
+    if (!row || !root.current?.contains(row) || !gone.includes(row.dataset.id!)) return;
+    const rows = [...row.parentElement!.children] as HTMLElement[];
+    const stays = (el: HTMLElement) => !gone.includes(el.dataset.id!);
+    const at = rows.indexOf(row);
+    const next = rows.slice(at).find(stays) ?? rows.slice(0, at).reverse().find(stays);
+    (next?.querySelector<HTMLElement>('.task-check') ?? root.current.querySelector('h1'))?.focus({ preventScroll: true });
+  };
+  const held = useHeld((ids) => focusAfter(ids.filter((id) => todos.find((t) => t.id === id)?.doneAt != null)));
+  const open = openTodos(todos, held.ids);
+  const done = doneTodos(todos).filter((t) => !held.ids.includes(t.id));
+
+  /** The task to write in once it's on the page. */
+  const writeIn = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const text = writeIn.current && rowOf(writeIn.current)?.querySelector('textarea');
+    if (!text) return;
+    writeIn.current = null;
+    text.focus({ preventScroll: true });
+    text.setSelectionRange(text.value.length, text.value.length);
+    text.closest('li')!.scrollIntoView?.({ block: 'nearest' });
+  });
 
   const foundDone = done.some((t) => t.id === found);
   useEffect(() => {
@@ -60,166 +84,160 @@ export function TodoFeature({ data }: { data: TodosState }) {
     whenShown(row, () => row()?.scrollIntoView?.({ block: 'center' }));
   }, [found]);
 
-  const move = (from: number, to: number) => {
-    actions.move(from, to);
-    setMoved(`${open[from].title} moved to position ${to + 1} of ${open.length}`);
-  };
-  const dragProps = useDragOrder({ type: 'application/x-todo', direction: 'vertical', count: open.length, onMove: move });
-
-  /** The row that had the focus is about to go: gives it to the one after it. */
-  const focusAfter = (list: Todo[], i: number) => {
-    const next = list[i + 1] ?? list[i - 1];
-    const rows = [...(root.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])];
-    const box = next && rows.find((el) => el.dataset.id === next.id)?.querySelector<HTMLElement>("input[type='checkbox']");
-    (box || field.current)?.focus({ preventScroll: true });
-  };
   const remove = (gone: Todo[], what: string) => {
-    actions.remove(gone.map((t) => t.id));
-    setNotice({ text: `Deleted ${what}.`, undo: gone.map((t) => t.id) });
+    const ids = gone.map((t) => t.id);
+    focusAfter(ids);
+    actions.remove(ids);
+    setNotice(`Deleted ${what}.`, null, () => actions.restore(ids));
+  };
+  /** For when the button that was pressed is gone. */
+  const focusHeading = () => root.current?.querySelector('h1')?.focus({ preventScroll: true });
+  /** The color you used last. */
+  const color = [...open].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.color;
+  const addNote = (at: Pick<Todo, 'x' | 'y'>) => {
+    writeIn.current = actions.add({ ...at, color }).id;
   };
 
-  const row = (list: Todo[], todo: Todo, i: number) => ({
+  const taskProps = (todo: Todo): TaskProps => ({
     todo,
     today,
     found: todo.id === found,
-    onChange: (patch: Partial<Pick<Todo, 'title' | 'due'>>) => actions.update(todo.id, patch),
+    leaving: held.leaving && held.ids.includes(todo.id) && todo.doneAt !== null,
+    onChange: (patch) => actions.update(todo.id, patch),
     onToggle: () => {
-      focusAfter(list, i);
-      actions.update(todo.id, { doneAt: todo.doneAt === null ? Date.now() : null });
+      const finished = todo.doneAt === null;
+      if (finished) held.hold(todo.id);
+      actions.update(todo.id, { doneAt: finished ? Date.now() : null });
     },
-    onDelete: () => {
-      focusAfter(list, i);
-      remove([todo], `“${todo.title.trim() || 'Untitled'}”`);
-    },
+    onDelete: () => remove([todo], `“${todoName(todo)}”`),
+    onEmpty: () => actions.remove([todo.id]),
   });
 
   return (
-    <div ref={root} className="page todos" data-width="reading">
+    <div ref={root} className="page todos" data-view={onDeleted ? 'deleted' : view}>
       {saveFailed && <SaveAlert onExport={exportBackup} onRetry={() => void retrySave()} />}
-      <header className="page-head">
-        <h1 tabIndex={-1}>To-do</h1>
-        <div className="page-head__actions">
-          <Menu
-            label="To-do options"
-            items={[
-              {
-                label: 'Clear completed',
-                disabled: done.length === 0,
-                onSelect: () => remove(done, done.length === 1 ? '1 completed task' : `${done.length} completed tasks`),
-              },
-              { label: 'Export backup', onSelect: exportBackup },
-              { label: 'Import backup', onSelect: importBackup },
-              { label: 'Automatic backups', onSelect: autoBackup },
-            ]}
-          />
-          {input}
-        </div>
-      </header>
-
-      <form
-        className="todos__add"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim()) actions.add(text.trim());
-          setText('');
-          field.current?.focus();
-        }}
-      >
-        <input
-          ref={field}
-          type="text"
-          aria-label="Add a task"
-          placeholder="Add a task"
-          autoComplete="off"
-          enterKeyHint="done"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button type="submit" className="button button--primary">
-          Add
-        </button>
-      </form>
-
-      <div className="page__notice todos__notice" role="status">
-        {notice && (
-          <>
-            <span>{notice.text}</span>
-            {notice.undo && (
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => {
-                  actions.restore(notice.undo!);
-                  setNotice(null);
-                  field.current?.focus();
-                }}
-              >
-                Undo
-              </button>
+      {onDeleted && <BackLink href="#/todo">To-do</BackLink>}
+      {!onDeleted && (
+        <header className="page-head">
+          <h1 tabIndex={-1}>To-do</h1>
+          <div className="page-head__actions todos__actions">
+            <Segmented
+              label="Show as"
+              options={VIEWS}
+              value={view}
+              onChange={(next) => {
+                setView(next);
+              // Undoing it would move notes you don't see.
+              if (notice?.text === TIDIED) setNotice('');
+                stored.save(next);
+              }}
+            />
+            {view === 'board' && (
+              <>
+                <button
+                  type="button"
+                  className="button todos__tidy"
+                  disabled={open.length === 0}
+                  onClick={() => {
+                    const before = open.map(({ id, x, y }) => ({ id, x, y }));
+                    actions.place(board.current!.tidied());
+                    setNotice(TIDIED, null, () => actions.place(before));
+                  }}
+                >
+                  Tidy up
+                </button>
+                <button type="button" className="button button--primary" onClick={() => addNote(board.current!.free())}>
+                  New note
+                </button>
+              </>
             )}
-            <button type="button" className="link-button" onClick={() => setNotice(null)}>
-              Dismiss
-            </button>
-          </>
-        )}
-      </div>
-
-      {open.length > 0 ? (
-        <ul className="todos__list" aria-label="Tasks">
-          {open.map((todo, i) => {
-            // Only the handle is dragged, so that text can still be selected with the mouse.
-            const { draggable, onDragStart, onDragEnd, ...rowProps } = dragProps(i);
-            return (
-              <TodoRow
-                key={todo.id}
-                {...row(open, todo, i)}
-                rowProps={{ ...rowProps, 'data-id': todo.id } as object}
-                handle={
-                  draggable && (
-                    <span
-                      className="todo__handle"
-                      draggable
-                      title="Drag to reorder"
-                      aria-hidden="true"
-                      onDragStart={(e) => {
-                        const item = e.currentTarget.closest('li')!;
-                        e.dataTransfer.setDragImage(item, 12, item.clientHeight / 2);
-                        onDragStart(e);
-                      }}
-                      onDragEnd={onDragEnd}
-                    >
-                      <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-                        <path d="M5 3h2v2H5zM9 3h2v2H9zM5 7h2v2H5zM9 7h2v2H9zM5 11h2v2H5zM9 11h2v2H9z" />
-                      </svg>
-                    </span>
-                  )
-                }
-                moves={[
-                  { label: 'Move up', disabled: i === 0, onSelect: () => move(i, i - 1) },
-                  { label: 'Move down', disabled: i === open.length - 1, onSelect: () => move(i, i + 1) },
-                ]}
-              />
-            );
-          })}
-        </ul>
-      ) : (
-        <div className="page__empty">
-          <h2>{done.length > 0 ? 'All done' : 'Nothing to do'}</h2>
-          <p>Tasks you add show up here.</p>
-        </div>
+            <Menu
+              label="To-do options"
+              items={[
+                { label: 'Export backup', onSelect: exportBackup },
+                { label: 'Import backup', onSelect: importBackup },
+                { label: 'Automatic backups', onSelect: autoBackup },
+                { label: 'Recently deleted', onSelect: () => (window.location.hash = DELETED_HREF) },
+              ]}
+            />
+            {input}
+          </div>
+        </header>
       )}
-      <span className="visually-hidden" role="log">
-        {moved}
-      </span>
 
-      {done.length > 0 && (
+      <Notice notice={notice} onClose={() => setNotice('')} />
+
+      {onDeleted ? (
+        <DeletedList
+          what="Tasks"
+          rows={deleted.map((todo) => ({
+            item: todo,
+            name: todoName(todo),
+            detail: todo.doneAt === null ? 'Task' : 'Finished task',
+            // The name is all of it.
+            text: '',
+            restore: () => {
+              actions.restore([todo.id]);
+              setNotice(`Restored “${todoName(todo)}”.`, screen);
+              focusHeading();
+            },
+          }))}
+          onEmpty={() => {
+            actions.emptyDeleted();
+            focusHeading();
+          }}
+        />
+      ) : view === 'board' ? (
+        <div className="board-frame">
+          <Board
+            todos={open}
+            taskProps={taskProps}
+            handle={board}
+            onAdd={addNote}
+            onPlace={actions.place}
+            onRaise={(id, at) => {
+              const top = Math.max(0, ...open.map((t) => t.z));
+              const todo = open.find((t) => t.id === id)!;
+              const covered = todo.z < top || open.some((t) => t.id !== id && t.z === top);
+              if (at || covered) actions.update(id, { ...at, ...(covered && { z: top + 1 }) });
+            }}
+          />
+          {open.length === 0 && <p className="board__empty">Double-click anywhere to stick a note here.</p>}
+        </div>
+      ) : (
+        <TaskList
+          todos={open}
+          taskProps={taskProps}
+          onAdd={(title) => actions.add({ title, color })}
+          onAddAfter={(todo) => {
+            writeIn.current = actions.addAfter(todo.id).id;
+          }}
+          onErase={(todo) => {
+            const i = open.indexOf(todo);
+            writeIn.current = (open[i - 1] ?? open[i + 1])?.id ?? null;
+            actions.remove([todo.id]);
+          }}
+          onMove={actions.move}
+        />
+      )}
+
+      {!onDeleted && done.length > 0 && (
         <details className="todos__done" open={showDone} onToggle={(e) => setShowDone(e.currentTarget.open)}>
-          <summary>Completed ({done.length})</summary>
-          <ul className="todos__list" aria-label="Completed tasks">
-            {done.map((todo, i) => (
-              <TodoRow key={todo.id} {...row(done, todo, i)} rowProps={{ 'data-id': todo.id } as object} />
+          <summary>
+            Done <span>{done.length}</span>
+          </summary>
+          <ul aria-label="Done">
+            {done.map((todo) => (
+              <TaskLine key={todo.id} {...taskProps(todo)} />
             ))}
           </ul>
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => remove(done, done.length === 1 ? '1 finished task' : `${done.length} finished tasks`)}
+          >
+            Clear all
+          </button>
         </details>
       )}
     </div>

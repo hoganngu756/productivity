@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { BackLink } from '../../../components/BackLink';
 import { LinkedFrom } from '../../../components/LinkedFrom';
 import { Menu } from '../../../components/Menu';
 import { RichTextField } from '../../../components/richText/RichTextField';
@@ -7,6 +8,7 @@ import { formatEdited } from '../../../lib/edited';
 import { useJump } from '../../../lib/jump';
 import { pageKey } from '../../../lib/pages';
 import { useNow } from '../../../lib/useNow';
+import { LIST_HREF } from '../hooks/useOpenProblem';
 import {
   DIFFICULTIES,
   DIFFICULTY_LABELS,
@@ -21,6 +23,7 @@ import {
   type ProblemPatch,
   type Status,
 } from '../logic/problem';
+import { PATTERNS, PATTERN_LABELS, patternFromTags, type Pattern } from '../logic/pattern';
 import { EditProblemDialog } from './EditProblemDialog';
 import { SolutionsField } from './SolutionsField';
 
@@ -49,6 +52,7 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
   useJump(page, (jump) => show(jump.place === page ? 'notes' : 'solutions'));
   // Typed as text so "dp, " keeps its trailing comma while you type.
   const [tagDraft, setTagDraft] = useState(problem.tags.join(', '));
+  const tagsBefore = useRef(problem.tags);
   const [seenTags, setSeenTags] = useState(problem.tags);
   if (seenTags !== problem.tags) {
     setSeenTags(problem.tags);
@@ -63,6 +67,12 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
 
   return (
     <article className="problem">
+      <div className="problem__bar">
+        <BackLink href={LIST_HREF}>Problems</BackLink>
+        <p className="page__saved">
+          {saved ? 'Saved' : 'Not saved'}, last edited {formatEdited(problem.updatedAt, now)}
+        </p>
+      </div>
       <header className="page-head">
         <h1 tabIndex={-1}>
           {problem.number != null && `${problem.number}. `}
@@ -78,13 +88,7 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
             label="Problem options"
             items={[
               { label: 'Edit title and link', onSelect: () => setEditing(true) },
-              {
-                label: 'Delete problem',
-                danger: true,
-                onSelect: () => {
-                  if (window.confirm(`Delete "${displayTitle(problem)}" with its notes and solutions? You can restore it for 30 days.`)) onDelete();
-                },
-              },
+              { label: 'Delete problem', danger: true, onSelect: onDelete },
             ]}
           />
         </div>
@@ -112,6 +116,17 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
           </select>
         </label>
         <label className="field">
+          <span className="field__label">Pattern</span>
+          <select value={problem.pattern ?? ''} onChange={(e) => onChange({ pattern: (e.target.value || null) as Pattern | null })}>
+            <option value="">No pattern</option>
+            {PATTERNS.map((pattern) => (
+              <option key={pattern} value={pattern}>
+                {PATTERN_LABELS[pattern]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
           <span className="field__label">Tags</span>
           <input
             placeholder="two pointers, hash map"
@@ -119,6 +134,11 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
             onChange={(e) => {
               setTagDraft(e.target.value);
               onChange({ tags: parseTags(e.target.value) });
+            }}
+            onFocus={() => (tagsBefore.current = problem.tags)}
+            onBlur={() => {
+              const pattern = patternFromTags(problem.tags);
+              if (!problem.pattern && pattern && tagsBefore.current !== problem.tags) onChange({ pattern });
             }}
           />
         </label>
@@ -157,10 +177,6 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
       </div>
 
       <LinkedFrom page={page} />
-
-      <p className="page__saved">
-        {saved ? 'Saved' : 'Not saved'}, last edited {formatEdited(problem.updatedAt, now)}
-      </p>
 
       {editing && (
         <EditProblemDialog

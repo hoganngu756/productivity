@@ -45,13 +45,7 @@ export function NotePage({ note, topics, templates, back, saved, onChange, onSav
           items={[
             { label: note.pinned ? 'Unpin note' : 'Pin note', onSelect: () => onChange({ pinned: !note.pinned }) },
             { label: 'Save as template', onSelect: onSaveAsTemplate, disabled: isBlank(note) },
-            {
-              label: 'Delete note',
-              danger: true,
-              onSelect: () => {
-                if (window.confirm(`Delete "${noteTitle(note)}"? You can restore it for 30 days.`)) onDelete();
-              },
-            },
+            { label: 'Delete note', danger: true, onSelect: onDelete },
           ]}
         />
       </div>

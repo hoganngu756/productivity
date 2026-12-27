@@ -5,17 +5,25 @@ export interface MenuItem {
   onSelect: () => void;
   disabled?: boolean;
   danger?: boolean;
+  /** For a menu to pick one of several from: whether it is this one. */
+  checked?: boolean;
 }
 
 interface Props {
   label: string;
   items: MenuItem[];
+  /** Goes above the items. Its buttons are part of the menu, and call `close` first. */
+  top?: (close: () => void) => ReactNode;
   icon?: ReactNode;
+  /** For a button that is more than an icon. */
+  buttonClass?: string;
   /** For a button inside something that scrolls, which would cut the menu off. */
   floating?: boolean;
 }
 
-/** Room to keep between a floating menu and the edges of the window, in px. */
+/** Between the button and its menu, in px. */
+const GAP = 4;
+/** Room to keep between a menu and the edges of the window, in px. */
 const EDGE = 8;
 
 const MORE = (
@@ -27,18 +35,26 @@ const MORE = (
 );
 
 /** A button, "more" unless given another icon, that opens a menu. Arrow keys, Home, End and Escape work as in any menu. */
-export function Menu({ label, items, icon = MORE, floating = false }: Props) {
+export function Menu({ label, items, top, icon = MORE, buttonClass = 'button button--icon', floating = false }: Props) {
   const [open, setOpen] = useState(false);
+  const withKeys = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const buttons = () => [...(list.current?.querySelectorAll('button') ?? [])];
   useLayoutEffect(() => {
-    if (!open || !floating || !list.current || !button.current) return;
+    if (!open || !list.current || !button.current) return;
     const anchor = button.current;
-    const { bottom, right } = anchor.getBoundingClientRect();
-    const { style, offsetWidth } = list.current;
+    const { top, bottom, right } = anchor.getBoundingClientRect();
+    const { style, offsetWidth, offsetHeight } = list.current;
+    const above = top - GAP - offsetHeight;
+    // Above the button when it would run off the bottom of the window, if it fits there.
+    const up = bottom + GAP + offsetHeight > window.innerHeight - EDGE && above >= EDGE;
+    if (!floating) {
+      if (up) Object.assign(style, { top: 'auto', bottom: `calc(100% + ${GAP}px)` });
+      return;
+    }
     const left = Math.min(right - offsetWidth, document.documentElement.clientWidth - offsetWidth - EDGE);
-    Object.assign(style, { position: 'fixed', top: `${bottom + 4}px`, left: `${Math.max(EDGE, left)}px`, right: 'auto' });
+    Object.assign(style, { position: 'fixed', top: `${up ? above : bottom + GAP}px`, left: `${Math.max(EDGE, left)}px`, right: 'auto' });
     // It would stay behind while its button moves on.
     const onScroll = () => {
       const now = anchor.getBoundingClientRect();
@@ -48,7 +64,8 @@ export function Menu({ label, items, icon = MORE, floating = false }: Props) {
     return () => window.removeEventListener('scroll', onScroll, true);
   }, [open, floating]);
   useEffect(() => {
-    if (open) buttons()[0]?.focus({ preventScroll: true });
+    // With the mouse, no item is chosen yet; the arrow keys then start from the ends.
+    if (open) (withKeys.current ? buttons()[0] : list.current)?.focus({ preventScroll: true });
   }, [open]);
 
   const close = () => {
@@ -65,7 +82,7 @@ export function Menu({ label, items, icon = MORE, floating = false }: Props) {
     const at = all.indexOf(document.activeElement as HTMLButtonElement);
     const target = {
       ArrowDown: (at + 1) % all.length,
-      ArrowUp: (at - 1 + all.length) % all.length,
+      ArrowUp: (Math.max(at, 0) - 1 + all.length) % all.length,
       Home: 0,
       End: all.length - 1,
     }[e.key];
@@ -87,21 +104,28 @@ export function Menu({ label, items, icon = MORE, floating = false }: Props) {
       <button
         ref={button}
         type="button"
-        className="button button--icon"
+        className={buttonClass}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={(e) => {
+          // A click that comes from a key has no count.
+          withKeys.current = e.detail === 0;
+          if (open) close();
+          else setOpen(true);
+        }}
       >
         {icon}
       </button>
       {open && (
-        <div ref={list} className="menu__list" role="menu" aria-label={label} onKeyDown={onKeyDown}>
+        <div ref={list} className="menu__list" role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}>
+          {top?.(close)}
           {items.map((item) => (
             <button
               key={item.label}
               type="button"
-              role="menuitem"
+              role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+              aria-checked={item.checked}
               tabIndex={-1}
               className="menu__item"
               data-danger={item.danger || undefined}

@@ -137,16 +137,19 @@ describe('NotesFeature', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Topic' }), { target: { value: 'data-structures' } });
     expect((await saved()).notes[0].topicId).toBe('data-structures');
 
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirm = vi.spyOn(window, 'confirm');
     const remove = () => {
       click('button', 'Note options');
       click('menuitem', 'Delete note');
     };
     remove();
-    expect(field('Title').value).toBe('Tries');
-    remove();
-    expect(confirm).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Deleted “Tries”.');
+    click('button', 'Undo');
+    expect((await saved()).notes[0].deletedAt).toBeNull();
+    follow('Tries');
+    remove();
+    expect(confirm).not.toHaveBeenCalled();
     expect((await saved()).notes.filter((n) => n.deletedAt === null)).toEqual([]);
   });
 

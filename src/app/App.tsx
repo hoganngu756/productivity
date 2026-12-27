@@ -3,8 +3,8 @@ import { BackupsContext } from '../components/useBackup';
 import { LeetCodeFeature, problemPages, useProblems, type LeetCodeData, type LeetCodeRepository } from '../features/leetcode';
 import { NotesFeature, notePages, useNotes, type NotesData, type NotesRepository } from '../features/notes';
 import { TimerFeature, type TimerData, type TimerHandle, type TimerRepository } from '../features/timer';
-import { TodoFeature, useTodos, type TodoData } from '../features/todo';
-import { createPageStore } from '../lib/pages';
+import { TodoFeature, useTodos, type TodoData, type TodoViewStore } from '../features/todo';
+import { createPageStore, pageHref } from '../lib/pages';
 import { returnTo } from '../lib/scrollMemory';
 import { PagesContext, usePublishPages } from '../lib/usePages';
 import { ImagesContext, type ImageStore } from '../lib/images';
@@ -25,6 +25,7 @@ import { VIEWS, VIEW_LABELS, useView } from './views';
 const Notes = memo(NotesFeature);
 const LeetCode = memo(LeetCodeFeature);
 const Todos = memo(TodoFeature);
+const BOARD: TodoViewStore = { initial: 'board', save: () => {} };
 
 interface Props {
   initialTheme: ThemePreference;
@@ -32,6 +33,7 @@ interface Props {
   leetcode: { initial: LeetCodeData; repository: LeetCodeRepository };
   notes: { initial: NotesData; repository: NotesRepository };
   todos: TodoData;
+  todoView?: TodoViewStore;
   images: ImageStore;
   /** Where the folder for automatic backups is remembered. */
   backupFolder: Records<FolderRecord>;
@@ -39,9 +41,9 @@ interface Props {
 }
 
 /** App shell. Each feature is a sibling folder under src/features and gets a view here. */
-export function App({ initialTheme, timer, leetcode, notes, todos, images, backupFolder, update }: Props) {
+export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BOARD, images, backupFolder, update }: Props) {
   const [theme, setTheme] = useTheme(initialTheme);
-  const { view, links } = useView();
+  const { view, hash, links } = useView();
   // Filled up front, as a view that was never opened can still be linked to.
   const [pages] = useState(() =>
     createPageStore([...notePages(notes.initial.notes), ...problemPages(leetcode.initial.problems)]),
@@ -50,8 +52,12 @@ export function App({ initialTheme, timer, leetcode, notes, todos, images, backu
   const noteData = useNotes(notes);
   const problemData = useProblems(leetcode);
   const todoData = useTodos(todos);
-  usePublishPages(pages, 'note', useMemo(() => notePages(noteData.notes), [noteData.notes]));
-  usePublishPages(pages, 'problem', useMemo(() => problemPages(problemData.problems), [problemData.problems]));
+  const allNotes = useMemo(() => notePages(noteData.notes), [noteData.notes]);
+  const allProblems = useMemo(() => problemPages(problemData.problems), [problemData.problems]);
+  usePublishPages(pages, 'note', allNotes);
+  usePublishPages(pages, 'problem', allProblems);
+  const openPage = [...allNotes, ...allProblems].find((page) => pageHref(page) === hash);
+  const title = openPage ? openPage.title.trim() || 'Untitled' : VIEW_LABELS[view];
   const timerHandle = useRef<TimerHandle>(null);
   const reminder = useExportReminder(
     useMemo(() => [...noteData.notes, ...problemData.problems, ...todoData.todos], [noteData.notes, problemData.problems, todoData.todos]),
@@ -134,10 +140,11 @@ export function App({ initialTheme, timer, leetcode, notes, todos, images, backu
               initial={timer.initial}
               repository={timer.repository}
               active={view === 'timer'}
+              otherTitle={view === 'timer' ? undefined : title}
               handleRef={timerHandle}
             />
           </div>
-          <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} />}</div>
+          <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} view={todoView} />}</div>
           <PagesContext.Provider value={pages}>
             <ImagesContext.Provider value={images}>
               <div hidden={view !== 'leetcode'}>{visited.includes('leetcode') && <LeetCode data={problemData} />}</div>

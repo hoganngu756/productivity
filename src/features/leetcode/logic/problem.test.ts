@@ -27,6 +27,12 @@ describe('parseProblemInput', () => {
     expect(parseProblemInput('https://leetcode.com/problems/two-sum/description/?envType=study')).toEqual({
       title: 'Two Sum',
       url: 'https://leetcode.com/problems/two-sum/',
+      // As NeetCode has it.
+      number: 1,
+    });
+    expect(parseProblemInput('leetcode.com/problems/the-skyline-problem')).toEqual({
+      title: 'The Skyline Problem',
+      url: 'https://leetcode.com/problems/the-skyline-problem/',
       number: null,
     });
   });
@@ -66,13 +72,15 @@ describe('findExisting', () => {
   const list = [
     problem({ id: 'a', title: 'Two Sum', number: 1 }),
     problem({ id: 'b', title: '3Sum', url: 'https://leetcode.com/problems/3sum/description/' }),
+    problem({ id: 'c', title: 'Interview question' }),
   ];
   const find = (text: string) => findExisting(list, parseProblemInput(text)!)?.id;
 
-  it('matches on link or number, not on title alone', () => {
+  it('matches on link or number, and on title only when NeetCode has it', () => {
     expect(find('https://leetcode.com/problems/3sum/')).toBe('b');
     expect(find('1. Two Sum')).toBe('a');
-    expect(find('Two Sum')).toBeUndefined();
+    expect(find('Two Sum')).toBe('a');
+    expect(find('Interview question')).toBeUndefined();
     expect(find('https://leetcode.com/problems/3sum-closest/')).toBeUndefined();
   });
 });

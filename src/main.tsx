@@ -7,11 +7,13 @@ import { applyTheme, loadTheme } from './app/theme';
 import { createLeetCodeRepository } from './features/leetcode';
 import { createNotesRepository } from './features/notes';
 import { createTimerRepository } from './features/timer';
-import { createTodoStore } from './features/todo';
+import { createTodoStore, loadTodoView } from './features/todo';
 import { createImageStore, createIndexedDbRecords } from './lib/images';
 import { indexedDbRecords } from './lib/records';
 import { startScrollMemory } from './lib/scrollMemory';
 import { storage } from './lib/storage';
+import '@fontsource-variable/figtree/wght.css';
+import '@fontsource-variable/figtree/wght-italic.css';
 import './styles/tokens.css';
 import './styles/global.css';
 
@@ -21,13 +23,17 @@ async function bootstrap() {
   const notesRepository = createNotesRepository(storage);
   const todos = createTodoStore(storage);
   const images = createImageStore(createIndexedDbRecords());
-  const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial] = await Promise.all([
+  // Before anything shows, so that the text doesn't change shape and notes on the board are measured right.
+  const font = document.fonts.load("1em 'Figtree Variable'").catch(() => {});
+  const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial, todoView] = await Promise.all([
     loadTheme(),
     repository.load(),
     leetcodeRepository.load(),
     notesRepository.load(),
     todos.load(),
+    loadTodoView(storage),
   ]);
+  await font;
   applyTheme(initialTheme);
   startScrollMemory();
 
@@ -44,6 +50,7 @@ async function bootstrap() {
         leetcode={{ initial: leetcodeInitial, repository: leetcodeRepository }}
         notes={{ initial: notesInitial, repository: notesRepository }}
         todos={{ initial: todosInitial ?? [], store: todos }}
+        todoView={todoView}
         images={images}
         backupFolder={indexedDbRecords('productivity-backups', 'folders')}
         update={update}

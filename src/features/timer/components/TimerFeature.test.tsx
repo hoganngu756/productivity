@@ -72,6 +72,22 @@ describe('TimerFeature: browser tab title', () => {
     expect(preview.textContent).toBe('Focus');
   });
 
+  it('says which lengths are allowed, and that the old one was kept', async () => {
+    await setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const field = screen.getByRole('spinbutton', { name: 'Focus' }) as HTMLInputElement;
+    const error = () => document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent;
+    fireEvent.change(field, { target: { value: '' } });
+    expect(error()).toBeFalsy();
+    fireEvent.change(field, { target: { value: '500' } });
+    expect(error()).toBe('Use a whole number from 1 to 180.');
+    fireEvent.blur(field);
+    expect(field.value).toBe('25');
+    expect(error()).toBe('Kept 25. Use a whole number from 1 to 180.');
+    fireEvent.change(field, { target: { value: '30' } });
+    expect(error()).toBeFalsy();
+  });
+
   it('Space starts and pauses the timer', async () => {
     await setup();
     fireEvent.keyDown(window, { code: 'Space', key: ' ' });

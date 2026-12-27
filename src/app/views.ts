@@ -16,7 +16,7 @@ const START: Record<View, string> = { todo: '#/todo', timer: '#/timer', leetcode
  * The current view lives in the URL hash, so it survives reloads and can be bookmarked. `links` go back to
  * where you were in the other view, e.g. the open problem, and to the start of the current one.
  */
-export function useView(): { view: View; links: Record<View, string> } {
+export function useView(): { view: View; hash: string; links: Record<View, string> } {
   const [hash, setHash] = useState(() => window.location.hash);
   const view = viewFromHash(hash);
   const [visited, setVisited] = useState(START);
@@ -29,5 +29,5 @@ export function useView(): { view: View; links: Record<View, string> } {
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
-  return { view, links: { ...visited, [view]: START[view] } };
+  return { view, hash, links: { ...visited, [view]: START[view] } };
 }
