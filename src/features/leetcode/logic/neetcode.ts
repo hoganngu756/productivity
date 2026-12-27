@@ -2,7 +2,7 @@ import { NEETCODE_LIST } from './neetcode250';
 import { PATTERNS, type Pattern } from './pattern';
 import type { Difficulty, Problem } from './problem';
 
-export interface KnownProblem {
+interface KnownProblem {
   number: number;
   /** Its name in LeetCode's links. */
   slug: string;

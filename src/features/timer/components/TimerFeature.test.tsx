@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createLocalStorageAdapter, createMemoryAdapter } from '../../../lib/storage';
+import { createLocalStorageAdapter } from '../../../lib/storage';
+import { createMemoryAdapter } from '../../../test/memoryAdapter';
 import { createTimerRepository } from '../services/repository';
 import { TimerFeature } from './TimerFeature';
 

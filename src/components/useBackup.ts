@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import { useFilePicker } from './useFilePicker';
 
 /** Backs up the whole app, whichever view it's asked from. Both say how it went. */
-export interface Backups {
+interface Backups {
   exportAll(): Promise<string>;
   importText(text: string): Promise<string>;
   /** Opens the settings for automatic backups. */

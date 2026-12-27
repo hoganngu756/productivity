@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dayStamp } from '../../../lib/backup';
-import { createMemoryAdapter } from '../../../lib/storage';
+import { createMemoryAdapter } from '../../../test/memoryAdapter';
 import { createTodoStore, loadTodoView, type TodoView } from '..';
 import { useTodos } from '../hooks/useTodos';
 import { createTodo, type Todo } from '../logic/todo';
@@ -47,8 +47,9 @@ const menu = (title: string, item: string, role = 'menuitem') => {
 };
 const choose = (view: string) => fireEvent.click(screen.getByRole('radio', { name: view }));
 /** jsdom has no pointer events with a place. */
-const pointer = (el: Element, type: string, x: number, y: number) => {
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
+const pointer = (el: Element, type: string, x: number, y: number, more: MouseEventInit = {}) => {
+  const buttons = type === 'pointerup' ? 0 : 1;
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons, ...more });
   Object.defineProperty(event, 'pointerId', { value: 1 });
   fireEvent(el, event);
 };
@@ -60,7 +61,7 @@ it('adds a note to write on', async () => {
   const field = document.activeElement!;
   expect(field.tagName).toBe('TEXTAREA');
   write(field, 'Buy milk\nand eggs');
-  fireEvent.blur(field);
+  act(() => (field as HTMLElement).blur());
   const [todo] = await saved();
   expect(todo.title).toBe('Buy milk\nand eggs');
   expect(todo.x).not.toBeNull();
@@ -72,7 +73,7 @@ it('adds a note where you double-click, and drops it when nothing is written', a
   fireEvent.doubleClick(board, { clientX: 400, clientY: 300 });
   expect(titles()).toEqual(['One', '']);
   expect((await saved())[1].y).toBeGreaterThan(200);
-  fireEvent.blur(document.activeElement!);
+  act(() => (document.activeElement as HTMLElement).blur());
   expect(titles()).toEqual(['One']);
   fireEvent.doubleClick(note('One'));
   expect(titles()).toEqual(['One']);
@@ -413,6 +414,7 @@ it('has a color for the very first note', async () => {
 it('puts the cursor where you click on a note', async () => {
   await start([task('a', 'One two', 0)]);
   const el = text('One two') as HTMLTextAreaElement;
+  el.getBoundingClientRect = () => ({ top: 0, bottom: 200 }) as DOMRect;
   Object.assign(document, { caretPositionFromPoint: () => ({ offsetNode: el, offset: 3 }) });
   pointer(note('One two'), 'pointerdown', 50, 50);
   pointer(note('One two'), 'pointerup', 50, 50);
@@ -430,4 +432,82 @@ it('remembers how the board and the list were left', async () => {
   first.saveSort!('date');
   first.saveColor!('pink');
   expect(await loadTodoView(storage)).toMatchObject({ initial: 'list', width: 800, sort: 'date', color: 'pink' });
+});
+
+it('lets go of a note when the button was released unseen, such as over a menu of the system', async () => {
+  const { saved } = await start([task('a', 'One', 0)]);
+  pointer(note('One'), 'pointerdown', 50, 50);
+  pointer(note('One'), 'pointermove', 50, 90);
+  pointer(note('One'), 'pointermove', 300, 400, { buttons: 0 });
+  pointer(note('One'), 'pointermove', 500, 500, { buttons: 0 });
+  expect((await saved())[0].y).toBe(50);
+  expect(note('One').dataset.dragging).toBeUndefined();
+  // On a Mac that opens a menu, and nothing says when it's over.
+  pointer(note('One'), 'pointerdown', 50, 50, { ctrlKey: true });
+  pointer(note('One'), 'pointermove', 50, 150);
+  expect(note('One').dataset.dragging).toBeUndefined();
+});
+
+it('keeps a note under the mouse while the page scrolls', async () => {
+  const { saved } = await start([task('a', 'One', 0)]);
+  const board = screen.getByRole('list', { name: 'Board' });
+  let top = 100;
+  board.getBoundingClientRect = () => ({ left: 0, top, width: 1000, height: 480 }) as DOMRect;
+  pointer(note('One'), 'pointerdown', 50, 150);
+  top = 40;
+  pointer(note('One'), 'pointermove', 50, 160);
+  pointer(note('One'), 'pointerup', 50, 160);
+  expect((await saved())[0].y).toBe(80);
+});
+
+it.each(['board', 'list', 'calendar'] as const)('keeps an empty task while you use its menu, on the %s', async (view) => {
+  const { saved } = await start(view === 'list' ? [task('a', 'One', 0)] : [], view);
+  if (view === 'list') fireEvent.keyDown(text('One'), { key: 'Enter' });
+  else fireEvent.click(screen.getByRole('button', { name: view === 'board' ? 'New note' : 'New task' }));
+  const count = (await saved()).length;
+  const options = () => screen.getByRole('button', { name: 'Untitled options' });
+  act(() => options().focus());
+  fireEvent.click(options());
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Pink' }));
+  expect((await saved()).at(-1)!.color).toBe('pink');
+  // Back to writing, which is what is left to do.
+  const field = document.activeElement as HTMLTextAreaElement;
+  expect([field.tagName, field.value]).toEqual(['TEXTAREA', '']);
+  // Left for good, it goes.
+  act(() => options().focus());
+  act(() => options().blur());
+  expect(await saved()).toHaveLength(count - 1);
+});
+
+it('keeps an empty task while you choose how often it repeats', async () => {
+  const { saved } = await start();
+  fireEvent.click(screen.getByRole('button', { name: 'New note' }));
+  act(() => screen.getByRole('button', { name: 'Untitled options' }).focus());
+  fireEvent.click(screen.getByRole('button', { name: 'Untitled options' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Repeat' }));
+  act(() => screen.getByRole('radio', { name: 'Every day', hidden: true }).focus());
+  fireEvent.click(screen.getByRole('radio', { name: 'Every day', hidden: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }));
+  expect((await saved())[0].repeat).toEqual({ days: [0, 1, 2, 3, 4, 5, 6] });
+  expect(document.activeElement!.tagName).toBe('TEXTAREA');
+});
+
+it('never drags the text of a note by itself', async () => {
+  await start([task('a', 'One', 0)]);
+  const event = new Event('dragstart', { bubbles: true, cancelable: true });
+  fireEvent(text('One'), event);
+  expect(event.defaultPrevented).toBe(true);
+});
+
+it('writes on at the end after a click below the text', async () => {
+  await start([task('a', 'One', 0)]);
+  const field = text('One') as HTMLTextAreaElement;
+  field.getBoundingClientRect = () => ({ top: 20, bottom: 40 }) as DOMRect;
+  // What Chrome says about a place under a field.
+  const document_ = document as { caretPositionFromPoint?: unknown };
+  document_.caretPositionFromPoint = () => ({ offsetNode: field, offset: 0 });
+  pointer(note('One'), 'pointerdown', 50, 120);
+  pointer(note('One'), 'pointerup', 50, 120);
+  delete document_.caretPositionFromPoint;
+  expect(field.selectionStart).toBe(3);
 });

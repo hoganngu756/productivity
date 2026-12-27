@@ -32,7 +32,7 @@ const KEYS = {
 } as const;
 
 /** Keeps the session log from growing without bound in localStorage. */
-export const MAX_SESSIONS = 1000;
+const MAX_SESSIONS = 1000;
 
 function isSessionRecord(value: unknown): value is SessionRecord {
   const r = value as SessionRecord;

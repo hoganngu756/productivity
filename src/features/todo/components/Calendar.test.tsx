@@ -1,6 +1,6 @@
 import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createMemoryAdapter } from '../../../lib/storage';
+import { createMemoryAdapter } from '../../../test/memoryAdapter';
 import { createTodoStore, loadTodoView } from '..';
 import { useTodos } from '../hooks/useTodos';
 import { createTodo, type Todo } from '../logic/todo';
@@ -82,8 +82,7 @@ it('adds a task on the day you click, and drops it when nothing is written', asy
   fireEvent.change(field, { target: { value: 'Wrap gifts' } });
   // Clicking elsewhere only ends the writing.
   fireEvent.pointerDown(cell('2026-12-10'));
-  fireEvent.blur(field);
-  field.blur();
+  act(() => field.blur());
   fireEvent.click(cell('2026-12-10'));
   expect((await saved()).map((t) => [t.title, t.due])).toEqual([['Wrap gifts', '2026-12-24']]);
   fireEvent.click(within(cell('2026-12-25')).getByRole('button', { name: /^Add a task on/ }));

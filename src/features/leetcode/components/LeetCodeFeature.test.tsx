@@ -2,7 +2,7 @@ import { EditorView } from '@codemirror/view';
 import type { Editor } from '@tiptap/core';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMemoryAdapter } from '../../../lib/storage';
+import { createMemoryAdapter } from '../../../test/memoryAdapter';
 import { useProblems, type UseProblemsOptions } from '../hooks/useProblems';
 import { createProblem } from '../logic/problem';
 import { createLeetCodeRepository } from '../services/repository';

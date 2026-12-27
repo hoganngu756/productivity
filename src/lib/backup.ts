@@ -9,7 +9,7 @@ export function dayStamp(now = Date.now()): string {
 
 export const backupFileName = () => `productivity-backup-${dayStamp()}.json`;
 
-export interface MergedItems<T> {
+interface MergedItems<T> {
   items: T[];
   added: number;
   /** Items you have, replaced by a more recently edited copy. */

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createMemoryAdapter } from '../../../lib/storage';
+import { createMemoryAdapter } from '../../../test/memoryAdapter';
 import { createTodoStore, type TodoView } from '..';
 import { useTodos } from '../hooks/useTodos';
 import { createTodo, type Todo } from '../logic/todo';

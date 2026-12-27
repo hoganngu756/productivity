@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { DeletedList } from '../../../components/DeletedList';
 import { Menu } from '../../../components/Menu';
@@ -96,6 +96,28 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
     text.closest('li')!.scrollIntoView?.({ block: 'nearest' });
   });
 
+  /** After something else about a task without text, that's what is left to do. */
+  const writeOn = (todo: Todo) => {
+    if (!todo.title.trim()) writeIn.current = todo.id;
+  };
+  const emptyRow = (el: EventTarget) => {
+    const row = (el as Element).closest<HTMLElement>('[data-id]');
+    const todo = row && data.latest().find((t) => t.id === row.dataset.id);
+    return todo && !todo.title.trim() ? { row, todo } : null;
+  };
+  /** A task left without text goes, but not while you use its menu, choose how often it repeats, or go to another window. */
+  const onBlur = (e: FocusEvent) => {
+    const empty = emptyRow(e.target);
+    const to = e.relatedTarget as Element | null;
+    if (!empty || empty.row.contains(to) || to?.closest('dialog') || document.activeElement === e.target) return;
+    actions.remove([empty.todo.id]);
+  };
+  /** Pressing the mouse on the task itself isn't leaving it either. */
+  const onMouseDown = (e: MouseEvent) => {
+    const inside = emptyRow(e.target)?.row.contains(document.activeElement);
+    if (inside && !(e.target as Element).closest('button, input, textarea')) e.preventDefault();
+  };
+
   const foundDone = done.some((t) => t.id === found);
   useEffect(() => {
     if (foundDone) setShowDone(true);
@@ -125,6 +147,7 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
   };
   /** To another day of the calendar, or to none. */
   const replan = (todo: Todo, due: string | null) => {
+    writeOn(todo);
     actions.update(todo.id, due ? { due } : { due, repeat: null });
     const name = `“${todoName(todo)}”`;
     setNotice(due ? `Moved ${name} to ${dayName(due)}.` : `Took the date off ${name}.`, null, () =>
@@ -144,7 +167,8 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
   });
   const setRepeat = (todo: Todo, repeat: Repeat | null) => {
     setRepeating(null);
-    focusMenu.current = todo.id;
+    if (todo.title.trim()) focusMenu.current = todo.id;
+    else writeOn(todo);
     if (!repeat && !todo.repeat) return;
     actions.update(todo.id, { repeat, ...(repeat && { due: firstOn(repeat, todo.due ?? today) }) });
     const name = `“${todoName(todo)}”`;
@@ -177,6 +201,7 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
     found: todo.id === found,
     leaving: held.leaving && held.ids.includes(todo.id) && todo.doneAt !== null,
     onChange: (patch) => {
+      if (patch.title === undefined) writeOn(todo);
       actions.update(todo.id, patch.due === null ? { ...patch, repeat: null } : patch);
       if (!patch.color) return;
       setPicked(patch.color);
@@ -196,11 +221,10 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
     },
     onRepeat: () => setRepeating(todo.id),
     onDelete: () => remove([todo], `“${todoName(todo)}”`),
-    onEmpty: () => actions.remove([todo.id]),
   });
 
   return (
-    <div ref={root} className="page todos" data-view={onDeleted ? 'deleted' : view}>
+    <div ref={root} className="page todos" data-view={onDeleted ? 'deleted' : view} onBlur={onBlur} onMouseDown={onMouseDown}>
       {saveFailed && <SaveAlert onExport={exportBackup} onRetry={() => void retrySave()} />}
       {onDeleted && <BackLink href="#/todo">To-do</BackLink>}
       {!onDeleted && (
@@ -259,7 +283,15 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
 
       <Notice notice={notice} onClose={() => setNotice('')} />
       {asked && (
-        <RepeatDialog todo={asked} today={today} onSubmit={(repeat) => setRepeat(asked, repeat)} onCancel={() => setRepeating(null)} />
+        <RepeatDialog
+          todo={asked}
+          today={today}
+          onSubmit={(repeat) => setRepeat(asked, repeat)}
+          onCancel={() => {
+            setRepeating(null);
+            writeOn(asked);
+          }}
+        />
       )}
 
       {onDeleted ? (

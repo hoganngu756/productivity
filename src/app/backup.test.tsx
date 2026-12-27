@@ -7,7 +7,7 @@ import { createTodoStore } from '../features/todo';
 import { download } from '../lib/download';
 import { createImageStore, createMemoryRecords } from '../lib/images';
 import { memoryRecords } from '../lib/records';
-import { createMemoryAdapter } from '../lib/storage';
+import { createMemoryAdapter } from '../test/memoryAdapter';
 import { fakeFolder } from '../test/fakeFolder';
 import { App } from './App';
 

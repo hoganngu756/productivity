@@ -3014,12 +3014,9 @@ textarea {
 }
 
 .todos__actions {
-  margin-left: auto;
-}
-
-.todos__actions {
   flex-wrap: wrap;
   align-items: center;
+  margin-left: auto;
 }
 
 [data-color='yellow'] {
@@ -3176,6 +3173,11 @@ textarea {
 .task-text::after {
   content: attr(data-value) ' ';
   visibility: hidden;
+}
+
+/* Only as high as the text, so that the rest of a note can be dragged while you write on it. */
+.note-card .task-text {
+  align-content: start;
 }
 
 /* Until you write in it, a note is dragged by its text too. */

@@ -17,6 +17,7 @@ const tilt = (id: string) => ([...id].reduce((sum, c) => (sum * 31 + c.charCodeA
 
 /** The place in the text under the mouse, or its end where there is none. */
 function clickedAt(text: HTMLTextAreaElement, x: number, y: number): number {
+  if (y > text.getBoundingClientRect().bottom) return text.value.length;
   // Until you write in it, the mouse goes through it to the note.
   text.style.pointerEvents = 'auto';
   const at = document.caretPositionFromPoint?.(x, y);
@@ -45,26 +46,38 @@ export function StickyNote({ size, home, onMove, onRaise, ...task }: Props) {
     top: Math.min(Math.max(0, size!.height - 60), Math.max(0, top)),
   });
 
+  /** Where the mouse is on the board, which may scroll under it. */
+  const onBoard = (e: PointerEvent<HTMLElement>) => {
+    const { left, top } = e.currentTarget.parentElement!.getBoundingClientRect();
+    return { x: e.clientX - left, y: e.clientY - top };
+  };
+  const drop = () => {
+    start.current = null;
+    if (drag) onMove(drag);
+    setDrag(null);
+  };
+
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
     // A text you're writing in takes the mouse for itself.
-    if (e.button !== 0 || target.closest('button, input, textarea, .menu')) return;
-    start.current = { x: e.clientX, y: e.clientY };
+    // With Control, a Mac opens a menu.
+    if (e.button !== 0 || e.ctrlKey || target.closest('button, input, textarea, .menu')) return;
+    start.current = onBoard(e);
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
-  const onPointerMove = (e: PointerEvent) => {
-    if (!start.current || !size) return;
-    const [dx, dy] = [e.clientX - start.current.x, e.clientY - start.current.y];
+  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
+    if (!start.current) return;
+    // Released where the page didn't hear of it. Without this, the note would go on following the mouse.
+    if (!(e.buttons & 1)) return drop();
+    if (!size) return;
+    const at = onBoard(e);
+    const [dx, dy] = [at.x - start.current.x, at.y - start.current.y];
     if (drag || Math.hypot(dx, dy) > SLACK) setDrag(within({ left: home.left + dx, top: home.top + dy }));
   };
   const onPointerUp = (e: PointerEvent<HTMLElement>) => {
     if (!start.current) return;
+    if (drag) return drop();
     start.current = null;
-    if (drag) {
-      onMove(drag);
-      setDrag(null);
-      return;
-    }
     onRaise();
     const text = e.currentTarget.querySelector('textarea')!;
     const at = clickedAt(text, e.clientX, e.clientY);
@@ -93,6 +106,9 @@ export function StickyNote({ size, home, onMove, onRaise, ...task }: Props) {
         start.current = null;
         setDrag(null);
       }}
+      onLostPointerCapture={() => start.current && drop()}
+      // Selected text would come loose from the note.
+      onDragStart={(e) => e.preventDefault()}
       onKeyDown={onKeyDown}
     >
       <TaskText {...task} />

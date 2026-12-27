@@ -5,7 +5,7 @@ import { sanitizeTodos, type Todo } from '../features/todo';
 import { fromBase64, toBase64 } from '../lib/base64';
 import { IMAGE_TYPES, imagesIn } from '../lib/images';
 
-export interface BackupData {
+interface BackupData {
   topics: Topic[];
   notes: Note[];
   templates: Template[];

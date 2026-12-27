@@ -73,7 +73,7 @@ export function skip(state: TimerState, settings: TimerSettings): TimerState {
   return idleIn(phase, settings, state.completedFocus);
 }
 
-export interface TickResult {
+interface TickResult {
   state: TimerState;
   /** The phase that just finished, if this tick completed one. */
   completed: Phase | null;

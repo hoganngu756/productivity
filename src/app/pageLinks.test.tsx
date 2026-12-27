@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { LeetCodeFeature, createLeetCodeRepository, problemPages, useProblems } from '../features/leetcode';
 import { NotesFeature, createNotesRepository, notePages, useNotes } from '../features/notes';
 import { createPageStore } from '../lib/pages';
-import { createMemoryAdapter } from '../lib/storage';
+import { createMemoryAdapter } from '../test/memoryAdapter';
 import { PagesContext, usePublishPages } from '../lib/usePages';
 
 const doc = { type: 'doc', content: [{ type: 'paragraph' }] };

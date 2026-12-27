@@ -57,7 +57,7 @@ export function patternFromTags(tags: readonly string[]): Pattern | null {
   return found.find((pattern) => pattern !== 'arrays-hashing') ?? found[0] ?? null;
 }
 
-export interface PatternGroup {
+interface PatternGroup {
   /** Tells it from the others, "No pattern" included. */
   key: string;
   pattern: Pattern | null;

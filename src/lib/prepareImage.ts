@@ -6,7 +6,7 @@ const MAX_SIDE = 2560;
 const SMALL_FILE = 1_500_000;
 const MAX_FILE = 20_000_000;
 
-export type PreparedImage = { blob: Blob; width: number; height: number } | { error: string };
+type PreparedImage = { blob: Blob; width: number; height: number } | { error: string };
 
 const UNREADABLE = { error: 'can’t be read as an image. Try a PNG or JPEG' };
 

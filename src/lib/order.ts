@@ -1,7 +1,7 @@
 import { withEdit, type Synced } from './sync';
 
 /** Something you can put in your own order. Only the order of positions matters, so one can move without the others. */
-export interface Placed extends Synced {
+interface Placed extends Synced {
   position: number;
 }
 

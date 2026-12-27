@@ -22,7 +22,7 @@ export const STATUS_LABELS: Record<Status, string> = {
 };
 
 export { LANGUAGES, LANGUAGE_LABELS, type Language };
-export const DEFAULT_LANGUAGE: Language = 'python';
+const DEFAULT_LANGUAGE: Language = 'python';
 
 /** One way to solve a problem. */
 export interface Solution {

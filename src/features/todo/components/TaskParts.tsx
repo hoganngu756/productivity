@@ -19,8 +19,6 @@ export interface TaskProps {
   /** Asks how often it should repeat. */
   onRepeat: () => void;
   onDelete: () => void;
-  /** The text was left without anything in it. */
-  onEmpty: () => void;
 }
 
 export const taskState = ({ todo, found, leaving }: TaskProps) => ({
@@ -71,7 +69,7 @@ export function TaskRepeat({ todo: { repeat, doneAt } }: TaskProps) {
 }
 
 /** The text, changed where it is shown. */
-export function TaskText({ todo, onChange, onEmpty, onKeyDown }: TaskProps & { onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void }) {
+export function TaskText({ todo, onChange, onKeyDown }: TaskProps & { onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void }) {
   /** The text as it was before you started changing it. */
   const before = useRef(todo.title);
   const { onBlur, ...tabbed } = useTabbed();
@@ -86,9 +84,8 @@ export function TaskText({ todo, onChange, onEmpty, onKeyDown }: TaskProps & { o
         onChange={(e) => onChange({ title: e.target.value })}
         onBlur={() => {
           onBlur();
-          if (todo.title.trim()) return;
-          if (before.current.trim()) onChange({ title: before.current });
-          else onEmpty();
+          // One that never had any goes once you leave the task: see TodoFeature.
+          if (!todo.title.trim() && before.current.trim()) onChange({ title: before.current });
         }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;

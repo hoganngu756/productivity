@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export type View = 'todo' | 'timer' | 'leetcode' | 'notes';
+type View = 'todo' | 'timer' | 'leetcode' | 'notes';
 export const VIEWS: readonly View[] = ['todo', 'timer', 'leetcode', 'notes'];
 export const VIEW_LABELS: Record<View, string> = { todo: 'To-do', timer: 'Timer', leetcode: 'LeetCode', notes: 'Notes' };
 

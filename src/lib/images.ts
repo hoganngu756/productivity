@@ -3,14 +3,14 @@ import { indexedDbRecords, memoryRecords, type Records } from './records';
 import type { RichDoc } from './richDoc';
 
 /** What is kept per image. */
-export interface ImageRecord {
+interface ImageRecord {
   blob: Blob;
   /** Epoch ms when it was first found in no note. */
   unusedSince?: number;
 }
 
 /** Where images are kept, by id. */
-export type ImageRecords = Records<ImageRecord>;
+type ImageRecords = Records<ImageRecord>;
 
 /** The images in notes. Documents only hold their ids, so the notes themselves stay small. */
 export interface ImageStore {

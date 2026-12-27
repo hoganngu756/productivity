@@ -1,4 +1,4 @@
-export interface Ticker {
+interface Ticker {
   stop(): void;
 }
 

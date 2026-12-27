@@ -6,7 +6,7 @@ import { createTimerRepository } from '../features/timer';
 import { createTodoStore } from '../features/todo';
 import { createImageStore, createMemoryRecords } from '../lib/images';
 import { memoryRecords } from '../lib/records';
-import { createMemoryAdapter } from '../lib/storage';
+import { createMemoryAdapter } from '../test/memoryAdapter';
 import { App } from './App';
 
 beforeEach(() => history.replaceState(null, '', '#/timer'));
