@@ -21,6 +21,8 @@ interface Props {
   buttonClass?: string;
   /** For a button inside something that scrolls, which would cut the menu off. */
   floating?: boolean;
+  /** For a floating menu whose button is at the start of its row: it opens from there instead of ending there. */
+  fromStart?: boolean;
 }
 
 /** Between the button and its menu, in px. */
@@ -37,7 +39,7 @@ const MORE = (
 );
 
 /** A button, "more" unless given another icon, that opens a menu. Arrow keys, Home, End and Escape work as in any menu. */
-export function Menu({ label, items, top, icon = MORE, buttonClass = 'button button--icon', floating = false }: Props) {
+export function Menu({ label, items, top, icon = MORE, buttonClass = 'button button--icon', floating = false, fromStart = false }: Props) {
   const [open, setOpen] = useState(false);
   const withKeys = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -46,7 +48,7 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
   useLayoutEffect(() => {
     if (!open || !list.current || !button.current) return;
     const anchor = button.current;
-    const { top, bottom, right } = anchor.getBoundingClientRect();
+    const { top, bottom, left: start, right } = anchor.getBoundingClientRect();
     const { style, offsetWidth, offsetHeight } = list.current;
     const above = top - GAP - offsetHeight;
     // Above the button when it would run off the bottom of the window, if it fits there.
@@ -55,7 +57,7 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
       if (up) Object.assign(style, { top: 'auto', bottom: `calc(100% + ${GAP}px)` });
       return;
     }
-    const left = Math.min(right - offsetWidth, document.documentElement.clientWidth - offsetWidth - EDGE);
+    const left = Math.min(fromStart ? start : right - offsetWidth, document.documentElement.clientWidth - offsetWidth - EDGE);
     Object.assign(style, { position: 'fixed', top: `${up ? above : bottom + GAP}px`, left: `${Math.max(EDGE, left)}px`, right: 'auto' });
     // It would stay behind while its button moves on.
     const onScroll = () => {
@@ -64,7 +66,7 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
     };
     window.addEventListener('scroll', onScroll, true);
     return () => window.removeEventListener('scroll', onScroll, true);
-  }, [open, floating]);
+  }, [open, floating, fromStart]);
   useEffect(() => {
     // With the mouse, no item is chosen yet; the arrow keys then start from the ends.
     if (open) (withKeys.current ? buttons()[0] : list.current)?.focus({ preventScroll: true });

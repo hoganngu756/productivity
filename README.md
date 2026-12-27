@@ -12,7 +12,7 @@ This is a personal project. I built it to have one hub for the things I use ever
 - **Timer:** a Pomodoro timer with focus sessions and breaks, which keeps time while you use the rest of the app.
 - **LeetCode:** the problems you work on, each with notes and several solutions in highlighted code. Problems from the NeetCode 250 are filled in for you and can be grouped by pattern.
 - **Notes:** an editor that works like Notion or Google Docs, with images, diagrams, math, code, templates and links between notes.
-- **Search** across all of it with ⌘K, **automatic backups** to a folder you choose, light and dark themes, and Default, Serif or Mono fonts.
+- **Search** across all of it with ⌘K, **automatic backups** to a folder you choose, light and dark themes, and eight fonts for your notes.
 
 ![A LeetCode problem with a brute force and an optimal solution](docs/leetcode.png)
 

@@ -3,18 +3,29 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { usedImages } from './app/backup';
 import { createAppUpdate } from './app/appUpdate';
-import { applyFont, loadFont } from './app/font';
 import { applyTheme, loadTheme } from './app/theme';
 import { createLeetCodeRepository } from './features/leetcode';
 import { createNotesRepository } from './features/notes';
 import { createTimerRepository } from './features/timer';
 import { createTodoStore, loadTodoView } from './features/todo';
 import { createImageStore, createIndexedDbRecords } from './lib/images';
+import { loadNoteFont } from './lib/noteFont';
 import { indexedDbRecords } from './lib/records';
 import { startScrollMemory } from './lib/scrollMemory';
 import { storage } from './lib/storage';
 import '@fontsource-variable/figtree/wght.css';
 import '@fontsource-variable/figtree/wght-italic.css';
+// The other fonts that notes can be written in. Each is only read once it is used.
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/inter/wght-italic.css';
+import '@fontsource-variable/ibm-plex-sans/wght.css';
+import '@fontsource-variable/ibm-plex-sans/wght-italic.css';
+import '@fontsource-variable/nunito-sans/wght.css';
+import '@fontsource-variable/nunito-sans/wght-italic.css';
+import '@fontsource-variable/lora/wght.css';
+import '@fontsource-variable/lora/wght-italic.css';
+import '@fontsource/kalam/400.css';
+import '@fontsource/kalam/700.css';
 import './styles/tokens.css';
 import './styles/global.css';
 
@@ -26,9 +37,8 @@ async function bootstrap() {
   const images = createImageStore(createIndexedDbRecords());
   // Before anything shows, so that the text doesn't change shape and notes on the board are measured right.
   const font = document.fonts.load("1em 'Figtree Variable'").catch(() => {});
-  const [initialTheme, initialFont, initial, leetcodeInitial, notesInitial, todosInitial, todoView] = await Promise.all([
+  const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial, todoView] = await Promise.all([
     loadTheme(),
-    loadFont(),
     repository.load(),
     leetcodeRepository.load(),
     notesRepository.load(),
@@ -37,7 +47,7 @@ async function bootstrap() {
   ]);
   await font;
   applyTheme(initialTheme);
-  applyFont(initialFont);
+  await loadNoteFont();
   startScrollMemory();
 
   // In development it would keep showing old code.
@@ -49,7 +59,6 @@ async function bootstrap() {
     <StrictMode>
       <App
         initialTheme={initialTheme}
-        initialFont={initialFont}
         timer={{ initial, repository }}
         leetcode={{ initial: leetcodeInitial, repository: leetcodeRepository }}
         notes={{ initial: notesInitial, repository: notesRepository }}

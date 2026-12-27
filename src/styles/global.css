@@ -73,7 +73,7 @@ textarea {
   cursor: pointer;
 }
 
-:is(.theme-button, .font-button) {
+.theme-button {
   display: grid;
   place-items: center;
   width: 34px;
@@ -86,8 +86,8 @@ textarea {
   cursor: pointer;
 }
 
-:is(.search-button, .theme-button, .font-button):hover,
-:is(.theme-button, .font-button)[aria-expanded='true'] {
+:is(.search-button, .theme-button):hover,
+.theme-button[aria-expanded='true'] {
   background: var(--border);
   color: var(--text);
 }
@@ -101,48 +101,6 @@ textarea {
 
 .search-button kbd {
   font: inherit;
-}
-
-/* The three font styles side by side, each with a sample in itself. */
-.menu:has(> .font-button) .menu__list {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-}
-
-.menu:has(> .font-button) .menu__item {
-  min-width: 76px;
-  padding: 8px;
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-align: center;
-}
-
-.menu:has(> .font-button) .menu__item[aria-checked='true'] {
-  color: var(--text);
-}
-
-.menu:has(> .font-button) .menu__item::before {
-  content: none;
-}
-
-.font-sample {
-  display: block;
-  font-family: 'Figtree Variable', system-ui, sans-serif;
-  font-size: 1.6rem;
-  line-height: 1.3;
-}
-
-.font-sample[data-font='serif'] {
-  font-family: Georgia, 'Times New Roman', serif;
-}
-
-.font-sample[data-font='mono'] {
-  font-family: var(--font-code);
-}
-
-.menu__item[aria-checked='true'] .font-sample {
-  color: var(--focus);
 }
 
 /* What a search found, on the page it opened. */
@@ -2362,6 +2320,89 @@ textarea {
   min-height: 400px;
   padding: 20px 24px 32px;
   outline: none;
+}
+
+/* ----- Note fonts ----- */
+
+/* What is written, and its title. The app around it keeps its own font. */
+.rich-text,
+.title-field {
+  font-family: var(--font-note, var(--font-ui));
+}
+
+.title-field textarea {
+  font-family: inherit;
+}
+
+.toolbar__font[aria-expanded='true'] {
+  background: var(--surface-2);
+}
+
+/* The styles in a grid, each with a sample in itself. */
+.menu:has(> .toolbar__font) .menu__list {
+  display: grid;
+  grid-template-columns: repeat(4, 76px);
+  gap: 2px;
+}
+
+.menu:has(> .toolbar__font) .menu__item {
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.menu:has(> .toolbar__font) .menu__item[aria-checked='true'] {
+  color: var(--text);
+}
+
+.menu:has(> .toolbar__font) .menu__item::before {
+  content: none;
+}
+
+.font-sample {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: 1.6rem;
+  line-height: 1.4;
+}
+
+.font-sample[data-font='serif'] {
+  font-family: var(--font-serif);
+}
+
+.font-sample[data-font='mono'] {
+  font-family: var(--font-mono);
+}
+
+.font-sample[data-font='clean'] {
+  font-family: var(--font-clean);
+}
+
+.font-sample[data-font='technical'] {
+  font-family: var(--font-technical);
+}
+
+.font-sample[data-font='rounded'] {
+  font-family: var(--font-rounded);
+}
+
+.font-sample[data-font='book'] {
+  font-family: var(--font-book);
+}
+
+.font-sample[data-font='handwritten'] {
+  font-family: var(--font-handwritten);
+}
+
+.menu__item[aria-checked='true'] .font-sample {
+  color: var(--focus);
+}
+
+@media (max-width: 359px) {
+  .menu:has(> .toolbar__font) .menu__list {
+    grid-template-columns: repeat(2, 112px);
+  }
 }
 
 /* ----- Formatting toolbar ----- */

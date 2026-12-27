@@ -149,10 +149,34 @@
   --code-type: #4bb8a8;
 }
 
-/* The font styles other than the default. All are on the computer already. */
-:root[data-font='serif'] {
-  --font-ui: Georgia, 'Times New Roman', serif;
+/* The fonts that notes can be written in. */
+:root {
+  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-mono: var(--font-code);
+  --font-clean: 'Inter Variable', system-ui, sans-serif;
+  --font-technical: 'IBM Plex Sans Variable', system-ui, sans-serif;
+  --font-rounded: 'Nunito Sans Variable', system-ui, sans-serif;
+  --font-book: 'Lora Variable', Georgia, serif;
+  --font-handwritten: Kalam, cursive;
 }
-:root[data-font='mono'] {
-  --font-ui: var(--font-code);
+:root[data-note-font='serif'] {
+  --font-note: var(--font-serif);
+}
+:root[data-note-font='mono'] {
+  --font-note: var(--font-mono);
+}
+:root[data-note-font='clean'] {
+  --font-note: var(--font-clean);
+}
+:root[data-note-font='technical'] {
+  --font-note: var(--font-technical);
+}
+:root[data-note-font='rounded'] {
+  --font-note: var(--font-rounded);
+}
+:root[data-note-font='book'] {
+  --font-note: var(--font-book);
+}
+:root[data-note-font='handwritten'] {
+  --font-note: var(--font-handwritten);
 }
