@@ -48,3 +48,23 @@ describe('Tab in a list', () => {
     expect(tab()).toBe(true);
   });
 });
+
+describe('⌘] and ⌘[', () => {
+  const items = { type: 'bulletList', content: [li(p('one')), li(p('two'))] };
+  // Ctrl is what "Mod" means away from a Mac, as in these tests.
+  const press = (box: Element, key: string) => fireEvent.keyDown(box, { key, ctrlKey: true });
+
+  it('indent and outdent a bullet', () => {
+    const { box } = open('two', items);
+    expect(press(box, ']')).toBe(false);
+    expect(box.querySelector('ul ul > li')?.textContent).toBe('two');
+    expect(press(box, '[')).toBe(false);
+    expect(box.querySelector('ul ul')).toBeNull();
+  });
+
+  it('never go to the browser, which would leave the page', () => {
+    const { box } = open('one', items);
+    expect(press(box, ']')).toBe(false);
+    expect(press(box, '[')).toBe(false);
+  });
+});

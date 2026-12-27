@@ -37,13 +37,18 @@ describe('a code block in an indented list', () => {
     expect(box.querySelector(where)?.textContent).toBe('inner');
   });
 
-  it('is left by pressing Enter on two empty lines, staying in the item', () => {
-    const { box, editor } = open('bulletList');
+  it.each([
+    ['bulletList', 'listItem', 'ul ul > li'],
+    ['taskList', 'taskItem', 'ul ul > li > div'],
+  ])('is left by pressing Enter on two empty lines, for the next item of a %s', (list, item, where) => {
+    const { box, editor } = open(list, item);
     code();
     for (let i = 0; i < 3; i++) fireEvent.keyDown(box, { key: 'Enter', keyCode: 13 });
     editor.commands.insertContent('after');
-    expect(box.querySelector('ul ul > li > pre')?.textContent).toBe('inner');
-    expect(box.querySelector('ul ul > li > pre + p')?.textContent).toBe('after');
+    const items = box.querySelectorAll('ul ul > li');
+    expect(items).toHaveLength(2);
+    expect(box.querySelector(`${where} > pre`)?.textContent).toBe('inner');
+    expect(items[1].querySelector('p')?.textContent).toBe('after');
   });
 
   it('takes new lines, and turns back into text in place', () => {

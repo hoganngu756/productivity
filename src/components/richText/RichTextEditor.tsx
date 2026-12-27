@@ -41,6 +41,17 @@ const KeepTab = Extension.create({
   addKeyboardShortcuts: () => ({ Tab: () => true, 'Shift-Tab': () => true }),
 });
 
+/** ⌘] and ⌘[ do what Tab and Shift+Tab do. Left to the browser, they would go back or on a page. */
+const BracketKeys = Extension.create({
+  addKeyboardShortcuts() {
+    const as = (key: string) => () => {
+      this.editor.commands.keyboardShortcut(key);
+      return true;
+    };
+    return { 'Mod-]': as('Tab'), 'Mod-[': as('Shift-Tab') };
+  },
+});
+
 const formats = (levels: (1 | 2 | 3 | 4 | 5 | 6)[]): AnyExtension[] => [
   StarterKit.configure({
     heading: { levels },
@@ -178,6 +189,7 @@ export default function RichTextEditor({
     ...EXTENSIONS,
     Found,
     KeepTab,
+    BracketKeys,
     PageLink.configure({ pages, self: page }),
     MathFormula.configure({ onEdit: setMath }),
     Picture.configure({ images }),
