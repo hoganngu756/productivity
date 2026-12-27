@@ -78,9 +78,9 @@ Press **⌘K** (Ctrl+K on Windows), or the Search button at the top, from anywhe
 General notes, grouped by topic (`#/notes`). Notes on a single problem stay on that problem's page.
 
 - **Topics** start as LeetCode, Data structures, AI-assisted coding and System design. **Add topic** makes more; rename or delete any of them, the starting ones included, from the "..." beside its name (on phones, from the "..." next to New note). Drag topics to reorder them, or use Move up and Move down in the same menu. Deleting a topic deletes its notes too, after asking.
-- **Recently deleted**, in the "..." menu, keeps deleted notes and topics for 30 days. Right after deleting a note, there is also **Undo**. Restoring a topic also brings back the notes that were deleted with it. Templates are deleted right away.
-- **New note** adds a note to the open topic. Change its Topic to move it. A note you leave completely empty is removed.
-- **Pin** a note to keep it at the top of its topic and of All notes: use the pin at the end of its row, or **Pin note** in the note's "..." menu (the only way on phones).
+- **Recently deleted**, in the "..." menu, keeps deleted notes and topics for 30 days. Right after deleting either, there is also **Undo**. Restoring a topic also brings back the notes that were deleted with it. Templates don't go there: they only have the **Undo** right after.
+- **New note** adds a note to the open topic, or from All notes, to the topic of the note you added last. To move it, drag it onto a topic in the list, use the "..." at the end of its row, or change its Topic on its page. Moving or pinning a note doesn't change when it was last edited. A note you leave completely empty is removed.
+- **Pin** a note to keep it at the top of its topic and of All notes: use the pin at the end of its row, or **Pin note** in its "..." menu.
 - **Templates:** a new note offers a few to start with: Data structure, Pattern, System design and AI workflow, the one for the note's topic first. Pick another, or press the same one again to take it back, until you start writing. To make your own, choose **Save as template** in a note's "..." menu. **Edit templates**, in the "..." menu of the notes list, is where you rename, change, add or delete them. Notes you already made from a template don't change with it.
 - **Write** as in Google Docs or Notion: click and type, and format with the toolbar (headings, bold, italic, underline, lists, checklists, links, code and tables). ⌘B, ⌘I, ⌘U and ⌘Z work, or Ctrl on Windows. While the cursor is in code or a table, the toolbar shows its language or row and column options. Typing Markdown such as `- ` or `# ` also formats as you go. ⌘/Ctrl+click opens a link.
 - **Tab** indents code and lists, and moves between table cells. To leave the text with the keyboard, press Escape, then Tab.
@@ -93,7 +93,7 @@ General notes, grouped by topic (`#/notes`). Notes on a single problem stay on t
 - **Outline:** a text with three or more headings lists them beside it, or folded above it in a narrow window. Click one to go there.
 - **Copy code** with the button in the corner of a code block.
 - **Collapsible section** folds the line or lines you've selected under a heading; press it again to turn the section back into text. Click the arrow to open or close it. Sections start closed each time you open the note.
-- Search looks for every word you type in titles and text, in the open topic, or everywhere from **All notes**.
+- Search looks for every word you type in titles and text, in the open topic, or everywhere from **All notes**. A note that matches in its text shows the line, and opens there. **Sort by** last edit or title, above the list; the app remembers it. A note without a title is listed by its first line.
 - **Export backup** and **Import backup** are in the "..." menu, and cover the whole app: see [Backups](#backups).
 
 ## Backups

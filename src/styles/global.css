@@ -200,7 +200,7 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-.search__results mark {
+:is(.search__results, .note-list) mark {
   background: none;
   color: var(--text);
   font-weight: 700;
@@ -729,6 +729,10 @@ textarea {
   color: var(--muted);
 }
 
+.page__empty .button {
+  margin-top: 16px;
+}
+
 .page__empty :where(h1, h2) {
   margin: 0 0 4px;
   font-size: 1.1rem;
@@ -882,7 +886,9 @@ textarea {
   top: calc(100% + 4px);
   right: 0;
   min-width: 180px;
+  max-height: min(420px, calc(100vh - 16px));
   padding: 4px;
+  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
@@ -1699,8 +1705,23 @@ textarea {
   gap: 12px;
 }
 
+@media (min-width: 721px) {
+  /* Stays in view, so a note can be dragged here from anywhere in a long list. */
+  .topics {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+  }
+}
+
 .topics__nav {
   width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.topics__add {
+  flex: none;
 }
 
 .topics__nav ul,
@@ -1718,6 +1739,15 @@ textarea {
 
 .topics__row[data-selected] {
   background: var(--surface-2);
+}
+
+.topics__row[data-over] {
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.topics__row[data-over] .topics__link {
+  color: var(--text);
 }
 
 .topics__row[data-dragging] {
@@ -1759,6 +1789,8 @@ textarea {
 
 .topics__link {
   flex: 1;
+  /* The list around it scrolls, which would cut this off. */
+  outline-offset: -2px;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -1828,9 +1860,51 @@ textarea {
   background: var(--surface-2);
 }
 
-.note-list a {
+.note-list-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Closer to the list it is about. */
+  margin-block: -8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.note-list-bar label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.page .note-list-bar select {
+  width: auto;
+  min-height: 32px;
+  padding: 2px 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.note-list__main {
   flex: 1;
   min-width: 0;
+}
+
+.note-list__match {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Its first line stands in for a title. */
+.note-list a[data-untitled] {
+  font-weight: 400;
+}
+
+.note-list a {
   overflow-wrap: anywhere;
   color: var(--text);
   font-weight: 500;
@@ -1861,23 +1935,65 @@ textarea {
   font-size: 0.9rem;
 }
 
+.note-list__topic {
+  /* A long one is cut short, rather than squeeze the title. */
+  flex: 0 1 auto;
+  max-width: min(200px, 30%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .note-list__edited {
   min-width: 80px;
   text-align: right;
 }
 
-.note-list__pin {
+.note-list li[data-dragging] {
+  opacity: 0.5;
+}
+
+.note-list__actions {
   /* Above the link that covers the row. */
   position: relative;
   z-index: 1;
   flex: none;
   align-self: center;
   display: flex;
+  margin: -6px -8px -6px -16px;
+}
+
+/* Its menu goes over the rows below. */
+.note-list__actions:has([aria-expanded='true']) {
+  z-index: 2;
+}
+
+.note-list__actions .button--icon {
+  width: 32px;
+  min-height: 32px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+}
+
+.note-list li:hover .button--icon,
+.note-list__actions .button--icon:is(:focus-visible, [aria-expanded='true']) {
+  opacity: 1;
+}
+
+.note-list__actions .button--icon:is(:hover, [aria-expanded='true']) {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.note-list__pin {
+  display: flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
-  margin: -6px -8px -6px -16px;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -1914,10 +2030,14 @@ textarea {
   fill: currentColor;
 }
 
-/* Without a pointer to hover with, notes are pinned from their own page. */
+/* Without a pointer to hover with, notes are pinned from their menu. */
 @media (hover: none) {
   .note-list__pin[aria-pressed='false'] {
     display: none;
+  }
+
+  .note-list__actions .button--icon {
+    opacity: 1;
   }
 }
 
@@ -2161,15 +2281,20 @@ textarea {
   position: sticky;
   z-index: 5;
   top: 0;
+  /* Always one row, so the text stays put when a control is added. Where it doesn't fit, it scrolls sideways. */
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  /* Leaves room for one more control, so the text doesn't jump down when it appears. */
-  gap: 4px 8px;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
   border-radius: 7px 7px 0 0;
   background: var(--surface);
+}
+
+.toolbar > * {
+  flex: none;
 }
 
 .toolbar__group {
@@ -2204,8 +2329,7 @@ textarea {
   cursor: pointer;
 }
 
-.toolbar__button:hover,
-.toolbar .button--icon:hover {
+.toolbar__button:hover {
   background: var(--surface-2);
 }
 
@@ -2216,7 +2340,14 @@ textarea {
 
 .toolbar__button[aria-pressed='true'],
 .toolbar .button--icon {
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  /* Filled in, as a tint is too faint to tell on from off. */
+  background: color-mix(in srgb, var(--accent) 92%, #000);
+  color: var(--on-accent);
+}
+
+.toolbar__button[aria-pressed='true']:hover,
+.toolbar .button--icon:hover {
+  background: color-mix(in srgb, var(--accent) 84%, #000);
 }
 
 .toolbar svg {
@@ -2233,16 +2364,11 @@ textarea {
   text-underline-offset: 3px;
 }
 
-/* One row that scrolls sideways, so the text keeps the screen and stays put when a control is added. */
+/* First, as the end of the row is out of view. */
 @media (max-width: 860px) {
-  .toolbar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .toolbar > * {
-    flex: none;
+  .page .toolbar .toolbar__extra {
+    order: -1;
+    border-color: var(--border);
   }
 }
 
@@ -2268,15 +2394,16 @@ textarea {
 }
 
 .rich-text h1 {
-  font-size: 1.5rem;
+  /* Against the text around them, which is larger in notes. */
+  font-size: 1.6em;
 }
 
 .rich-text h2 {
-  font-size: 1.25rem;
+  font-size: 1.35em;
 }
 
 .rich-text h3 {
-  font-size: 1.05rem;
+  font-size: 1.15em;
 }
 
 .rich-text :where(ul, ol) {
@@ -2328,7 +2455,7 @@ textarea {
 }
 
 .rich-text a {
-  color: var(--text);
+  color: var(--link);
   text-underline-offset: 3px;
 }
 
@@ -2482,6 +2609,7 @@ textarea {
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--surface-2);
+  color: var(--text);
   text-decoration: none;
   cursor: pointer;
 }
@@ -2568,7 +2696,8 @@ textarea {
   z-index: 20;
   min-width: 200px;
   max-width: min(420px, calc(100vw - 32px));
-  max-height: 320px;
+  /* Under half the window, so it fits above or below the line. */
+  max-height: min(420px, 45vh);
   margin: 0;
   padding: 4px;
   overflow-y: auto;
@@ -2799,7 +2928,7 @@ textarea {
     flex-wrap: wrap;
   }
 
-  .note-list a {
+  .note-list__main {
     flex-basis: 100%;
   }
 
@@ -2807,10 +2936,13 @@ textarea {
     min-width: 0;
   }
 
-  /* First, as the end of the row is out of view. */
-  .page .toolbar .toolbar__extra {
-    order: -1;
-    border-color: var(--border);
+  /* So that the row stays on two lines. */
+  .note-list__topic {
+    max-width: 40%;
+  }
+
+  .note-list__actions {
+    margin-left: auto;
   }
 
   /* One row, so little is left empty once you write. The padding is for the focus outline. */
@@ -3385,8 +3517,8 @@ textarea {
 
 .note .toolbar {
   order: 1;
-  /* A little wider than the text, to fit on one row. */
-  padding: 6px max(16px, calc(var(--gutter) - 20px));
+  /* Starts a little before the text, or earlier where the fullest row (886px) needs the room. */
+  padding: 6px 16px 6px max(16px, min(var(--gutter) - 20px, 100% - 902px));
   border-top: 1px solid var(--border);
   border-radius: 0;
 }

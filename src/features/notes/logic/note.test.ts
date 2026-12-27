@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { STARTER_TOPICS, createNote, createTopic, filterNotes, moveTopic, noteTitle, sanitizeNotes, sanitizeTopics, sortTopics, type Note } from './note';
+import { STARTER_TOPICS, createNote, createTopic, filterNotes, moveTopic, notePages, noteTitle, sanitizeNotes, sanitizeTopics, sortTopics, type Note } from './note';
 import { isBlank } from './template';
 
 const note = (patch: Partial<Note>): Note => ({ ...createNote('leetcode', 1000), ...patch });
@@ -17,9 +17,9 @@ it('starts with four topics whose ids never change', () => {
 
 it('finds notes by title and text within a topic, newest edit first', () => {
   const notes = [
-    note({ title: 'Sliding window', body: 'Contiguous', updatedAt: 1 }),
-    note({ title: 'Heaps', body: 'Not a WINDOW', updatedAt: 3 }),
-    note({ title: 'Caching', topicId: 'system-design', body: 'window', updatedAt: 2 }),
+    note({ title: 'Sliding window', body: 'Contiguous', editedAt: 1 }),
+    note({ title: 'Heaps', body: 'Not a WINDOW', editedAt: 3 }),
+    note({ title: 'Caching', topicId: 'system-design', body: 'window', editedAt: 2 }),
   ];
   expect(titles(filterNotes(notes, null, ''))).toEqual(['Heaps', 'Caching', 'Sliding window']);
   expect(titles(filterNotes(notes, 'leetcode', ' window '))).toEqual(['Heaps', 'Sliding window']);
@@ -29,14 +29,32 @@ it('finds notes by title and text within a topic, newest edit first', () => {
   expect(titles(filterNotes(notes, null, 'window queue'))).toEqual([]);
 });
 
-it('calls a note without a title Untitled', () => {
+it('takes the last change for the last edit in notes from before the two were told apart', () => {
+  expect(sanitizeNotes([{ id: 'a', createdAt: 1, updatedAt: 5 }])[0].editedAt).toBe(5);
+  expect(sanitizeNotes([{ id: 'a', createdAt: 1, updatedAt: 5, editedAt: 3 }])[0]).toMatchObject({ editedAt: 3, updatedAt: 5 });
+});
+
+it('sorts by title when asked, still with pinned notes first', () => {
+  const notes = [note({ title: 'Week 10' }), note({ title: 'arrays' }), note({ title: 'Week 2' }), note({ title: 'Zebra', pinned: true }), note({ body: 'Binary' })];
+  expect(filterNotes(notes, null, '', 'title').map(noteTitle)).toEqual(['Zebra', 'arrays', 'Binary', 'Week 2', 'Week 10']);
+});
+
+it('names a note without a title after its first line', () => {
+  expect(noteTitle(note({ body: '\n  Binary search needs order \nMore' }))).toBe('Binary search needs order');
+  // From before the rich text editor.
+  expect(noteTitle(note({ body: '## Heaps\n- top k' }))).toBe('Heaps');
+  expect(noteTitle(note({ body: 'word '.repeat(40) }))).toBe(`${'word '.repeat(16).trim()}…`);
+  expect(notePages([note({ id: 'a', body: 'First' }), note({ id: 'b' })]).map((p) => p.title)).toEqual(['First', '']);
+});
+
+it('calls a note without a title or text Untitled', () => {
   expect(noteTitle(note({ title: ' ' }))).toBe('Untitled');
 });
 
 it('drops damaged entries from storage and fills in missing fields', () => {
   expect(sanitizeTopics([{ id: 'a', name: 'A' }, { id: 1 }, null])).toEqual([{ id: 'a', name: 'A', position: 0, deletedAt: null, createdAt: 0, updatedAt: 0 }]);
   expect(sanitizeNotes([{ id: 'n', title: 'N' }, 'x', { title: 'no id' }])).toEqual([
-    { id: 'n', topicId: '', title: 'N', pinned: false, body: '', doc: null, deletedAt: null, createdAt: 0, updatedAt: 0 },
+    { id: 'n', topicId: '', title: 'N', pinned: false, body: '', doc: null, deletedAt: null, createdAt: 0, editedAt: 0, updatedAt: 0 },
   ]);
   expect(sanitizeNotes('nope')).toEqual([]);
 });

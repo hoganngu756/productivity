@@ -277,6 +277,23 @@ describe('RichTextEditor', () => {
     expect(screen.queryByRole('option', { name: 'Collapsible section' })).toBeNull();
   });
 
+  it('mentions / in an empty note, and offers callouts before what is rarer', async () => {
+    const { box, editor } = open('');
+    expect(box.querySelector('[data-placeholder]')?.getAttribute('data-placeholder')).toBe(
+      'Start writing, or type / for callouts, code and more',
+    );
+    act(() => void editor.commands.insertContent('/'));
+    await screen.findByRole('option', { name: 'Table' });
+    const offered = within(screen.getByRole('listbox', { name: 'Insert' })).getAllByRole('option').map((o) => o.textContent);
+    expect(offered.slice(6, 11)).toEqual([
+      'Code block',
+      'Key ideaCallout',
+      'Common mistakeCallout',
+      'Good to knowCallout',
+      'Image',
+    ]);
+  });
+
   it('writes a formula, and changes it later', () => {
     const { box, last } = open('');
     const formula = () => screen.getByRole('textbox', { name: 'Formula' });
@@ -302,7 +319,7 @@ describe('RichTextEditor', () => {
     const { box, editor, last } = open('Halve the range');
     act(() => void editor.commands.focus('end'));
     act(() => void editor.commands.insertContent(' /mist'));
-    fireEvent.click(await screen.findByRole('option', { name: 'Common mistake' }));
+    fireEvent.click(await screen.findByRole('option', { name: /^Common mistake/ }));
     expect(within(box).getByRole('note', { name: 'Common mistake' }).textContent).toContain('Halve the range');
     // The label is not part of the text.
     expect(last().text).toBe('Halve the range');
@@ -311,7 +328,7 @@ describe('RichTextEditor', () => {
     // One callout can't go in another.
     act(() => void editor.commands.insertContent(' /'));
     await screen.findByRole('option', { name: 'Table' });
-    expect(within(screen.getByRole('listbox', { name: 'Insert' })).queryByRole('option', { name: 'Key idea' })).toBeNull();
+    expect(within(screen.getByRole('listbox', { name: 'Insert' })).queryByRole('option', { name: /^Key idea/ })).toBeNull();
     act(() => void editor.commands.setTextSelection(3));
     const saved = structuredClone(last());
     pick('Callout', '');

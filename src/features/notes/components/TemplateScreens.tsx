@@ -74,7 +74,7 @@ export function TemplatePage({ template, topics, saved, onChange, onDelete }: Pa
               label: 'Delete template',
               danger: true,
               onSelect: () => {
-                if (window.confirm(`Delete the template "${templateName(template)}"? Notes made from it stay.`)) onDelete();
+                if (window.confirm(`Delete the template "${templateName(template)}" for good? Notes made from it stay.`)) onDelete();
               },
             },
           ]}

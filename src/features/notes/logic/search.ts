@@ -16,7 +16,7 @@ export function noteEntries(notes: readonly Note[], topics: readonly Topic[]): S
         where: names.get(note.topicId),
         href: pageHref(page),
         texts: [{ text: note.body, place: pageKey(page) }],
-        updatedAt: note.updatedAt,
+        updatedAt: note.editedAt,
       };
     }),
     ...topics.map(

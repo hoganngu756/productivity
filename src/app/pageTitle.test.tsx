@@ -57,7 +57,7 @@ it('names the window after what is open', async () => {
   go('#/notes/h');
   expect(document.title).toBe('Heaps');
   go('#/notes/u');
-  expect(document.title).toBe('Untitled');
+  expect(document.title).toBe('loose thought');
   go('#/leetcode/p');
   expect(document.title).toBe('215. Kth Largest');
 });

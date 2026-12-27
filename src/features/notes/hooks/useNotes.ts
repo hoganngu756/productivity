@@ -3,7 +3,7 @@ import { mergeItems } from '../../../lib/backup';
 import { withEdit } from '../../../lib/sync';
 import { dropExpired, isLive, mergeLive } from '../../../lib/trash';
 import { useSyncedList } from '../../../lib/useSyncedList';
-import { createNote, createTopic, deletedWith, moveTopic, type Note, type Topic } from '../logic/note';
+import { createNote, createTopic, deletedWith, moveTopic, type Note, type NoteSort, type Topic } from '../logic/note';
 import { createTemplate, type Template } from '../logic/template';
 import type { NotesData, NotesRepository } from '../services/repository';
 
@@ -38,12 +38,13 @@ export function useNotes({ initial, repository }: UseNotesOptions) {
           ...topics.filter((t) => !isLive(t)),
         ]);
       },
-      /** Its notes go with it. */
-      removeTopic(id: string) {
+      /** Its notes go with it. Returns when, which `restoreTopic` needs to find them. */
+      removeTopic(id: string): number {
         // The same time for all of them, so that restoring the topic finds its notes.
         const deletedAt = Date.now();
         changeNotes((notes) => notes.map((n) => (n.topicId === id && isLive(n) ? withEdit(n, { deletedAt }) : n)));
         changeTopics((topics) => topics.map((t) => (t.id === id ? withEdit(t, { deletedAt }) : t)));
+        return deletedAt;
       },
       /** With the notes that were deleted with it. */
       restoreTopic(topic: Topic) {
@@ -56,7 +57,10 @@ export function useNotes({ initial, repository }: UseNotesOptions) {
         return note;
       },
       updateNote(id: string, patch: Partial<Pick<Note, 'title' | 'body' | 'doc' | 'topicId' | 'pinned'>>) {
-        changeNotes((notes) => notes.map((n) => (n.id === id ? withEdit(n, patch) : n)));
+        // Pinning or moving a note isn't writing in it.
+        const written = 'title' in patch || 'body' in patch || 'doc' in patch;
+        const change = written ? { ...patch, editedAt: Date.now() } : patch;
+        changeNotes((notes) => notes.map((n) => (n.id === id ? withEdit(n, change) : n)));
       },
       removeNote(id: string) {
         changeNotes((notes) => notes.map((n) => (n.id === id ? withEdit(n, { deletedAt: Date.now() }) : n)));
@@ -73,6 +77,8 @@ export function useNotes({ initial, repository }: UseNotesOptions) {
         changeNotes((notes) => notes.filter(isLive));
         changeTopics((topics) => topics.filter(isLive));
       },
+      /** How lists of notes are sorted, for next time. */
+      rememberSort: (sort: NoteSort) => void repository.saveSort(sort),
       addTemplate(fields?: Parameters<typeof createTemplate>[0]): Template {
         const template = createTemplate(fields);
         changeTemplates((templates) => [...templates, template]);
@@ -84,6 +90,10 @@ export function useNotes({ initial, repository }: UseNotesOptions) {
       removeTemplate(id: string) {
         changeTemplates((templates) => templates.filter((t) => t.id !== id));
       },
+      /** Puts back one that was just removed. */
+      restoreTemplate(template: Template) {
+        changeTemplates((templates) => [...templates.filter((t) => t.id !== template.id), withEdit(template, {})]);
+      },
       /** Adds those from a backup. */
       merge(topics: Topic[], notes: Note[], templates: Template[]) {
         changeTopics((mine) => mergeLive(mine, topics));
@@ -91,7 +101,7 @@ export function useNotes({ initial, repository }: UseNotesOptions) {
         changeTemplates((mine) => mergeItems(mine, templates).items);
       },
     }),
-    [changeTopics, latestTopics, changeNotes, changeTemplates],
+    [repository, changeTopics, latestTopics, changeNotes, changeTemplates],
   );
 
   useEffect(() => {
@@ -121,7 +131,7 @@ export function useNotes({ initial, repository }: UseNotesOptions) {
   );
 
   return useMemo(
-    () => ({ topics, notes, deleted, templates, latest, actions, saveFailed, retrySave }),
+    () => ({ topics, notes, deleted, templates, sort: initial.sort, latest, actions, saveFailed, retrySave }),
     [topics, notes, deleted, templates, latest, actions, saveFailed, retrySave],
   );
 }

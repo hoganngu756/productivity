@@ -36,7 +36,8 @@ export function DeletedScreen({ topics, notes, liveTopics, onRestoreTopic, onRes
           item: note,
           name: noteTitle(note),
           detail: topic ? `Note in ${topic}` : 'Note',
-          text: note.body.split('\n')[0],
+          // Without a title, the name is that line already.
+          text: note.title.trim() ? note.body.split('\n')[0] : '',
           restore: () => onRestoreNote(note),
         };
       }),

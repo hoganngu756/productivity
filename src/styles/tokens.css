@@ -35,6 +35,8 @@
   --hard: #9a412f;
   /* Field outlines: at least 3:1 against both --bg and --surface. */
   --field-border: #958b7e;
+  /* Links in text, so that they don't look like underlined words. At least 4.5:1 on every background there. */
+  --link: #2f5c9e;
   /* Behind words that a search found. */
   --found: #f9dc93;
   /* Diagrams are drawn for a light page; this is how Excalidraw shows them on a dark one. */
@@ -82,6 +84,7 @@
     --medium: #e0a94a;
     --hard: #e27a62;
     --field-border: #766e62;
+    --link: #8fb3ea;
     --found: #6a5220;
   --drawing-filter: invert(93%) hue-rotate(180deg);
   /* Sticky notes. */
@@ -126,6 +129,7 @@
   --medium: #e0a94a;
   --hard: #e27a62;
   --field-border: #766e62;
+  --link: #8fb3ea;
   --found: #6a5220;
   --drawing-filter: invert(93%) hue-rotate(180deg);
   /* Sticky notes. */

@@ -27,6 +27,9 @@ export interface Note extends Deletable {
   /** The formatted text. Null in notes from before the rich text editor, until they are edited. */
   doc: RichDoc | null;
   createdAt: number;
+  /** When its title or text last changed. This is the time you see. */
+  editedAt: number;
+  /** When anything about it last changed, such as its topic. This is what tabs and backups go by. */
   updatedAt: number;
 }
 
@@ -57,13 +60,22 @@ export const createNote = (topicId: string, now = Date.now()): Note => ({
   doc: null,
   deletedAt: null,
   createdAt: now,
+  editedAt: now,
   updatedAt: now,
 });
 
-export const noteTitle = (note: Note) => note.title.trim() || 'Untitled';
+const TITLE_LENGTH = 80;
+/** A note's title, or else its first line, cut short. Empty when it has neither. */
+function ownTitle({ title, body }: Note): string {
+  if (title.trim()) return title.trim();
+  // The marks at the start are from Markdown, in notes from before the rich text editor.
+  const line = (body.match(/\S.*/)?.[0] ?? '').replace(/^(#+|[-*>]|\d+\.)\s+/, '').trim();
+  return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH).trim()}…` : line;
+}
+export const noteTitle = (note: Note) => ownTitle(note) || 'Untitled';
 /** What the rest of the app can link to. */
 export const notePages = (notes: readonly Note[]): Page[] =>
-  notes.filter(isLive).map(({ id, title, doc }) => ({ kind: 'note', id, title, links: linksIn(doc) }));
+  notes.filter(isLive).map((n) => ({ kind: 'note', id: n.id, title: ownTitle(n), links: linksIn(n.doc) }));
 
 export const sortTopics = (topics: readonly Topic[]) =>
   [...topics].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -80,13 +92,20 @@ export const deletedWith = (topic: Topic, note: Note) =>
 export const nameTaken = (topics: readonly Topic[], name: string, except?: string) =>
   topics.some((t) => t.id !== except && t.name.toLowerCase() === name.trim().toLowerCase());
 
-/** Finds every word in the title or text; pinned notes first and then the newest edit. A null topic means all of them. */
-export function filterNotes(notes: readonly Note[], topicId: string | null, query: string): Note[] {
+export const NOTE_SORTS = { edited: 'Last edited', title: 'Title' } as const;
+export type NoteSort = keyof typeof NOTE_SORTS;
+export const sanitizeNoteSort = (v: unknown): NoteSort => (v === 'title' ? v : 'edited');
+
+const byTitle = (a: Note, b: Note) =>
+  noteTitle(a).localeCompare(noteTitle(b), undefined, { numeric: true, sensitivity: 'base' });
+
+/** Finds every word in the title or text; pinned notes first and then the newest edit, or by title. A null topic means all of them. */
+export function filterNotes(notes: readonly Note[], topicId: string | null, query: string, sort: NoteSort = 'edited'): Note[] {
   const words = searchWords(query);
   return notes
     .filter((n) => topicId === null || n.topicId === topicId)
     .filter((n) => hasWords([n.title, n.body], words))
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (sort === 'title' && byTitle(a, b)) || b.editedAt - a.editedAt);
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -119,5 +138,15 @@ export const sanitizeNotes = (raw: unknown): Note[] =>
     pinned: v.pinned === true,
     body: text(v.body),
     doc: sanitizeDoc(v.doc),
+    // Before, every change counted as an edit.
+    editedAt: time(v.editedAt ?? v.updatedAt ?? v.createdAt),
     ...times(v),
   }));
+
+/** Where a new note goes when no topic is open: with the note added last. `topics` are in display order. */
+export function lastTopic(topics: readonly Topic[], notes: readonly Note[]): Topic | undefined {
+  const [newest] = notes
+    .filter((n) => topics.some((t) => t.id === n.topicId))
+    .sort((a, b) => b.createdAt - a.createdAt);
+  return topics.find((t) => t.id === newest?.topicId) ?? topics[0];
+}

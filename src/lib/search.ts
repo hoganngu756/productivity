@@ -64,7 +64,7 @@ export function bestLine(lines: readonly string[], words: readonly string[]): nu
 }
 
 /** The line with the most of `words`, cut to fit around the first of them, and the way there. */
-function matchIn(texts: SearchText[], words: string[]): Omit<SearchResult, 'entry'> {
+export function matchIn(texts: SearchText[], words: string[]): Omit<SearchResult, 'entry'> {
   const lines = texts.flatMap(({ text, place }) => text.split('\n').map((line) => ({ line: line.trim(), place })));
   const match = lines[bestLine(lines.map(({ line }) => line), words)];
   if (!match) return NO_MATCH;

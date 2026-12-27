@@ -104,7 +104,7 @@ const CARET_SPACE = 12;
 /** Use it through RichTextField, which loads it on demand. */
 export default function RichTextEditor({
   label,
-  placeholder = 'Start writing',
+  placeholder = 'Start writing, or type / for callouts, code and more',
   text,
   doc,
   oldFormat,

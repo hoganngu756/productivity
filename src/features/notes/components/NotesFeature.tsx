@@ -8,8 +8,8 @@ import { useNotice } from '../../../lib/useNotice';
 import { useScreens } from '../../../lib/useScreens';
 import type { NotesState } from '../hooks/useNotes';
 import { TEMPLATES_HREF, topicHref, useNotesAddress } from '../hooks/useNotesAddress';
-import { noteTitle, sortTopics, type Topic } from '../logic/note';
-import { isBlank, isUnstarted } from '../logic/template';
+import { lastTopic, noteTitle, sortTopics, type Note, type Topic } from '../logic/note';
+import { isBlank, isUnstarted, templateName } from '../logic/template';
 import { DeletedScreen } from './DeletedScreen';
 import { NoteList } from './NoteList';
 import { NotePage } from './NotePage';
@@ -33,6 +33,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
   // An address with a deleted topic shows all notes.
   const topic = topics.find((t) => t.id === topicId);
   const [query, setQuery] = useState('');
+  const [sort, setSort] = useState(data.sort);
   /** The open topic dialog: for renaming `topic`, or for adding one without it. */
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [dialog, setDialog] = useState<{ topic?: Topic } | null>(null);
@@ -66,23 +67,40 @@ export function NotesFeature({ data }: { data: NotesState }) {
 
   const addNote = () => {
     setQuery('');
-    goToNote(actions.addNote((topic ?? topics[0])?.id ?? '').id);
+    goToNote(actions.addNote((topic ?? lastTopic(topics, notes))?.id ?? '').id);
+  };
+
+  const focusHeading = () => root.current?.querySelector('h1')?.focus({ preventScroll: true });
+
+  /** The note being dragged from the list. */
+  const [dragged, setDragged] = useState<Note | null>(null);
+  const moveNote = (moved: Note, to: Topic) => {
+    // Its row may go, and then never says that the drag ended.
+    setDragged(null);
+    actions.updateNote(moved.id, { topicId: to.id });
+    setNotice(`Moved “${noteTitle(moved)}” to ${to.name}.`, screen, () => actions.updateNote(moved.id, { topicId: moved.topicId }));
+    if (topic) focusHeading();
   };
 
   const removeTopic = (target: Topic) => {
     const size = notes.filter((n) => n.topicId === target.id).length;
     const withNotes = size > 0 ? ` and its ${count(size, 'note')}` : '';
     if (!window.confirm(`Delete the topic "${target.name}"${withNotes}? You can restore it for 30 days.`)) return;
-    actions.removeTopic(target.id);
-    if (target.id === topic?.id) goToTopic(null);
+    const deletedAt = actions.removeTopic(target.id);
+    const wasOpen = target.id === topic?.id;
+    if (wasOpen) goToTopic(null);
+    setNotice(`Deleted “${target.name}”${withNotes}.`, screen, () => {
+      actions.restoreTopic({ ...target, deletedAt });
+      if (wasOpen) goToTopic(target.id);
+    });
     // The menu this came from may be gone.
-    root.current?.querySelector('h1')?.focus({ preventScroll: true });
+    focusHeading();
   };
 
   const restored = (name: string) => {
     setNotice(`Restored “${name}”.`, screen);
     // The button this came from is gone.
-    root.current?.querySelector('h1')?.focus({ preventScroll: true });
+    focusHeading();
   };
 
   const { exportBackup, importBackup, autoBackup, input: backupInput } = useBackup((text) => setNotice(text, screen));
@@ -111,6 +129,8 @@ export function NotesFeature({ data }: { data: NotesState }) {
             onRename={(target) => setDialog({ topic: target })}
             onDelete={removeTopic}
             onMove={actions.moveTopic}
+            draggedNote={dragged}
+            onDropNote={moveNote}
           />
           <section className="notes__main" aria-label="Notes">
             <header className="page-head">
@@ -139,7 +159,21 @@ export function NotesFeature({ data }: { data: NotesState }) {
               topicId={topic?.id ?? null}
               query={query}
               onQuery={setQuery}
+              onSearchAll={() => goToTopic(null)}
+              sort={sort}
+              onSort={(next) => {
+                setSort(next);
+                actions.rememberSort(next);
+              }}
               onPin={(n) => actions.updateNote(n.id, { pinned: !n.pinned })}
+              onMove={moveNote}
+              onDelete={(n) => {
+                actions.removeNote(n.id);
+                setNotice(`Deleted “${noteTitle(n)}”.`, screen, () => actions.restoreNote(n.id));
+                focusHeading();
+              }}
+              dragged={dragged}
+              onDrag={setDragged}
             />
           </section>
         </div>
@@ -160,7 +194,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
           }}
           onEmpty={() => {
             actions.emptyDeleted();
-            root.current?.querySelector('h1')?.focus({ preventScroll: true });
+            focusHeading();
           }}
         />
       )}
@@ -177,6 +211,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
           onDelete={() => {
             actions.removeTemplate(template.id);
             goToTemplate(null);
+            setNotice(`Deleted “${templateName(template)}”.`, 'templates/', () => actions.restoreTemplate(template));
           }}
         />
       )}

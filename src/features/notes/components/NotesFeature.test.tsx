@@ -64,6 +64,30 @@ async function writeNote(title: string, body = '') {
 }
 
 describe('NotesFeature', () => {
+  it('adds a note from all notes to the topic that got the last one', async () => {
+    await start();
+    const topicOfNew = () => {
+      const { value } = screen.getByRole('combobox', { name: 'Topic' }) as HTMLSelectElement;
+      return value;
+    };
+    // The first topic while there are no notes.
+    click('button', 'New note');
+    expect(topicOfNew()).toBe('leetcode');
+    back();
+    follow(/^System design/);
+    await writeNote('Caching');
+    follow(/^All notes/);
+    click('button', 'New note');
+    expect(topicOfNew()).toBe('system-design');
+    // Choosing another topic for it counts too.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Topic' }), { target: { value: 'data-structures' } });
+    type('Title', 'Heaps');
+    await settle();
+    back();
+    click('button', 'New note');
+    expect(topicOfNew()).toBe('data-structures');
+  });
+
   it('writes a note in the topic you are in', async () => {
     await start();
     expect(heading()).toBe('All notes');
@@ -151,6 +175,127 @@ describe('NotesFeature', () => {
     remove();
     expect(confirm).not.toHaveBeenCalled();
     expect((await saved()).notes.filter((n) => n.deletedAt === null)).toEqual([]);
+  });
+
+  /** Each from a day of its own, the first the newest. */
+  const startWith = async (...titles: string[]) => {
+    const day = 24 * 60 * 60 * 1000;
+    await repository().notes.save(titles.map((title, i) => ({ ...createNote('leetcode', Date.now() - (i + 2) * day), title })));
+    await start();
+  };
+  const noteRow = (title: string) => within(screen.getByRole('list', { name: 'Notes' })).getByRole('link', { name: title }).closest('li')!;
+  const topicRow = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Topics' })).getByRole('link', { name }).closest('li')!;
+
+  it('counts only writing as an edit', async () => {
+    await startWith('New', 'Old');
+    const dates = () => [...document.querySelectorAll('.note-list__edited')].map((d) => d.textContent);
+    const before = dates();
+    click('button', 'Pin Old');
+    click('button', 'Pin Old');
+    follow('Old');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Topic' }), { target: { value: 'data-structures' } });
+    expect(screen.queryByText(/just now/)).toBeNull();
+    click('button', 'Note options');
+    click('menuitem', 'Delete note');
+    click('button', 'Undo');
+    expect(listed()).toEqual(['New', 'Old']);
+    expect(dates()).toEqual(before);
+    // Still told to other tabs.
+    const [, old] = (await saved()).notes;
+    expect(old.updatedAt).toBeGreaterThan(old.editedAt);
+
+    follow('Old');
+    type('Title', 'Old!');
+    expect(screen.getByText(/just now/)).toBeTruthy();
+    back();
+    expect(listed()).toEqual(['Old!', 'New']);
+  });
+
+  it('shows where the text matches a search, and goes there', async () => {
+    const make = (title: string, body: string) => ({ ...createNote('leetcode'), title, body });
+    await repository().notes.save([make('Heaps', 'Intro\nPop with a lazy hash table'), make('Hash maps', 'Buckets'), make('Tries', '')]);
+    await start();
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'hash' } });
+    expect(screen.getByText('Showing 2 of 3')).toBeTruthy();
+    // The title says it already in the other.
+    expect([...document.querySelectorAll('.note-list__match')].map((m) => m.textContent)).toEqual(['Pop with a lazy hash table']);
+    expect([...document.querySelectorAll('.note-list mark')].map((m) => m.textContent)).toEqual(expect.arrayContaining(['hash', 'Hash']));
+    expect(listed().sort()).toEqual(['Hash maps', 'Heaps']);
+
+    // Nothing here, but elsewhere.
+    follow(/^System design/);
+    expect(screen.getByText('No notes match this search.')).toBeTruthy();
+    click('button', 'Search all notes (2)');
+    expect(heading()).toBe('All notes');
+    expect(listed()).toHaveLength(2);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nowhere' } });
+    expect(screen.queryByRole('button', { name: /^Search all notes/ })).toBeNull();
+  });
+
+  it('sorts by title or last edit, and remembers it', async () => {
+    await startWith('Tries', 'Heaps', 'Queues');
+    const sort = () => screen.getByRole('combobox', { name: 'Sort by' }) as HTMLSelectElement;
+    expect(sort().value).toBe('edited');
+    fireEvent.change(sort(), { target: { value: 'title' } });
+    expect(listed()).toEqual(['Heaps', 'Queues', 'Tries']);
+    await settle();
+    cleanup();
+    await start();
+    expect(listed()).toEqual(['Heaps', 'Queues', 'Tries']);
+    fireEvent.change(sort(), { target: { value: 'edited' } });
+    expect(listed()).toEqual(['Tries', 'Heaps', 'Queues']);
+  });
+
+  it('moves a note by dragging it onto a topic, and can undo it', async () => {
+    await startWith('Tries', 'Heaps');
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '' };
+    const drag = (title: string, topic: RegExp) => {
+      fireEvent.dragStart(noteRow(title), { dataTransfer });
+      const wanted = !fireEvent.dragOver(topicRow(topic), { dataTransfer });
+      const lit = topicRow(topic).hasAttribute('data-over');
+      if (wanted) fireEvent.drop(topicRow(topic), { dataTransfer });
+      else fireEvent.dragEnd(noteRow(title), { dataTransfer });
+      return wanted && lit;
+    };
+    // Where it is already, or no topic at all.
+    expect(drag('Tries', /^LeetCode/)).toBe(false);
+    expect(drag('Tries', /^All notes/)).toBe(false);
+    expect(drag('Tries', /^Data structures/)).toBe(true);
+    expect(topicRow(/^Data structures/).hasAttribute('data-over')).toBe(false);
+    expect(topics()).toContain('Data structures 1');
+    expect(screen.getByRole('status').textContent).toBe('Moved “Tries” to Data structures.');
+    expect(listed()).toEqual(['Tries', 'Heaps']);
+    click('button', 'Undo');
+    expect(topics()).toContain('LeetCode 2');
+  });
+
+  it('moves, pins and deletes a note from its row', async () => {
+    await startWith('Tries', 'Heaps');
+    follow(/^LeetCode/);
+    click('button', 'Heaps options');
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
+      'Pin note',
+      'Move to Data structures',
+      'Move to AI-assisted coding',
+      'Move to System design',
+      'Delete note',
+    ]);
+    click('menuitem', 'Pin note');
+    expect(listed()).toEqual(['Heaps', 'Tries']);
+    click('button', 'Heaps options');
+    click('menuitem', 'Move to System design');
+    expect(listed()).toEqual(['Tries']);
+    expect((await saved()).notes.find((n) => n.title === 'Heaps')!.topicId).toBe('system-design');
+    // Its row is gone.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+
+    click('button', 'Tries options');
+    click('menuitem', 'Delete note');
+    expect(screen.getByRole('status').textContent).toBe('Deleted “Tries”.');
+    expect(screen.getByText('No notes here yet')).toBeTruthy();
+    click('button', 'Undo');
+    expect(listed()).toEqual(['Tries']);
   });
 
   it('adds and renames topics, but not two with the same name', async () => {
@@ -344,6 +489,33 @@ describe('NotesFeature', () => {
       expect(listed().sort()).toEqual(['Graphs', 'Trees']);
     });
 
+    it('undoes deleting a topic, with only the notes that went with it', async () => {
+      await start();
+      follow(/^Data structures/);
+      await writeNote('Early');
+      follow('Early');
+      deleteOpenNote();
+      await settle();
+      await writeNote('Trees');
+      choose('Delete topic');
+      expect(heading()).toBe('All notes');
+      expect(screen.getByRole('status').textContent).toBe('Deleted “Data structures” and its 1 note.');
+      click('button', 'Undo');
+      // Back where you were.
+      expect(heading()).toBe('Data structures');
+      expect(topics()[2]).toBe('Data structures 1');
+      expect(listed()).toEqual(['Trees']);
+
+      // From another list, you stay there.
+      follow(/^LeetCode/);
+      click('button', 'System design options');
+      click('menuitem', 'Delete');
+      expect(screen.getByRole('status').textContent).toBe('Deleted “System design”.');
+      click('button', 'Undo');
+      expect(heading()).toBe('LeetCode');
+      expect(topics()).toContain('System design 0');
+    });
+
     it('deletes everything for good, and on its own after 30 days', async () => {
       await start();
       await writeNote('One');
@@ -453,6 +625,11 @@ describe('NotesFeature', () => {
       expect(heading()).toBe('Templates');
       expect(screen.queryByRole('link', { name: 'Graphs' })).toBeNull();
       expect((await saved()).templates).toHaveLength(4);
+
+      expect(screen.getByRole('status').textContent).toBe('Deleted “Graphs”.');
+      click('button', 'Undo');
+      expect(screen.getByRole('link', { name: 'Graphs' })).toBeTruthy();
+      expect((await saved()).templates.find((t) => t.name === 'Graphs')?.body).toBe('Nodes');
     });
 
     it('keeps no template that was left empty', async () => {

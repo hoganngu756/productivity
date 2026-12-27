@@ -16,6 +16,8 @@ interface Options {
 
 interface Item {
   title: string;
+  /** Says what it is where the name alone doesn't. */
+  detail?: string;
   /** Other words that find it. */
   words?: string;
   /** Where it can't go. */
@@ -38,6 +40,13 @@ const ITEMS: Item[] = [
   { title: 'Numbered list', words: 'ordered steps', run: (e) => e.chain().focus().toggleOrderedList().run() },
   { title: 'Checklist', words: 'todo to-do tasks', run: (e) => e.chain().focus().toggleTaskList().run() },
   { title: 'Code block', words: 'snippet python', run: (e) => e.chain().focus().setCodeBlock({ language: 'python' }).run() },
+  ...CALLOUTS.map((kind): Item => ({
+    title: CALLOUT_LABELS[kind],
+    detail: 'Callout',
+    words: 'callout box highlight',
+    notIn: [...LISTS, 'callout'],
+    run: (e) => setCallout(e, kind),
+  })),
   { title: 'Image', words: 'picture photo screenshot', run: (_e, { onImage }) => onImage() },
   { title: 'Diagram', words: 'drawing sketch whiteboard architecture tree graph boxes', run: (_e, { onDiagram }) => onDiagram() },
   { title: 'Math', words: 'formula equation latex', run: (e, { onMath }) => onMath(newMath(e)) },
@@ -48,12 +57,6 @@ const ITEMS: Item[] = [
     run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
   },
   { title: 'Collapsible section', words: 'toggle fold hide', notIn: [...LISTS, 'details'], run: toggleSection },
-  ...CALLOUTS.map((kind): Item => ({
-    title: CALLOUT_LABELS[kind],
-    words: 'callout box highlight',
-    notIn: [...LISTS, 'callout'],
-    run: (e) => setCallout(e, kind),
-  })),
   { title: 'Link to a note or problem', words: 'mention page @', run: startPageLink },
   { title: 'Quote', words: 'blockquote', notIn: ['blockquote'], run: (e) => e.chain().focus().toggleBlockquote().run() },
   { title: 'Divider', words: 'line rule separator', run: (e) => e.chain().focus().setHorizontalRule().run() },
@@ -89,7 +92,7 @@ export const SlashMenu = Extension.create<Options>({
           editor.chain().focus().deleteRange(range).run();
           item.run(editor, this.options);
         },
-        render: () => popupMenu<Item>(this.editor.view.dom, 'Insert', ({ title }) => ({ title })),
+        render: () => popupMenu<Item>(this.editor.view.dom, 'Insert', ({ title, detail }) => ({ title, detail })),
       }),
     ];
   },

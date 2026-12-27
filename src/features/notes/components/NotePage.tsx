@@ -30,7 +30,7 @@ export function NotePage({ note, topics, templates, back, saved, onChange, onSav
   const [isNew] = useState(!note.title.trim() && isBlank(note));
   /** Decided once: the choice keeps its place while you write, so the text under it doesn't move. */
   const [offersTemplates] = useState(templates.length > 0 && isUnstarted(note, templates));
-  const now = Math.max(useNow(), note.updatedAt);
+  const now = Math.max(useNow(), note.editedAt);
   const hasTopic = topics.some((t) => t.id === note.topicId);
 
   return (
@@ -38,7 +38,7 @@ export function NotePage({ note, topics, templates, back, saved, onChange, onSav
       <div className="note__bar">
         <BackLink href={back.href}>{back.label}</BackLink>
         <p className="page__saved">
-          {saved ? 'Saved' : 'Not saved'}, last edited {formatEdited(note.updatedAt, now)}
+          {saved ? 'Saved' : 'Not saved'}, last edited {formatEdited(note.editedAt, now)}
         </p>
         <Menu
           label="Note options"

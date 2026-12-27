@@ -50,7 +50,7 @@ it('opens with the shortcut and shows what was edited last', async () => {
   await start();
   openWithKeys();
   expect(document.activeElement).toBe(box());
-  expect(options()).toEqual(['UntitledNote', '215. Kth LargestProblem', 'HeapsNote in Data structures']);
+  expect(options()).toEqual(['loose thoughtNote', '215. Kth LargestProblem', 'HeapsNote in Data structures']);
   openWithKeys();
   expect(screen.queryByRole('combobox')).toBeNull();
 });

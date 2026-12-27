@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type DragEvent } from 'react';
 import { Menu } from '../../../components/Menu';
 import { useDragOrder } from '../../../components/useDragOrder';
 import { topicHref } from '../hooks/useNotesAddress';
@@ -16,10 +16,13 @@ interface Props {
   onDelete: (topic: Topic) => void;
   /** Places count in display order. */
   onMove: (from: number, to: number) => void;
+  /** A note on its way to a topic. */
+  draggedNote: Note | null;
+  onDropNote: (note: Note, topic: Topic) => void;
 }
 
 /** The topics as a side list, or as a menu on phones. CSS shows one of the two. */
-export function TopicList({ topics, notes, selected, onSelect, onAdd, onRename, onDelete, onMove }: Props) {
+export function TopicList({ topics, notes, selected, onSelect, onAdd, onRename, onDelete, onMove, draggedNote, onDropNote }: Props) {
   const [moved, setMoved] = useState('');
   const move = (from: number, to: number) => {
     onMove(from, to);
@@ -31,6 +34,27 @@ export function TopicList({ topics, notes, selected, onSelect, onAdd, onRename, 
     count: topics.length,
     onMove: move,
   });
+  /** The topic the dragged note is over. */
+  const [over, setOver] = useState<string | null>(null);
+  const dropProps = (note: Note, topic: Topic) =>
+    note.topicId === topic.id
+      ? {}
+      : {
+          'data-over': over === topic.id || undefined,
+          onDragOver: (e: DragEvent) => {
+            e.preventDefault();
+            setOver(topic.id);
+          },
+          onDragLeave: (e: DragEvent) => {
+            // Moving onto something inside the row isn't leaving it.
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+          },
+          onDrop: (e: DragEvent) => {
+            e.preventDefault();
+            setOver(null);
+            onDropNote(note, topic);
+          },
+        };
   const entries = [
     { id: null, name: 'All notes', count: notes.length, topic: undefined },
     ...topics.map((topic) => ({
@@ -50,7 +74,7 @@ export function TopicList({ topics, notes, selected, onSelect, onAdd, onRename, 
               key={id ?? ''}
               className="topics__row"
               data-selected={id === selected || undefined}
-              {...(topic && dragProps(entry - 1))}
+              {...(topic && (draggedNote ? dropProps(draggedNote, topic) : dragProps(entry - 1)))}
             >
               {/* Not draggable itself, or the browser would drag the link instead of the row. */}
               <a
@@ -59,11 +83,13 @@ export function TopicList({ topics, notes, selected, onSelect, onAdd, onRename, 
                 draggable={false}
                 aria-current={id === selected ? 'page' : undefined}
               >
-                <span className="topics__name">{name}</span> <span className="topics__count">{count}</span>
+                <span className="topics__name" title={name}>{name}</span> <span className="topics__count">{count}</span>
               </a>
               {topic && (
                 <Menu
                   label={`${name} options`}
+                  // A long list of topics scrolls, which would cut it off.
+                  floating
                   items={[
                     { label: 'Rename', onSelect: () => onRename(topic) },
                     { label: 'Move up', disabled: entry === 1, onSelect: () => move(entry - 1, entry - 2) },
