@@ -1,4 +1,4 @@
-import { getSchema, type AnyExtension, type Editor, type JSONContent } from '@tiptap/core';
+import { Extension, getSchema, type AnyExtension, type Editor, type JSONContent } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
@@ -31,6 +31,15 @@ import { alertHeight, toolbarHeight } from './toolbarHeight';
 
 /** Text ending in anything else gets an empty line after it, so there's always somewhere to go on writing. */
 const CAN_END_IN = ['paragraph', 'heading'];
+
+/**
+ * A Tab with nothing to indent would move the focus on, usually to the Copy button of a code block further down.
+ * It stays in the text; Escape and then Tab is the way out. Goes last, after everything that does use Tab.
+ */
+const KeepTab = Extension.create({
+  priority: 1,
+  addKeyboardShortcuts: () => ({ Tab: () => true, 'Shift-Tab': () => true }),
+});
 
 const formats = (levels: (1 | 2 | 3 | 4 | 5 | 6)[]): AnyExtension[] => [
   StarterKit.configure({
@@ -168,6 +177,7 @@ export default function RichTextEditor({
   const [extensions] = useState(() => [
     ...EXTENSIONS,
     Found,
+    KeepTab,
     PageLink.configure({ pages, self: page }),
     MathFormula.configure({ onEdit: setMath }),
     Picture.configure({ images }),
