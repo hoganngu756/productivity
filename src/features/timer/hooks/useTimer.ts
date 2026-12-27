@@ -5,7 +5,7 @@ import * as timer from '../logic/timer';
 import { documentTitle } from '../logic/title';
 import { playChime, playClick, primeAudio } from '../services/chime';
 import { showNotification } from '../services/notify';
-import { mergeSessions, type SessionRecord, type TimerData, type TimerRepository } from '../services/repository';
+import { focusOnDayOf, mergeSessions, type SessionRecord, type TimerData, type TimerRepository } from '../services/repository';
 import { startTicker } from '../services/ticker';
 
 export interface UseTimerOptions {
@@ -13,17 +13,32 @@ export interface UseTimerOptions {
   repository: TimerRepository;
   /** What the window is called while another view shows and the timer isn't running. */
   otherTitle?: string;
+  onStatus?: (status: TimerStatusChange) => void;
+  onEnd?: (end: SessionEnd) => void;
 }
 
-/** What the rest of the app may do with the timer: back it up. */
+export interface TimerStatusChange {
+  phase: Phase;
+  running: boolean;
+}
+
+export interface SessionEnd {
+  phase: Phase;
+  next: Phase;
+  /** The next one started by itself. */
+  started: boolean;
+}
+
+/** What the rest of the app may do with the timer: start it, and back it up. */
 export interface TimerHandle {
+  start(): void;
   latest(): Pick<TimerData, 'settings' | 'sessions'>;
   /** Adds sessions from a backup, and takes over its settings unless they are null. */
   restore(sessions: SessionRecord[], settings: TimerSettings | null): void;
 }
 
 /** Wires the pure timer logic to the clock, the worker ticker, storage, sound and notifications. */
-export function useTimer({ initial, repository, otherTitle }: UseTimerOptions) {
+export function useTimer({ initial, repository, otherTitle, onStatus, onEnd }: UseTimerOptions) {
   const [settings, setSettingsState] = useState(initial.settings);
   const [state, setState] = useState(initial.state);
   const [sessions, setSessions] = useState(initial.sessions);
@@ -33,6 +48,10 @@ export function useTimer({ initial, repository, otherTitle }: UseTimerOptions) {
   const settingsRef = useRef(settings);
   const stateRef = useRef(state);
   const sessionsRef = useRef(sessions);
+  const onEndRef = useRef(onEnd);
+  onEndRef.current = onEnd;
+  /** What was stopped before it was over, to carry on with. */
+  const [stopped, setStopped] = useState<{ phase: Phase; resume: () => void } | null>(null);
 
   const commit = useCallback(
     (next: timer.TimerState) => {
@@ -53,6 +72,7 @@ export function useTimer({ initial, repository, otherTitle }: UseTimerOptions) {
       setSessions(sessionsRef.current);
       void repository.saveSessions(sessionsRef.current);
 
+      onEndRef.current?.({ phase: completed, next: next.phase, started: next.status === 'running' });
       if (s.chime) playChime();
       if (s.notifications) {
         const nextLabel = PHASE_LABELS[next.phase];
@@ -68,11 +88,44 @@ export function useTimer({ initial, repository, otherTitle }: UseTimerOptions) {
   const onTick = useCallback(() => {
     const t = Date.now();
     setNow(t);
-    const result = timer.tick(stateRef.current, settingsRef.current, t);
+    // It may have ended while the app was closed or the computer asleep.
+    const endedAt = Math.min(t, stateRef.current.endsAt ?? t);
+    // Long breaks come after so many sessions in a day.
+    const completedFocus = focusOnDayOf(sessionsRef.current, endedAt);
+    const result = timer.tick({ ...stateRef.current, completedFocus }, settingsRef.current, t);
     if (!result.completed) return;
     commit(result.state);
-    onComplete(result.completed, result.state, t);
+    onComplete(result.completed, result.state, endedAt);
   }, [commit, onComplete]);
+
+  // Other windows show the same timer. What they saved isn't saved again.
+  useEffect(
+    () =>
+      repository.subscribe((theirs) => {
+        if (theirs.settings) {
+          settingsRef.current = theirs.settings;
+          setSettingsState(theirs.settings);
+        }
+        if (theirs.sessions) {
+          const merged = mergeSessions(sessionsRef.current, theirs.sessions);
+          if (merged.added > 0) {
+            sessionsRef.current = merged.sessions;
+            setSessions(merged.sessions);
+          }
+        }
+        const next = theirs.state;
+        if (!next) return;
+        const mine = stateRef.current;
+        stateRef.current = next;
+        setState(next);
+        setNow(Date.now());
+        setStopped(null);
+        // They were just ahead in noticing the end, and chimed.
+        const over = mine.status === 'running' && Date.now() > mine.endsAt! - 500 && next.phase !== mine.phase;
+        if (over) onEndRef.current?.({ phase: mine.phase, next: next.phase, started: next.status === 'running' });
+      }),
+    [repository],
+  );
 
   // Tick from the worker only while running.
   useEffect(() => {
@@ -92,21 +145,32 @@ export function useTimer({ initial, repository, otherTitle }: UseTimerOptions) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [onTick]);
 
-  const actions = useMemo(
-    () => ({
+  const actions = useMemo(() => {
+    /** Goes to a state in which the time of this one is lost. */
+    const leave = (next: timer.TimerState) => {
+      const before = stateRef.current;
+      if (next === before) return;
+      const paused = timer.pause(before, Date.now());
+      commit(next);
+      setStopped(
+        before.status === 'idle'
+          ? null
+          : {
+              phase: before.phase,
+              resume: () => commit(before.status === 'running' ? timer.start(paused, Date.now()) : paused),
+            },
+      );
+    };
+    return {
       toggle() {
         primeAudio();
+        setStopped(null);
         commit(timer.toggle(stateRef.current, Date.now()));
       },
-      reset() {
-        commit(timer.reset(stateRef.current, settingsRef.current));
-      },
-      skip() {
-        commit(timer.skip(stateRef.current, settingsRef.current));
-      },
-      selectPhase(phase: Phase) {
-        commit(timer.selectPhase(stateRef.current, phase, settingsRef.current));
-      },
+      reset: () => leave(timer.reset(stateRef.current, settingsRef.current)),
+      skip: () => leave(timer.skip(stateRef.current, settingsRef.current)),
+      selectPhase: (phase: Phase) => leave(timer.selectPhase(stateRef.current, phase, settingsRef.current)),
+      forgetStopped: () => setStopped(null),
       updateSettings(patch: Partial<TimerSettings>) {
         const next = sanitizeSettings({ ...settingsRef.current, ...patch });
         settingsRef.current = next;
@@ -114,12 +178,14 @@ export function useTimer({ initial, repository, otherTitle }: UseTimerOptions) {
         void repository.saveSettings(next);
         commit(timer.applySettings(stateRef.current, next));
       },
-    }),
-    [commit, repository],
-  );
+    };
+  }, [commit, repository]);
 
   const handle = useMemo(
     (): TimerHandle => ({
+      start: () => {
+        if (stateRef.current.status !== 'running') actions.toggle();
+      },
       latest: () => ({ settings: settingsRef.current, sessions: sessionsRef.current }),
       restore(more, restored) {
         const merged = mergeSessions(sessionsRef.current, more);
@@ -143,29 +209,43 @@ export function useTimer({ initial, repository, otherTitle }: UseTimerOptions) {
     document.title = shownTitle;
   }, [shownTitle]);
 
-  return { settings, state, sessions, remainingMs, title, actions, handle };
+  const running = state.status === 'running';
+  useEffect(() => onStatus?.({ phase: state.phase, running }), [onStatus, state.phase, running]);
+
+  return { settings, state, stopped, todayFocus: focusOnDayOf(sessions, now), remainingMs, title, actions, handle };
 }
 
-/** Space toggles start/pause, except while typing in a form field. */
+/** Space toggles start/pause, except in a form field, on a button you went to with the keyboard, or with a window open. */
 export function useSpaceToToggle(toggle: () => void, enabled = true) {
   useEffect(() => {
     if (!enabled) return;
-    const isEditable = (target: EventTarget | null) =>
-      target instanceof HTMLElement &&
-      (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+    // A click leaves the focus on its button too, and then Space is still for the timer.
+    let byKeyboard = false;
+    const onPointerDown = () => {
+      byKeyboard = false;
+    };
+    const isTaken = (target: EventTarget | null) =>
+      document.querySelector('dialog[open]') !== null ||
+      (target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
+          (byKeyboard && target.closest('button, summary') !== null)));
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey || isEditable(e.target)) return;
+      if (e.key === 'Tab') byKeyboard = true;
+      if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey || isTaken(e.target)) return;
       // Stop a focused button from also "clicking" on Space.
       e.preventDefault();
       if (!e.repeat) toggle();
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !isEditable(e.target)) e.preventDefault();
+      if (e.code === 'Space' && !isTaken(e.target)) e.preventDefault();
     };
+    window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };

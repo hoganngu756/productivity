@@ -19,7 +19,7 @@ export function Notice({ notice, onClose }: { notice: NoticeState | null; onClos
   }, [notice, busy]);
 
   const leave = () => {
-    root.current?.closest('.page')?.querySelector('h1')?.focus({ preventScroll: true });
+    root.current?.closest('.page, .timer')?.querySelector('h1')?.focus({ preventScroll: true });
     onClose();
   };
   return (

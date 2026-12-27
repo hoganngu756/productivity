@@ -1,5 +1,7 @@
-import { useCallback, useImperativeHandle, useState, type Ref } from 'react';
+import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from 'react';
 import { useButtonSounds, useSpaceToToggle, useTimer, type TimerHandle, type UseTimerOptions } from '../hooks/useTimer';
+import { Notice } from '../../../components/Notice';
+import { PHASE_LABELS } from '../logic/phases';
 import { playClick } from '../services/chime';
 import { formatClock } from '../logic/title';
 import { PhaseTabs } from './PhaseTabs';
@@ -11,10 +13,6 @@ const PROMPTS = {
   longBreak: 'Take a long break.',
 } as const;
 
-function isToday(epochMs: number) {
-  return new Date(epochMs).toDateString() === new Date().toDateString();
-}
-
 interface Props extends UseTimerOptions {
   /** False while another view is showing: the timer keeps running, but Space no longer toggles it. */
   active?: boolean;
@@ -22,7 +20,7 @@ interface Props extends UseTimerOptions {
 }
 
 export function TimerFeature({ active = true, handleRef, ...props }: Props) {
-  const { settings, state, sessions, remainingMs, title, actions, handle } = useTimer(props);
+  const { settings, state, stopped, todayFocus, remainingMs, title, actions, handle } = useTimer(props);
   useImperativeHandle(handleRef, () => handle, [handle]);
   const [showSettings, setShowSettings] = useState(false);
   useButtonSounds(settings.buttonSounds);
@@ -35,12 +33,22 @@ export function TimerFeature({ active = true, handleRef, ...props }: Props) {
   useSpaceToToggle(toggleFromKeyboard, active);
 
   const interval = settings.longBreakInterval;
-  const filledDots = state.phase === 'longBreak' ? interval : state.completedFocus % interval;
-  const todayFocus = sessions.filter((s) => s.phase === 'focus' && isToday(s.completedAt)).length;
+  const inRound = todayFocus % interval;
+  const filledDots = state.phase === 'longBreak' && todayFocus > 0 && inRound === 0 ? interval : inRound;
   const running = state.status === 'running';
+
+  const notice = useMemo(() => {
+    if (!stopped) return null;
+    const what = stopped.phase === 'focus' ? 'focus session' : PHASE_LABELS[stopped.phase].toLowerCase();
+    return { text: `Stopped your ${what}.`, undo: stopped.resume };
+  }, [stopped]);
 
   return (
     <div className="timer" data-phase={state.phase}>
+      <h1 className="visually-hidden" tabIndex={-1}>
+        Timer
+      </h1>
+      <Notice notice={notice} onClose={actions.forgetStopped} />
       <div className="timer__card">
         <PhaseTabs current={state.phase} onSelect={actions.selectPhase} />
 
@@ -72,7 +80,8 @@ export function TimerFeature({ active = true, handleRef, ...props }: Props) {
             ))}
           </div>
           <p className="timer__today">
-            {todayFocus} focus {todayFocus === 1 ? 'session' : 'sessions'} today · Space to start/pause
+            {todayFocus} focus {todayFocus === 1 ? 'session' : 'sessions'} today
+            <span className="timer__key"> · Space to start/pause</span>
           </p>
         </div>
       </div>
@@ -89,7 +98,7 @@ export function TimerFeature({ active = true, handleRef, ...props }: Props) {
 
       {showSettings && (
         <div id="timer-settings" className="timer__settings">
-          <SettingsPanel settings={settings} title={title} onChange={actions.updateSettings} />
+          <SettingsPanel settings={settings} title={title} inSession={state.status !== 'idle'} onChange={actions.updateSettings} />
         </div>
       )}
     </div>

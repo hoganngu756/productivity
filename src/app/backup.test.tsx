@@ -73,7 +73,7 @@ async function exported() {
 }
 const pickFile = (text: string) =>
   fireEvent.change(screen.getByLabelText('Backup file'), { target: { files: [new File([text], 'b.json')] } });
-const says = (text: RegExp) => waitFor(() => expect(screen.getByRole('status').textContent).toMatch(text));
+const says = (text: RegExp) => waitFor(() => expect(screen.getAllByRole('status').map((el) => el.textContent).join('')).toMatch(text));
 
 it('puts everything in one file, and brings it all back in an empty browser', async () => {
   await start(FULL, { pic: 'one', pic2: 'two', unused: 'three' });

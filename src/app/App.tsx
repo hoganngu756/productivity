@@ -2,7 +2,15 @@ import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from
 import { BackupsContext } from '../components/useBackup';
 import { LeetCodeFeature, problemPages, useProblems, type LeetCodeData, type LeetCodeRepository } from '../features/leetcode';
 import { NotesFeature, notePages, useNotes, type NotesData, type NotesRepository } from '../features/notes';
-import { TimerFeature, type TimerData, type TimerHandle, type TimerRepository } from '../features/timer';
+import {
+  PHASE_LABELS,
+  TimerFeature,
+  type SessionEnd,
+  type TimerData,
+  type TimerHandle,
+  type TimerRepository,
+  type TimerStatusChange,
+} from '../features/timer';
 import { TodoFeature, useTodos, type TodoData, type TodoViewStore } from '../features/todo';
 import { createPageStore, pageHref } from '../lib/pages';
 import { returnTo } from '../lib/scrollMemory';
@@ -12,6 +20,7 @@ import type { Records } from '../lib/records';
 import { AutoBackupDialog } from './AutoBackupDialog';
 import { BackupBanner } from './BackupBanner';
 import { SearchButton } from './SearchButton';
+import { SessionEndNotice } from './SessionEndNotice';
 import { createAutoBackup, type FolderRecord } from './autoBackup';
 import { UpdateBanner } from './UpdateBanner';
 import type { AppUpdate } from './appUpdate';
@@ -59,6 +68,12 @@ export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BO
   const openPage = [...allNotes, ...allProblems].find((page) => pageHref(page) === hash);
   const title = openPage ? openPage.title.trim() || 'Untitled' : VIEW_LABELS[view];
   const timerHandle = useRef<TimerHandle>(null);
+  const [timerStatus, setTimerStatus] = useState<TimerStatusChange | null>(null);
+  /** The session that ended while you weren't looking at the timer, which shows it itself. */
+  const [sessionEnd, setSessionEnd] = useState<SessionEnd | null>(null);
+  // Or once the next one was started in another window.
+  const wentOn = !sessionEnd?.started && timerStatus?.running && timerStatus.phase === sessionEnd?.next;
+  if (sessionEnd && (view === 'timer' || wentOn)) setSessionEnd(null);
   const reminder = useExportReminder(
     useMemo(() => [...noteData.notes, ...problemData.problems, ...todoData.todos], [noteData.notes, problemData.problems, todoData.todos]),
   );
@@ -119,9 +134,13 @@ export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BO
               href={links[v]}
               className="segmented__option"
               aria-current={view === v ? 'page' : undefined}
+              aria-label={v === 'timer' && timerStatus?.running ? `Timer (${PHASE_LABELS[timerStatus.phase].toLowerCase()} running)` : undefined}
               onClick={() => returnTo(links[v])}
             >
               {VIEW_LABELS[v]}
+              {v === 'timer' && timerStatus?.running && (
+                <span className="running-mark" data-phase={timerStatus.phase} />
+              )}
             </a>
           ))}
         </nav>
@@ -142,6 +161,8 @@ export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BO
               active={view === 'timer'}
               otherTitle={view === 'timer' ? undefined : title}
               handleRef={timerHandle}
+              onStatus={setTimerStatus}
+              onEnd={setSessionEnd}
             />
           </div>
           <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} view={todoView} />}</div>
@@ -153,6 +174,14 @@ export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BO
           </PagesContext.Provider>
         </BackupsContext.Provider>
       </main>
+      <SessionEndNotice
+        end={sessionEnd}
+        onStart={() => {
+          timerHandle.current?.start();
+          setSessionEnd(null);
+        }}
+        onClose={() => setSessionEnd(null)}
+      />
       {showAuto && <AutoBackupDialog auto={auto} state={autoState} onClose={() => setShowAuto(false)} />}
     </div>
   );

@@ -8,10 +8,12 @@ import { TabPreview } from './TabPreview';
 interface Props {
   settings: TimerSettings;
   title: string;
+  /** A session is running or paused. */
+  inSession: boolean;
   onChange: (patch: Partial<TimerSettings>) => void;
 }
 
-export function SettingsPanel({ settings, title, onChange }: Props) {
+export function SettingsPanel({ settings, title, inSession, onChange }: Props) {
   const [permission, setPermission] = useState<PermissionState>(notificationPermission);
 
   const setNotifications = async (on: boolean) => {
@@ -26,17 +28,6 @@ export function SettingsPanel({ settings, title, onChange }: Props) {
       <h2 id="settings-heading" className="settings__heading">
         Settings
       </h2>
-
-      <fieldset className="settings__group">
-        <legend>Browser tab</legend>
-        <Toggle
-          checked={settings.hideCountdownInTab}
-          onChange={(v) => onChange({ hideCountdownInTab: v })}
-          label="Hide the countdown in the tab"
-          hint="The tab shows only the phase name, so a glance at your tabs never shows how long is left."
-        />
-        <TabPreview title={title} />
-      </fieldset>
 
       <fieldset className="settings__group">
         <legend>Durations (minutes)</legend>
@@ -58,6 +49,7 @@ export function SettingsPanel({ settings, title, onChange }: Props) {
             onCommit={(v) => onChange({ longBreakInterval: v })}
           />
         </div>
+        {inSession && <p className="settings__text">Changes apply after the session you’re in.</p>}
       </fieldset>
 
       <fieldset className="settings__group">
@@ -90,6 +82,17 @@ export function SettingsPanel({ settings, title, onChange }: Props) {
           onChange={(v) => onChange({ buttonSounds: v })}
           label="Click sound on buttons"
         />
+      </fieldset>
+
+      <fieldset className="settings__group">
+        <legend>Browser tab</legend>
+        <Toggle
+          checked={settings.hideCountdownInTab}
+          onChange={(v) => onChange({ hideCountdownInTab: v })}
+          label="Hide the countdown in the tab"
+          hint="The tab shows only the phase name, so a glance at your tabs never shows how long is left."
+        />
+        <TabPreview title={title} />
       </fieldset>
 
       <BackupSettings />

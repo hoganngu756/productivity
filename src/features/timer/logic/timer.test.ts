@@ -91,6 +91,9 @@ describe('timer state machine', () => {
     const auto = sanitizeSettings({ ...s, autoStartNext: true });
     const next = t.tick(running, auto, 25 * MIN).state;
     expect(next).toMatchObject({ phase: 'shortBreak', status: 'running', endsAt: 30 * MIN });
+    // Every window comes to the same time, whenever it looks. Not after the computer was asleep.
+    expect(t.tick(running, auto, 25 * MIN + 240).state.endsAt).toBe(30 * MIN);
+    expect(t.tick(running, auto, 60 * MIN).state.endsAt).toBe(65 * MIN);
   });
 
   it('applies new durations to an idle timer only', () => {
@@ -108,7 +111,9 @@ describe('timer state machine', () => {
       endsAt: 123,
       completedFocus: 2,
     });
-    expect(t.restoreTimerState({ phase: 'focus', status: 'paused', remainingMs: 99 * MIN }, s).remainingMs).toBe(25 * MIN);
+    expect(t.restoreTimerState({ phase: 'focus', status: 'paused', remainingMs: 999 * MIN }, s).remainingMs).toBe(180 * MIN);
+    // Longer than the setting says now, as that was changed since.
+    expect(t.restoreTimerState({ phase: 'focus', status: 'paused', remainingMs: 40 * MIN }, s).remainingMs).toBe(40 * MIN);
   });
 });
 

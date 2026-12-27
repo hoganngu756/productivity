@@ -244,6 +244,29 @@ textarea {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 }
 
+/* On the Timer's link while it runs. Doesn't say for how long. */
+.segmented__option:has(.running-mark) {
+  position: relative;
+}
+
+.running-mark {
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--focus);
+}
+
+.running-mark[data-phase='shortBreak'] {
+  background: var(--short-break);
+}
+
+.running-mark[data-phase='longBreak'] {
+  background: var(--long-break);
+}
+
 /* ---------- Timer ---------- */
 
 .timer {
@@ -351,7 +374,7 @@ textarea {
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
@@ -394,11 +417,12 @@ textarea {
 .timer__dot {
   width: 8px;
   height: 8px;
+  border: 1.5px solid var(--field-border);
   border-radius: 50%;
-  background: var(--border);
 }
 
 .timer__dot[data-filled='true'] {
+  border-color: var(--accent);
   background: var(--accent);
 }
 
@@ -619,6 +643,10 @@ textarea {
   display: none;
 }
 
+.number-field:has(.number-field__suffix) {
+  grid-column: 1 / -1;
+}
+
 .number-field__suffix {
   color: var(--muted);
   font-size: 0.85rem;
@@ -765,6 +793,11 @@ textarea {
   background: var(--surface);
   box-shadow: var(--shadow);
   font-size: 0.9rem;
+}
+
+/* Above the view's own messages. */
+.notice.session-end {
+  bottom: 72px;
 }
 
 /* Above the warning that nothing is saved. */
@@ -3704,6 +3737,10 @@ button.task-due:hover {
 
 /* No keyboard to use it with. */
 @media (hover: none) {
+  .timer__key {
+    display: none;
+  }
+
   .search-button kbd {
     display: none;
   }

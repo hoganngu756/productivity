@@ -1,5 +1,7 @@
 import { isPhase, type Phase } from './phases';
-import { phaseDurationMs, type TimerSettings } from './settings';
+import { DURATION_LIMITS, phaseDurationMs, type TimerSettings } from './settings';
+
+const LONGEST_MS = DURATION_LIMITS.max * 60_000;
 
 /**
  * Pure timer state machine. No React, no clocks: every function that needs
@@ -53,7 +55,9 @@ export function reset(state: TimerState, settings: TimerSettings): TimerState {
   return idleIn(state.phase, settings, state.completedFocus);
 }
 
+/** Choosing the phase you're in changes nothing. */
 export function selectPhase(state: TimerState, phase: Phase, settings: TimerSettings): TimerState {
+  if (phase === state.phase) return state;
   return idleIn(phase, settings, state.completedFocus);
 }
 
@@ -82,7 +86,9 @@ export function tick(state: TimerState, settings: TimerSettings, now: number): T
   const completed = state.phase;
   const completedFocus = state.completedFocus + (completed === 'focus' ? 1 : 0);
   const next = idleIn(nextPhase(completed, completedFocus, settings), settings, completedFocus);
-  return { state: settings.autoStartNext ? start(next, now) : next, completed };
+  // Right where this one ended, so that every open window has the same time. Not if that was a while ago.
+  const from = now - state.endsAt < 1000 ? state.endsAt : now;
+  return { state: settings.autoStartNext ? start(next, from) : next, completed };
 }
 
 /** Applies changed settings: an idle timer picks up the new duration; running/paused ones keep going. */
@@ -104,7 +110,7 @@ export function restoreTimerState(raw: unknown, settings: TimerSettings): TimerS
     return { phase: r.phase, status: 'running', endsAt: r.endsAt, remainingMs: full, completedFocus };
   }
   if (r.status === 'paused' && typeof r.remainingMs === 'number' && r.remainingMs > 0) {
-    return { phase: r.phase, status: 'paused', endsAt: null, remainingMs: Math.min(r.remainingMs, full), completedFocus };
+    return { phase: r.phase, status: 'paused', endsAt: null, remainingMs: Math.min(r.remainingMs, LONGEST_MS), completedFocus };
   }
   return idleIn(r.phase, settings, completedFocus);
 }

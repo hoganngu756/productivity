@@ -12,8 +12,9 @@ import { App } from './App';
 beforeEach(() => history.replaceState(null, '', '#/timer'));
 afterEach(cleanup);
 
-async function start() {
+async function start(timerState?: object) {
   const storage = createMemoryAdapter();
+  if (timerState) await storage.set('timer.state', timerState);
   await storage.set('notes.notes', [
     { id: 'h', topicId: 'data-structures', title: 'Heaps', body: 'Use heapq.\nPush is O(log n)', createdAt: 1, updatedAt: 5 },
     { id: 'u', topicId: 'gone', title: '', body: 'loose thought', createdAt: 1, updatedAt: 9 },
@@ -71,4 +72,30 @@ it('shows the timer everywhere while it runs', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
   go('#/notes/h');
   expect(document.title).toBe('Heaps');
+});
+
+it('marks the timer while it runs', async () => {
+  await start();
+  expect(screen.getByRole('link', { name: 'Timer' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  go('#/notes/h');
+  expect(screen.getByRole('link', { name: 'Timer (focus running)' })).toBeTruthy();
+});
+
+it('says in the other views that a session ended, and starts the next one from there', async () => {
+  history.replaceState(null, '', '#/notes');
+  const ended = { phase: 'focus', status: 'running', endsAt: Date.now() - 1000, remainingMs: 1, completedFocus: 0 };
+  await start(ended);
+  expect(screen.getByText('Your focus session is over. Next is a short break.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Start short break' }));
+  expect(screen.queryByText(/is over/)).toBeNull();
+  expect(screen.getByRole('link', { name: 'Timer (short break running)' })).toBeTruthy();
+  cleanup();
+
+  history.replaceState(null, '', '#/notes');
+  await start(ended);
+  // The timer itself shows it.
+  go('#/timer');
+  go('#/notes');
+  expect(screen.queryByText(/is over/)).toBeNull();
 });
