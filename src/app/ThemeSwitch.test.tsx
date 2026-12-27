@@ -10,22 +10,14 @@ function Switch() {
   const [theme, setTheme] = useState<ThemePreference>('system');
   return <ThemeSwitch theme={theme} onChange={setTheme} />;
 }
-const option = (name: string) => screen.getByRole('radio', { name });
-const chosen = () => screen.getByRole('radio', { checked: true }).textContent;
 
-it('is one tab stop, with arrow keys to choose', () => {
+it('says which theme is on, and changes it from a menu', () => {
   render(<Switch />);
-  expect(screen.getAllByRole('radio').map((r) => r.tabIndex)).toEqual([0, -1, -1]);
-  option('Auto').focus();
-  fireEvent.keyDown(option('Auto'), { key: 'ArrowRight' });
-  expect(chosen()).toBe('Light');
-  expect(document.activeElement).toBe(option('Light'));
-  expect(option('Light').tabIndex).toBe(0);
-  fireEvent.keyDown(option('Light'), { key: 'ArrowLeft' });
-  fireEvent.keyDown(option('Auto'), { key: 'ArrowUp' });
-  expect(chosen()).toBe('Dark');
-  fireEvent.keyDown(option('Dark'), { key: 'ArrowDown' });
-  expect(chosen()).toBe('Auto');
-  fireEvent.click(option('Dark'));
-  expect(chosen()).toBe('Dark');
+  fireEvent.click(screen.getByRole('button', { name: 'Theme: Auto' }));
+  expect(screen.getAllByRole('menuitemradio').map((el) => [el.textContent, el.getAttribute('aria-checked')])).toEqual([
+    ['Auto', 'true'], ['Light', 'false'], ['Dark', 'false'],
+  ]);
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Dark' }));
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Theme: Dark' }));
+  expect(screen.queryByRole('menu')).toBeNull();
 });

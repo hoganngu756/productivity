@@ -37,14 +37,14 @@ textarea {
 }
 
 .app__header {
-  /* Equal side columns keep the view switch centered whatever the brand and theme switch measure. */
+  /* Equal side columns keep the view switch centered whatever is beside it. */
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
-  /* One width for every view, so switching views never moves the header. Side padding matches .app__main. */
+  /* One width for every view, so switching views never moves the header: that of the widest, the to-do board. */
   padding: 16px;
-  max-width: 1080px;
+  max-width: 1600px;
   width: 100%;
   margin: 0 auto;
 }
@@ -64,21 +64,35 @@ textarea {
   align-items: center;
   gap: 8px;
   height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--field-border);
+  padding: 0 14px;
+  border: 0;
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--muted);
   font-size: 0.85rem;
   cursor: pointer;
 }
 
-.search-button:hover {
+.theme-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
   background: var(--surface-2);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+:is(.search-button, .theme-button):hover,
+.theme-button[aria-expanded='true'] {
+  background: var(--border);
   color: var(--text);
 }
 
-.search-button svg {
+:is(.search-button, .theme-button) > svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -4143,27 +4157,19 @@ button.task-due:hover {
 }
 
 @media (max-width: 660px) {
-  /* Too narrow for three columns: wrap, with the theme switch on its own row. */
+  /* Too narrow for three columns: the views get a row of their own. */
   .app__header {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
   }
 
-  .app__tools {
-    width: 100%;
-    justify-content: space-between;
+  .app__header > nav {
+    order: 1;
   }
 
   .search__kind {
     max-width: 130px;
-  }
-}
-
-/* Room for the icon only beside the view switch. */
-@media (min-width: 661px) and (max-width: 940px) {
-  .search-button :where(span, kbd) {
-    display: none;
   }
 }
 
