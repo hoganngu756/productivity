@@ -1,6 +1,6 @@
 import { getSchema, type AnyExtension, type Editor, type JSONContent } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor } from '@tiptap/react';
@@ -22,6 +22,7 @@ import { Outline } from './Outline';
 import { pasteTables } from './pasteTables';
 import { MathDialog } from './MathDialog';
 import { MathFormula, saveMath, type MathTarget } from './math';
+import { startsWithCode } from './listCode';
 import { PageLink, openPage } from './pageLink';
 import { Picture, PictureFiles, addPictures } from './picture';
 import { SECTIONS } from './section';
@@ -38,9 +39,11 @@ const formats = (levels: (1 | 2 | 3 | 4 | 5 | 6)[]): AnyExtension[] => [
     link: { openOnClick: false, defaultProtocol: 'https' },
     trailingNode: { notAfter: CAN_END_IN },
     codeBlock: { enableTabIndentation: true, tabSize: 4 },
+    listItem: false,
   }),
+  startsWithCode(ListItem),
   TaskList,
-  TaskItem.configure({ nested: true }),
+  startsWithCode(TaskItem).configure({ nested: true }),
   TableKit,
   ...SECTIONS,
   // Images on other websites. Those added here are pictures.
