@@ -11,8 +11,10 @@ import { isPageKind } from '../../lib/pages';
 import { ImagesContext } from '../../lib/images';
 import type { RichDoc } from '../../lib/richDoc';
 import { PagesContext } from '../../lib/usePages';
+import { BlockIndent } from './blockIndent';
 import { Callout } from './callout';
 import { CodeColors } from './codeColors';
+import { CodeKeys } from './codeKeys';
 import { Diagram, saveDiagram, type DiagramTarget } from './diagram';
 import { DiagramDialog } from './DiagramDialog';
 import { EditorToolbar } from './EditorToolbar';
@@ -23,6 +25,7 @@ import { pasteTables } from './pasteTables';
 import { MathDialog } from './MathDialog';
 import { MathFormula, saveMath, type MathTarget } from './math';
 import { startsWithCode } from './listCode';
+import { ListIndent } from './listIndent';
 import { PageLink, openPage } from './pageLink';
 import { Picture, PictureFiles, addPictures } from './picture';
 import { SECTIONS } from './section';
@@ -37,18 +40,23 @@ const CAN_END_IN = ['paragraph', 'heading'];
  * It stays in the text; Escape and then Tab is the way out. Goes last, after everything that does use Tab.
  */
 const KeepTab = Extension.create({
+  name: 'keepTab',
   priority: 1,
   addKeyboardShortcuts: () => ({ Tab: () => true, 'Shift-Tab': () => true }),
 });
 
 /** ⌘] and ⌘[ do what Tab and Shift+Tab do. Left to the browser, they would go back or on a page. */
 const BracketKeys = Extension.create({
+  name: 'bracketKeys',
   addKeyboardShortcuts() {
-    const as = (key: string) => () => {
-      this.editor.commands.keyboardShortcut(key);
+    // Handed on as the key itself. keyboardShortcut() would lose a selected block once it had moved.
+    const tab = (shiftKey: boolean) => () => {
+      const { view } = this.editor;
+      const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey });
+      view.someProp('handleKeyDown', (handle) => handle(view, event));
       return true;
     };
-    return { 'Mod-]': as('Tab'), 'Mod-[': as('Shift-Tab') };
+    return { 'Mod-]': tab(false), 'Mod-[': tab(true) };
   },
 });
 
@@ -69,7 +77,7 @@ const formats = (levels: (1 | 2 | 3 | 4 | 5 | 6)[]): AnyExtension[] => [
   // Images on other websites. Those added here are pictures.
   Image.configure({ inline: true, allowBase64: false }),
 ];
-const EXTENSIONS = [...formats([1, 2, 3]), CodeColors, Callout];
+const EXTENSIONS = [...formats([1, 2, 3]), CodeColors, Callout, ListIndent];
 
 const schema = getSchema([...EXTENSIONS, PageLink, MathFormula, Picture, Diagram]);
 /** One paragraph per line. */
@@ -190,6 +198,8 @@ export default function RichTextEditor({
     Found,
     KeepTab,
     BracketKeys,
+    BlockIndent,
+    CodeKeys,
     PageLink.configure({ pages, self: page }),
     MathFormula.configure({ onEdit: setMath }),
     Picture.configure({ images }),

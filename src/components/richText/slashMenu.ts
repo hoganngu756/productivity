@@ -36,10 +36,10 @@ const ITEMS: Item[] = [
   heading(1),
   heading(2),
   heading(3),
-  { title: 'Bulleted list', words: 'unordered points', run: (e) => e.chain().focus().toggleBulletList().run() },
-  { title: 'Numbered list', words: 'ordered steps', run: (e) => e.chain().focus().toggleOrderedList().run() },
-  { title: 'Checklist', words: 'todo to-do tasks', run: (e) => e.chain().focus().toggleTaskList().run() },
-  { title: 'Code block', words: 'snippet python', run: (e) => e.chain().focus().setCodeBlock({ language: 'python' }).run() },
+  { title: 'Bulleted list', words: 'unordered points ul bulletlist', run: (e) => e.chain().focus().toggleBulletList().run() },
+  { title: 'Numbered list', words: 'ordered steps ol numberlist', run: (e) => e.chain().focus().toggleOrderedList().run() },
+  { title: 'Checklist', words: 'todo to-do tasks checkbox', run: (e) => e.chain().focus().toggleTaskList().run() },
+  { title: 'Code block', words: 'snippet python pre', run: (e) => e.chain().focus().setCodeBlock({ language: 'python' }).run() },
   ...CALLOUTS.map((kind): Item => ({
     title: CALLOUT_LABELS[kind],
     detail: 'Callout',
@@ -59,21 +59,34 @@ const ITEMS: Item[] = [
   { title: 'Collapsible section', words: 'toggle fold hide', notIn: [...LISTS, 'details'], run: toggleSection },
   { title: 'Link to a note or problem', words: 'mention page @', run: startPageLink },
   { title: 'Quote', words: 'blockquote', notIn: ['blockquote'], run: (e) => e.chain().focus().toggleBlockquote().run() },
-  { title: 'Divider', words: 'line rule separator', run: (e) => e.chain().focus().setHorizontalRule().run() },
+  { title: 'Divider', words: 'line rule separator hr', run: (e) => e.chain().focus().setHorizontalRule().run() },
 ];
+
+/** Letters and numbers only, so that "codeblock", "code block" and "code-block" are all the same. */
+const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}@]/gu, '');
+
+/** Whether `query` is how some word of the text, with the ones after it, starts. */
+const finds = (text: string, query: string) => {
+  const words = text.split(' ');
+  return words.some((_, i) => plain(words.slice(i).join('')).startsWith(query));
+};
 
 /** Those with a word starting with `query`, the ones whose name starts with it first. */
 function search(editor: Editor, query: string): Item[] {
-  const q = query.toLowerCase();
-  const late = (item: Item) => Number(!item.title.toLowerCase().startsWith(q));
+  const q = plain(query);
+  // A slash with a space after it is just a slash.
+  if (query && (!q || query.startsWith(' '))) return [];
+  const late = (item: Item) => Number(!plain(item.title).startsWith(q));
   return ITEMS.filter((item) => !item.notIn?.some((name) => editor.isActive(name)))
-    .filter((item) => ` ${item.title} ${item.words ?? ''}`.toLowerCase().includes(` ${q}`))
+    .filter((item) => finds(item.title, q) || finds(item.words ?? '', q))
     .sort((a, b) => late(a) - late(b));
 }
 
 /** Typing / at the start of a line or after a space offers everything that can be inserted. */
 export const SlashMenu = Extension.create<Options>({
   name: 'slashMenu',
+  // Its menu takes Enter and Tab before a list does.
+  priority: 1000,
   addOptions: () => ({ onMath: () => {}, onImage: () => {}, onDiagram: () => {} }),
   addProseMirrorPlugins() {
     return [
@@ -81,6 +94,7 @@ export const SlashMenu = Extension.create<Options>({
         pluginKey: new PluginKey('slashMenu'),
         editor: this.editor,
         char: '/',
+        allowSpaces: true,
         floatingUi: { middleware: [shift({ padding: 8 })] },
         items: ({ query }) => search(this.editor, query),
         // Not in code or section headings, which hold only text.

@@ -2548,7 +2548,18 @@ textarea {
   margin-bottom: 4px;
 }
 
-.rich-text ul[data-type='taskList'] {
+/* A list moved in as a whole gets the bullets of a list nested that deep: ○, then ▪. */
+.rich-text ul[data-indent] {
+  list-style-type: circle;
+}
+
+.rich-text ul[data-indent]:not([data-indent='1']),
+.rich-text :is(ul, ol) ul[data-indent],
+.rich-text :is(ul, ol)[data-indent] ul {
+  list-style-type: square;
+}
+
+.rich-text ul[data-type='taskList'][data-type] {
   padding-left: 0;
   list-style: none;
 }
@@ -2604,6 +2615,12 @@ textarea {
   border-radius: 8px;
   background: var(--bg);
   line-height: 1.5;
+}
+
+/* Selected as a whole, to be moved. */
+.rich-text pre.ProseMirror-selectednode {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .rich-text pre code {

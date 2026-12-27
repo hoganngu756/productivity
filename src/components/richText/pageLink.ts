@@ -26,6 +26,8 @@ interface Options {
 /** A link to a note or problem, showing its current title. Typing @ offers them. */
 export const PageLink = Node.create<Options>({
   name: 'pageLink',
+  // Its menu takes Enter and Tab before a list does.
+  priority: 1000,
   group: 'inline',
   inline: true,
   atom: true,
