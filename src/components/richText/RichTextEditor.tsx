@@ -19,6 +19,7 @@ import { EditorToolbar } from './EditorToolbar';
 import { Found, showFound } from './found';
 import { fromMarkdown } from './fromMarkdown';
 import { Outline } from './Outline';
+import { pasteTables } from './pasteTables';
 import { MathDialog } from './MathDialog';
 import { MathFormula, saveMath, type MathTarget } from './math';
 import { PageLink, openPage } from './pageLink';
@@ -195,6 +196,7 @@ export default function RichTextEditor({
           return false;
         },
       },
+      handlePaste: (view, event) => pasteTables(view, event, formats([1, 2, 3, 4, 5, 6])),
       // The page moving under a click would make it miss a link near the edge.
       handleScrollToSelection: () => pressing.current,
       attributes: { class: 'rich-text rich-editor__text', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label },
