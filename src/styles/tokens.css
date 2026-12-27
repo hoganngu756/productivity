@@ -148,3 +148,11 @@
   --code-function: #8fb3ea;
   --code-type: #4bb8a8;
 }
+
+/* The font styles other than the default. All are on the computer already. */
+:root[data-font='serif'] {
+  --font-ui: Georgia, 'Times New Roman', serif;
+}
+:root[data-font='mono'] {
+  --font-ui: var(--font-code);
+}

@@ -7,6 +7,8 @@ export interface MenuItem {
   danger?: boolean;
   /** For a menu to pick one of several from: whether it is this one. */
   checked?: boolean;
+  /** A picture of the choice, shown above its label. */
+  preview?: ReactNode;
 }
 
 interface Props {
@@ -82,7 +84,9 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
     const at = all.indexOf(document.activeElement as HTMLButtonElement);
     const target = {
       ArrowDown: (at + 1) % all.length,
+      ArrowRight: (at + 1) % all.length,
       ArrowUp: (Math.max(at, 0) - 1 + all.length) % all.length,
+      ArrowLeft: (Math.max(at, 0) - 1 + all.length) % all.length,
       Home: 0,
       End: all.length - 1,
     }[e.key];
@@ -137,6 +141,7 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
                 item.onSelect();
               }}
             >
+              {item.preview && <span aria-hidden="true">{item.preview}</span>}
               {item.label}
             </button>
           ))}

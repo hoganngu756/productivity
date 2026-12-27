@@ -25,6 +25,8 @@ import { createAutoBackup, type FolderRecord } from './autoBackup';
 import { UpdateBanner } from './UpdateBanner';
 import type { AppUpdate } from './appUpdate';
 import { ThemeSwitch } from './ThemeSwitch';
+import { FontSwitch } from './FontSwitch';
+import { useFont, type FontPreference } from './font';
 import { useTheme, type ThemePreference } from './theme';
 import { useBackups } from './useBackups';
 import { useExportReminder } from './useExportReminder';
@@ -38,6 +40,7 @@ const BOARD: TodoViewStore = { initial: 'board', save: () => {} };
 
 interface Props {
   initialTheme: ThemePreference;
+  initialFont?: FontPreference;
   timer: { initial: TimerData; repository: TimerRepository };
   leetcode: { initial: LeetCodeData; repository: LeetCodeRepository };
   notes: { initial: NotesData; repository: NotesRepository };
@@ -50,8 +53,9 @@ interface Props {
 }
 
 /** App shell. Each feature is a sibling folder under src/features and gets a view here. */
-export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BOARD, images, backupFolder, update }: Props) {
+export function App({ initialTheme, initialFont = 'default', timer, leetcode, notes, todos, todoView = BOARD, images, backupFolder, update }: Props) {
   const [theme, setTheme] = useTheme(initialTheme);
+  const [font, setFont] = useFont(initialFont);
   const { view, hash, links } = useView();
   // Filled up front, as a view that was never opened can still be linked to.
   const [pages] = useState(() =>
@@ -146,6 +150,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BO
         </nav>
         <div className="app__tools">
           <SearchButton topics={noteData.topics} notes={noteData.notes} problems={problemData.problems} todos={todoData.todos} />
+          <FontSwitch font={font} onChange={setFont} />
           <ThemeSwitch theme={theme} onChange={setTheme} />
         </div>
       </header>

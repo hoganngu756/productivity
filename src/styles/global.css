@@ -73,7 +73,7 @@ textarea {
   cursor: pointer;
 }
 
-.theme-button {
+:is(.theme-button, .font-button) {
   display: grid;
   place-items: center;
   width: 34px;
@@ -86,8 +86,8 @@ textarea {
   cursor: pointer;
 }
 
-:is(.search-button, .theme-button):hover,
-.theme-button[aria-expanded='true'] {
+:is(.search-button, .theme-button, .font-button):hover,
+:is(.theme-button, .font-button)[aria-expanded='true'] {
   background: var(--border);
   color: var(--text);
 }
@@ -101,6 +101,48 @@ textarea {
 
 .search-button kbd {
   font: inherit;
+}
+
+/* The three font styles side by side, each with a sample in itself. */
+.menu:has(> .font-button) .menu__list {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+
+.menu:has(> .font-button) .menu__item {
+  min-width: 76px;
+  padding: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.menu:has(> .font-button) .menu__item[aria-checked='true'] {
+  color: var(--text);
+}
+
+.menu:has(> .font-button) .menu__item::before {
+  content: none;
+}
+
+.font-sample {
+  display: block;
+  font-family: 'Figtree Variable', system-ui, sans-serif;
+  font-size: 1.6rem;
+  line-height: 1.3;
+}
+
+.font-sample[data-font='serif'] {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.font-sample[data-font='mono'] {
+  font-family: var(--font-code);
+}
+
+.menu__item[aria-checked='true'] .font-sample {
+  color: var(--focus);
 }
 
 /* What a search found, on the page it opened. */

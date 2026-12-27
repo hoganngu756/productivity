@@ -83,7 +83,7 @@ Everything is stored in this browser only, and clearing its site data erases it,
 
 **Export backup** and **Import backup** are in the "..." menus of To-do, LeetCode and Notes, and in the timer's Settings. They all do the same thing.
 
-- One file holds your notes, topics, templates, images, LeetCode problems, tasks, timer settings and focus sessions. The light or dark theme, the running timer and recently deleted items aren't included.
+- One file holds your notes, topics, templates, images, LeetCode problems, tasks, timer settings and focus sessions. The light or dark theme, the font style, the running timer and recently deleted items aren't included.
 - Importing adds to what you have. Nothing is deleted, and when both have the same note, topic, template or problem, the more recently edited copy wins. Notes and problems you've deleted since come back if the file has them.
 - Timer settings are only taken from the file if you haven't changed yours. Turn on desktop notifications again yourself, since each browser asks for permission.
 - The separate Notes and LeetCode files from earlier versions can still be imported.

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { usedImages } from './app/backup';
 import { createAppUpdate } from './app/appUpdate';
+import { applyFont, loadFont } from './app/font';
 import { applyTheme, loadTheme } from './app/theme';
 import { createLeetCodeRepository } from './features/leetcode';
 import { createNotesRepository } from './features/notes';
@@ -25,8 +26,9 @@ async function bootstrap() {
   const images = createImageStore(createIndexedDbRecords());
   // Before anything shows, so that the text doesn't change shape and notes on the board are measured right.
   const font = document.fonts.load("1em 'Figtree Variable'").catch(() => {});
-  const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial, todoView] = await Promise.all([
+  const [initialTheme, initialFont, initial, leetcodeInitial, notesInitial, todosInitial, todoView] = await Promise.all([
     loadTheme(),
+    loadFont(),
     repository.load(),
     leetcodeRepository.load(),
     notesRepository.load(),
@@ -35,6 +37,7 @@ async function bootstrap() {
   ]);
   await font;
   applyTheme(initialTheme);
+  applyFont(initialFont);
   startScrollMemory();
 
   // In development it would keep showing old code.
@@ -46,6 +49,7 @@ async function bootstrap() {
     <StrictMode>
       <App
         initialTheme={initialTheme}
+        initialFont={initialFont}
         timer={{ initial, repository }}
         leetcode={{ initial: leetcodeInitial, repository: leetcodeRepository }}
         notes={{ initial: notesInitial, repository: notesRepository }}
