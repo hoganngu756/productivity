@@ -18,7 +18,11 @@ export function ComingUp({ events, today, onOpen }: { events: CalendarEvent[]; t
                 <span className="coming-up__name">{eventName(event)}</span>
                 <span className="coming-up__time">
                   {dueLabel(event.day, today)}
-                  {event.start && `, ${timeLabel(event)}`}
+                  {event.start && (
+                    <>
+                      , <span>{timeLabel(event)}</span>
+                    </>
+                  )}
                 </span>
               </button>
               {link && (

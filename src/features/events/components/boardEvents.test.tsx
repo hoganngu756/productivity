@@ -55,7 +55,7 @@ it('shows events on the board until they are over, without a checkbox', async ()
     event('Over', '2026-12-16', { start: '08:00', end: '09:00' }),
     event('Trip', '2027-03-02', { place: 'Oslo' }),
   ]);
-  expect(notes().map((el) => el.textContent!.replace(/\s/g, ' '))).toEqual(['Tomorrow, 2:00 PMInterviewOpen link', 'Tue, Mar 2, 2027TripOslo']);
+  expect(notes().map((el) => el.textContent!.replace(/\s/g, ' '))).toEqual(['Tomorrow, 2:00 PMInterviewOpen link', 'Tue, Mar 2TripOslo']);
   expect(note('Interview').querySelector('input')).toBeNull();
 });
 

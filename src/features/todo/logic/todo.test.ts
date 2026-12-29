@@ -67,6 +67,15 @@ it('names the days around today, also across months', () => {
   expect(dueLabel('2028-03-04', TODAY)).toContain('2028');
 });
 
+it('says the year only of days that are far off', () => {
+  expect(dueLabel('2027-01-07', TODAY)).toBe('Thu, Jan 7');
+  expect(dueLabel('2027-06-01', TODAY)).not.toContain('2027');
+  expect(dueLabel('2027-12-31', TODAY)).toContain('2027');
+  expect(dueLabel('2026-12-20', '2027-01-05', true)).toBe('Overdue, Dec 20');
+  expect(dueLabel('2026-01-05', '2027-01-05', true)).toContain('2026');
+  expect(dueLabel('2026-12-30', '2026-01-05')).not.toContain('2026');
+});
+
 it('keeps what it can of damaged data, and tasks from before the board', () => {
   expect(sanitizeTodos([null, { title: 'no id' }, { id: 'x', title: 4, due: 'soon', doneAt: 'yes', color: 'beige', x: 7, y: -3 }])).toEqual([
     { id: 'x', title: '', due: null, repeat: null, nextId: null, doneAt: null, position: 0, color: 'yellow', x: 1, y: 0, z: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },

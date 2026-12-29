@@ -20,10 +20,14 @@ export function stepMonth(month: string, by: number): string {
 
 export const dayName = (day: string) => dateOf(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
+/** Closer than this, a day without its year can't be taken for one of another year. */
+const NEAR = 183;
+
 /** `overdue` says so, and leaves out the day of the week to make room for it. */
 export function dueLabel(due: string, today: string, overdue = false): string {
   const near = { [addDays(today, -1)]: overdue ? 'yesterday' : 'Yesterday', [today]: 'Today', [addDays(today, 1)]: 'Tomorrow' };
-  const year = due.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
+  const close = due > addDays(today, -NEAR) && due < addDays(today, NEAR);
+  const year = close || due.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
   const weekday = overdue ? undefined : 'short';
   const day = near[due] ?? dateOf(due).toLocaleDateString(undefined, { weekday, month: 'short', day: 'numeric', year });
   return overdue ? `Overdue, ${day}` : day;

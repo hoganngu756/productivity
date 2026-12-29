@@ -40,6 +40,8 @@
   /* Events on the board and the calendar: solid, in the dark too, where a light one would outshine the notes. */
   --event: #2f5c9e;
   --on-event: #ffffff;
+  /* A date that has passed: at least 4.5:1 on every sticky note. */
+  --overdue: #a11d14;
   /* Behind words that a search found. */
   --found: #f9dc93;
   /* Diagrams are drawn for a light page; this is how Excalidraw shows them on a dark one. */
@@ -88,6 +90,7 @@
     --hard: #e27a62;
     --field-border: #766e62;
     --link: #8fb3ea;
+    --overdue: #ffb4a6;
     --found: #6a5220;
   --drawing-filter: invert(93%) hue-rotate(180deg);
   /* Sticky notes. */
@@ -133,6 +136,7 @@
   --hard: #e27a62;
   --field-border: #766e62;
   --link: #8fb3ea;
+  --overdue: #ffb4a6;
   --found: #6a5220;
   --drawing-filter: invert(93%) hue-rotate(180deg);
   /* Sticky notes. */

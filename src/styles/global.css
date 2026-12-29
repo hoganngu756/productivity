@@ -3738,10 +3738,20 @@ button.task-due:hover {
   font-size: 0.9rem;
 }
 
-/* Words and weight: a red would not show on every color of note. */
 .task-due:is([data-overdue], [data-today]) {
   color: var(--text);
   font-weight: 600;
+}
+
+.task-due[data-overdue] {
+  color: var(--overdue);
+}
+
+/* A tint behind it would make the red harder to read. */
+button.task-due[data-overdue]:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* The accent is too close to some colors of note. */
@@ -4261,6 +4271,11 @@ button.task-due:hover {
 .coming-up__time {
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+/* If it doesn't fit beside the date, it goes below it whole. */
+.coming-up__time span {
+  display: inline-block;
 }
 
 .coming-up a {
