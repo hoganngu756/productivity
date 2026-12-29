@@ -55,18 +55,43 @@ describe('the small timer', () => {
     expect(mini()!.textContent).toContain('24:00');
   });
 
-  it('can be hidden, and brought back in Settings', async () => {
-    const { visit, repository } = await setup();
+  it('stays hidden for the rest of the session, and is back for the next one', async () => {
+    const { visit } = await setup();
     press('Start');
     visit('other');
     press('Hide small timer');
     expect(mini()).toBeNull();
-    expect((await repository.load()).settings.smallTimer).toBe(false);
     visit('timer');
-    press('Settings');
-    fireEvent.click(screen.getByRole('switch', { name: 'Show a small timer in the other tabs' }));
+    press('Pause');
+    press('Resume');
+    visit('other');
+    expect(mini()).toBeNull();
+
+    visit('timer');
+    press('Reset');
+    press('Start');
     visit('other');
     expect(mini()).toBeTruthy();
+  });
+
+  it('is back when the next session starts by itself', async () => {
+    const { visit } = await setup();
+    press('Settings');
+    fireEvent.click(screen.getByRole('switch', { name: 'Auto-start the next session' }));
+    press('Start');
+    visit('other');
+    press('Hide small timer');
+    act(() => void vi.advanceTimersByTime(25 * 60_000 + 500));
+    expect(mini()!.textContent).toContain('Short break');
+  });
+
+  it('can be turned off in Settings', async () => {
+    const { visit } = await setup();
+    press('Settings');
+    fireEvent.click(screen.getByRole('switch', { name: 'Show a small timer in the other tabs' }));
+    press('Start');
+    visit('other');
+    expect(mini()).toBeNull();
   });
 
   it('moves where you drag it, stays in the window, and is there again next time', async () => {

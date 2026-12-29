@@ -114,7 +114,7 @@ export function MiniTimer({ phase, running, remainingMs, onToggle, onHide }: Pro
         className="mini-timer__button"
         onClick={onHide}
         aria-label="Hide small timer"
-        title="Hide. Bring it back in the timer’s settings."
+        title="Hide until the next session"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M6 6l12 12M18 6L6 18" />

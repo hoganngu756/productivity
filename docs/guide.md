@@ -27,7 +27,7 @@ A Pomodoro timer (`#/timer`). It keeps running while you're in the other views, 
 
 - **Space** starts and pauses, unless you went to a button with Tab: then it presses that button. Click a phase tab to switch phases. Reset restarts the current phase. Skip moves to the next phase without counting the current one. If any of these stops a session, **Undo** carries on with it.
 - With the app open in several windows, they all show the same timer. A length you change in Settings applies after the session you're in.
-- During a session, a **small timer** shows over the other views. Drag it anywhere, pause from it, or click the time to go to the timer. Its × hides it; **Show a small timer in the other tabs** in Settings brings it back.
+- During a session, a **small timer** shows over the other views. Drag it anywhere, pause from it, or click the time to go to the timer. Its × hides it until the next session; to never see it, turn off **Show a small timer in the other tabs** in Settings.
 - A dot on **Timer** in the header shows that it's running. When a session ends while you're in another view, a message there says so and can start the next one.
 - After every 4 focus sessions in a day (configurable), you get a long break instead of a short one.
 - **Hide the countdown in the tab** (on by default) keeps the browser tab title to just "Focus", "Short break" or "Long break". The settings panel shows a live preview of the tab. In the other views the title is the open note, problem or view, unless the timer is running. The favicon is static and never shows the time.

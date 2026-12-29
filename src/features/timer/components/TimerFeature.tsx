@@ -37,6 +37,11 @@ export function TimerFeature({ active = true, handleRef, ...props }: Props) {
   const inRound = todayFocus % interval;
   const filledDots = state.phase === 'longBreak' && todayFocus > 0 && inRound === 0 ? interval : inRound;
   const running = state.status === 'running';
+  /** The phase you're in the middle of, if you are. */
+  const session = state.status === 'idle' ? null : state.phase;
+  /** The session that the small timer was closed in. It's back for the next one. */
+  const [hiddenIn, setHiddenIn] = useState<typeof session>(null);
+  if (hiddenIn && hiddenIn !== session) setHiddenIn(null);
 
   const notice = useMemo(() => {
     if (!stopped) return null;
@@ -49,13 +54,13 @@ export function TimerFeature({ active = true, handleRef, ...props }: Props) {
       <h1 className="visually-hidden" tabIndex={-1}>
         Timer
       </h1>
-      {!active && settings.smallTimer && state.status !== 'idle' && (
+      {!active && settings.showSmallTimer && session && hiddenIn !== session && (
         <MiniTimer
           phase={state.phase}
           running={running}
           remainingMs={remainingMs}
           onToggle={actions.toggle}
-          onHide={() => actions.updateSettings({ smallTimer: false })}
+          onHide={() => setHiddenIn(session)}
         />
       )}
       <Notice notice={notice} onClose={actions.forgetStopped} />

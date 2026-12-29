@@ -12,7 +12,7 @@ export interface TimerSettings {
   /** Plays a short click whenever a button is pressed. */
   buttonSounds: boolean;
   /** Shows the session in a small window over the other views. */
-  smallTimer: boolean;
+  showSmallTimer: boolean;
 }
 
 export const DEFAULT_SETTINGS: TimerSettings = {
@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS: TimerSettings = {
   notifications: false,
   chime: true,
   buttonSounds: true,
-  smallTimer: true,
+  showSmallTimer: true,
 };
 
 export const DURATION_LIMITS = { min: 1, max: 180 } as const;
@@ -57,7 +57,7 @@ export function sanitizeSettings(input: unknown): TimerSettings {
     notifications: bool(raw.notifications, d.notifications),
     chime: bool(raw.chime, d.chime),
     buttonSounds: bool(raw.buttonSounds, d.buttonSounds),
-    smallTimer: bool(raw.smallTimer, d.smallTimer),
+    showSmallTimer: bool(raw.showSmallTimer, d.showSmallTimer),
   };
 }
 

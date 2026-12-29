@@ -87,8 +87,8 @@ export function SettingsPanel({ settings, title, inSession, onChange }: Props) {
       <fieldset className="settings__group">
         <legend>Small timer</legend>
         <Toggle
-          checked={settings.smallTimer}
-          onChange={(v) => onChange({ smallTimer: v })}
+          checked={settings.showSmallTimer}
+          onChange={(v) => onChange({ showSmallTimer: v })}
           label="Show a small timer in the other tabs"
           hint="It appears during a session. Drag it to where you want it."
         />
