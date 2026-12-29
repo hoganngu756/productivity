@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { createEventStore } from '../features/events';
 import { createLeetCodeRepository } from '../features/leetcode';
 import { createNotesRepository } from '../features/notes';
 import { createTimerRepository } from '../features/timer';
@@ -27,6 +28,7 @@ async function start() {
   const timer = createTimerRepository(storage);
   const leetcode = createLeetCodeRepository(storage);
   await storage.set('todo.todos', [{ id: 't', title: 'Renew passport', position: 0, createdAt: 1, updatedAt: 99 }]);
+  await storage.set('calendar.events', [{ id: 'e', title: 'Interview', day: '2099-01-13', notes: 'Bring whiteboard pens', createdAt: 1, updatedAt: 99 }]);
   const notes = createNotesRepository(storage);
   const todos = createTodoStore(storage);
   render(
@@ -36,6 +38,7 @@ async function start() {
       leetcode={{ initial: await leetcode.load(), repository: leetcode }}
       notes={{ initial: await notes.load(), repository: notes }}
       todos={{ initial: (await todos.load()) ?? [], store: todos }}
+      events={{ initial: (await createEventStore(storage).load()) ?? [], store: createEventStore(storage) }}
       images={createImageStore(createMemoryRecords())}
       backupFolder={memoryRecords()}
     />,
@@ -125,4 +128,15 @@ it('finds tasks, but leaves them out of what was edited last', async () => {
   expect(options()).toEqual(['Renew passportTask']);
   fireEvent.keyDown(box(), { key: 'Enter' });
   await waitFor(() => expect(window.location.hash).toBe('#/todo/t'));
+});
+
+it('finds events by their notes, and opens them', async () => {
+  await start();
+  openWithKeys();
+  expect(options().join()).not.toContain('Interview');
+  type('whiteboard');
+  expect(options()).toEqual(['InterviewEventBring whiteboard pens']);
+  fireEvent.keyDown(box(), { key: 'Enter' });
+  await waitFor(() => expect(screen.getByRole('dialog', { name: 'Event' })).toBeTruthy());
+  expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Interview');
 });

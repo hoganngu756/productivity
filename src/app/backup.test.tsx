@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createEventStore } from '../features/events';
 import { createLeetCodeRepository } from '../features/leetcode';
 import { createNotesRepository } from '../features/notes';
 import { createTimerRepository } from '../features/timer';
@@ -48,6 +49,7 @@ async function start(data: Record<string, unknown> = {}, pictures: Record<string
       leetcode={{ initial: await leetcode.load(), repository: leetcode }}
       notes={{ initial: await notes.load(), repository: notes }}
       todos={{ initial: (await todos.load()) ?? [], store: todos }}
+      events={{ initial: (await createEventStore(storage).load()) ?? [], store: createEventStore(storage) }}
       images={images}
       backupFolder={memoryRecords()}
     />,
@@ -55,7 +57,7 @@ async function start(data: Record<string, unknown> = {}, pictures: Record<string
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   const load = async () => {
     await act(() => new Promise((r) => setTimeout(r, 10)));
-    return { ...(await notes.load()), ...(await leetcode.load()), ...(await timer.load()), todos: await todos.load() };
+    return { ...(await notes.load()), ...(await leetcode.load()), ...(await timer.load()), todos: await todos.load(), events: await createEventStore(storage).load() };
   };
   return { images, load };
 }
@@ -255,4 +257,21 @@ it('backs up tasks, without the deleted ones, and brings them back', async () =>
   fireEvent.change(screen.getByLabelText('Backup file'), { target: { files: [new File([file], 'b.json')] } });
   expect(await screen.findByText('Imported: 1 task added.')).toBeTruthy();
   expect((await load()).todos).toEqual([task]);
+});
+
+it('backs up events and the images in their notes, and still reads files from before there were any', async () => {
+  const event = { id: 'e', title: 'Interview', day: '2099-01-13', start: '14:00', end: '15:00', place: 'Acme', notes: 'Hi', notesDoc: doc('pic'), deletedAt: null, createdAt: 1, updatedAt: 5 };
+  await start({ 'calendar.events': [event, { ...event, id: 'gone', deletedAt: Date.now() }] }, { pic: 'one' });
+  const file = await exported();
+  expect(JSON.parse(file)).toMatchObject({ version: 6, events: [event] });
+  cleanup();
+  const { images, load } = await start();
+  pickFile(file);
+  await says(/^Imported: 1 event and 1 image added/);
+  expect((await load()).events).toEqual([event]);
+  expect(await images.get('pic')).toBeTruthy();
+  const { events: _, ...older } = JSON.parse(file);
+  pickFile(JSON.stringify({ ...older, version: 5 }));
+  await says(/Nothing to import/);
+  expect((await load()).events).toEqual([event]);
 });

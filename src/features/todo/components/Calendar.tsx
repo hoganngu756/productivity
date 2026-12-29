@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from 'react';
+import { Menu } from '../../../components/Menu';
 import { useMedia } from '../../../lib/useMedia';
+import { ComingUp, EventItem, eventsOn, isOver, upcoming, type CalendarEvent } from '../../events';
 import { addDays, dayName, monthDays, monthName, monthOf, stepMonth, weekdayName, type Todo } from '../logic/todo';
 import { TaskCheck, TaskDue, TaskMenu, TaskRepeat, TaskText, taskState, type TaskProps } from './TaskParts';
 
@@ -8,20 +10,30 @@ const ARROWS: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, 
 interface Props {
   /** In the order of the list. */
   todos: Todo[];
+  events: CalendarEvent[];
   today: string;
+  now: number;
   taskProps: (todo: Todo) => TaskProps;
   onAdd: (due: string | null) => void;
   onMove: (todo: Todo, due: string | null) => void;
+  onAddEvent: (day: string) => void;
+  onOpenEvent: (event: CalendarEvent) => void;
+  onMoveEvent: (event: CalendarEvent, day: string) => void;
+  /** A day to show, each time this changes. */
+  goTo: { day: string } | null;
 }
 
-/** The tasks on their days, a month at a time. Those without a date are beside it. */
-export function Calendar({ todos, today, taskProps, onAdd, onMove }: Props) {
+type Dragged = { todo: Todo } | { event: CalendarEvent };
+const dayOf = (dragged: Dragged) => ('todo' in dragged ? dragged.todo.due : dragged.event.day);
+
+/** The events and tasks on their days, a month at a time. Tasks without a date are beside it. */
+export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, onAddEvent, onOpenEvent, onMoveEvent, goTo }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const narrow = useMedia('(max-width: 640px)');
   const [month, setMonth] = useState(monthOf(today));
   /** Where the arrow keys are. On a phone, also the day whose tasks are listed. */
   const [picked, setPicked] = useState(today);
-  const [dragged, setDragged] = useState<Todo | null>(null);
+  const [dragged, setDragged] = useState<Dragged | null>(null);
   /** The day under the dragged task, or "none" for the list without dates. */
   const [over, setOver] = useState<string | null>(null);
   const days = monthDays(month);
@@ -41,6 +53,12 @@ export function Calendar({ todos, today, taskProps, onAdd, onMove }: Props) {
     setPicked(found.due);
     // Only when it is opened, not when its date changes.
   }, [foundId]);
+
+  useLayoutEffect(() => {
+    if (!goTo) return;
+    setMonth(monthOf(goTo.day));
+    setPicked(goTo.day);
+  }, [goTo]);
 
   /** What to focus once it's where it goes: a day, or a task that moved. */
   const focusNext = useRef<{ day: string } | { task: string } | null>(null);
@@ -68,11 +86,15 @@ export function Calendar({ todos, today, taskProps, onAdd, onMove }: Props) {
 
   /** A click that ends writing somewhere doesn't also start a new task. */
   const wasWriting = useRef(false);
+  /** Nor does one that closes a menu. */
+  const wasInMenu = useRef(false);
 
+  /** Events always have a date. */
+  const takes = (due: string | null) => dragged !== null && (due !== null || 'todo' in dragged);
   const dropProps = (key: string, due: string | null) => ({
-    'data-over': (over === key && dragged?.due !== due) || undefined,
+    'data-over': (over === key && dragged && takes(due) && dayOf(dragged) !== due) || undefined,
     onDragOver: (e: DragEvent) => {
-      if (!dragged) return;
+      if (!takes(due)) return;
       e.preventDefault();
       if (over !== key) setOver(key);
     },
@@ -80,9 +102,12 @@ export function Calendar({ todos, today, taskProps, onAdd, onMove }: Props) {
       if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
     },
     onDrop: (e: DragEvent) => {
-      if (!dragged) return;
+      if (!dragged || !takes(due)) return;
       e.preventDefault();
-      if (dragged.due !== due) onMove(dragged, due);
+      if (dayOf(dragged) !== due) {
+        if ('todo' in dragged) onMove(dragged.todo, due);
+        else onMoveEvent(dragged.event, due!);
+      }
       setDragged(null);
       setOver(null);
     },
@@ -99,9 +124,9 @@ export function Calendar({ todos, today, taskProps, onAdd, onMove }: Props) {
               {...props}
               dates={dates}
               fixed={narrow}
-              dragging={dragged?.id === todo.id}
+              dragging={!!dragged && 'todo' in dragged && dragged.todo.id === todo.id}
               onDrag={(drag) => {
-                setDragged(drag ? todo : null);
+                setDragged(drag ? { todo } : null);
                 setOver(null);
               }}
               onChange={(patch) => {
@@ -116,12 +141,44 @@ export function Calendar({ todos, today, taskProps, onAdd, onMove }: Props) {
       </ul>
     );
 
+  const eventList = (day: string) => {
+    const those = eventsOn(events, day);
+    return (
+      those.length > 0 && (
+        <ul className="cal-tasks" aria-label={`Events on ${dayName(day)}`}>
+          {those.map((event) => (
+            <EventItem
+              key={event.id}
+              event={event}
+              over={isOver(event, now)}
+              fixed={narrow}
+              dragging={!!dragged && 'event' in dragged && dragged.event.id === event.id}
+              onDrag={(drag) => {
+                setDragged(drag ? { event } : null);
+                setOver(null);
+              }}
+              onOpen={() => onOpenEvent(event)}
+            />
+          ))}
+        </ul>
+      )
+    );
+  };
+
   const focusable = days.includes(picked) ? picked : `${month}-01`;
+  const dayButton = (day: string) => ({
+    tabIndex: day === focusable ? 0 : -1,
+    'aria-current': day === today ? ('date' as const) : undefined,
+    onKeyDown: (e: KeyboardEvent) => onArrow(e, day),
+  });
   return (
     <div
       ref={root}
       className="cal"
-      onPointerDownCapture={() => (wasWriting.current = root.current!.contains(document.activeElement) && document.activeElement instanceof HTMLTextAreaElement)}
+      onPointerDownCapture={() => {
+        wasWriting.current = root.current!.contains(document.activeElement) && document.activeElement instanceof HTMLTextAreaElement;
+        wasInMenu.current = root.current!.querySelector('[role="menu"]') !== null;
+      }}
     >
       <div className="cal__month">
         <div className="cal__bar">
@@ -149,7 +206,8 @@ export function Calendar({ todos, today, taskProps, onAdd, onMove }: Props) {
               <tr key={days[week * 7]}>
                 {days.slice(week * 7, week * 7 + 7).map((day) => {
                   const tasks = on(day);
-                  const count = tasks.length === 0 ? '' : `, ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`;
+                  const happens = events.filter((e) => e.day === day);
+                  const counted = (n: number, what: string) => (n === 0 ? '' : `, ${n} ${what}${n === 1 ? '' : 's'}`);
                   return (
                     <td
                       key={day}
@@ -159,31 +217,43 @@ export function Calendar({ todos, today, taskProps, onAdd, onMove }: Props) {
                       data-picked={(narrow && day === focusable) || undefined}
                       {...dropProps(day, day)}
                       onClick={(e) => {
-                        if (narrow || (e.target as HTMLElement).closest('li, button') || wasWriting.current) return;
-                        onAdd(day);
+                        if (narrow || (e.target as HTMLElement).closest('li, .menu') || wasWriting.current || wasInMenu.current) return;
+                        // Counted as one with the mouse, so that the menu doesn't choose an item yet.
+                        const click = new MouseEvent('click', { bubbles: true, detail: 1 });
+                        e.currentTarget.querySelector('.cal__day')!.dispatchEvent(click);
                       }}
                     >
-                      <button
-                        type="button"
-                        className="cal__day"
-                        tabIndex={day === focusable ? 0 : -1}
-                        aria-label={narrow ? `${dayName(day)}${count}` : `Add a task on ${dayName(day)}`}
-                        aria-current={day === today ? 'date' : undefined}
-                        aria-pressed={narrow ? day === focusable : undefined}
-                        title={narrow ? undefined : 'Add a task'}
-                        onFocus={() => !narrow && setPicked(day)}
-                        onKeyDown={(e) => onArrow(e, day)}
-                        onClick={() => (narrow ? setPicked(day) : onAdd(day))}
-                      >
-                        <span>{Number(day.slice(8))}</span>
-                        {narrow && (
+                      {narrow ? (
+                        <button
+                          type="button"
+                          className="cal__day"
+                          aria-label={`${dayName(day)}${counted(happens.length, 'event')}${counted(tasks.length, 'task')}`}
+                          aria-pressed={day === focusable}
+                          onClick={() => setPicked(day)}
+                          {...dayButton(day)}
+                        >
+                          <span>{Number(day.slice(8))}</span>
                           <span className="cal__dots" aria-hidden="true">
-                            {tasks.slice(0, 3).map((t) => (
-                              <i key={t.id} />
+                            {[...happens, ...tasks].slice(0, 3).map((item) => (
+                              <i key={item.id} data-event={'day' in item || undefined} />
                             ))}
                           </span>
-                        )}
-                      </button>
+                        </button>
+                      ) : (
+                        <Menu
+                          label={`Add on ${dayName(day)}`}
+                          icon={<span>{Number(day.slice(8))}</span>}
+                          buttonClass="cal__day"
+                          floating
+                          fromStart
+                          buttonProps={{ ...dayButton(day), title: 'Add an event or task', onFocus: () => setPicked(day) }}
+                          items={[
+                            { label: 'New event', onSelect: () => onAddEvent(day) },
+                            { label: 'New task', onSelect: () => onAdd(day) },
+                          ]}
+                        />
+                      )}
+                      {!narrow && eventList(day)}
                       {!narrow && list(dayName(day), tasks)}
                     </td>
                   );
@@ -198,12 +268,17 @@ export function Calendar({ todos, today, taskProps, onAdd, onMove }: Props) {
         {narrow && (
           <section aria-label={dayName(focusable)}>
             <h3>{dayName(focusable)}</h3>
+            {eventList(focusable)}
             {list(dayName(focusable), on(focusable))}
+            <button type="button" className="link-button" aria-label={`Add an event on ${dayName(focusable)}`} onClick={() => onAddEvent(focusable)}>
+              Add an event
+            </button>
             <button type="button" className="link-button" aria-label={`Add a task on ${dayName(focusable)}`} onClick={() => onAdd(focusable)}>
               Add a task
             </button>
           </section>
         )}
+        <ComingUp events={upcoming(events, now)} today={today} onOpen={onOpenEvent} />
         {missed.length > 0 && (
           <section aria-label="Overdue">
             <h3>Overdue</h3>

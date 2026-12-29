@@ -11,7 +11,7 @@ const focusPage = () =>
     document.querySelector<HTMLElement>('main > :not([hidden]) h1')?.focus({ preventScroll: true });
   });
 
-/** Finds notes, problems, topics and tasks by their title or anything written in them. Focus stays in the text field. */
+/** Finds notes, problems, topics, tasks and events by their title or anything written in them. Focus stays in the text field. */
 export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);

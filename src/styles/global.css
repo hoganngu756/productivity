@@ -1026,6 +1026,7 @@ textarea {
 /* What is inside them uses these too, e.g. fields and the item you point at. */
 .menu__list,
 .popup-menu,
+.event-window,
 .dialog {
   --surface: var(--popup);
   --surface-2: var(--popup-2);
@@ -1099,7 +1100,7 @@ textarea {
 /* ----- Fields ----- */
 
 /* :where() keeps this at class-level specificity so per-field rules can override it. */
-.page :where(input, select, textarea) {
+:is(.page, .event-window) :where(input, select, textarea) {
   width: 100%;
   min-width: 0;
   min-height: 42px;
@@ -1118,7 +1119,7 @@ textarea {
   cursor: pointer;
 }
 
-.page input[aria-invalid='true'] {
+:is(.page, .event-window) input[aria-invalid='true'] {
   border-color: var(--hard);
 }
 
@@ -2538,7 +2539,7 @@ textarea {
   gap: 2px;
 }
 
-.page .toolbar select {
+:is(.page, .event-window) .toolbar select {
   width: auto;
   min-height: 36px;
   padding: 4px 8px;
@@ -2547,7 +2548,7 @@ textarea {
   font-size: 0.9rem;
 }
 
-.page .toolbar select:hover {
+:is(.page, .event-window) .toolbar select:hover {
   background: var(--surface-2);
 }
 
@@ -2692,7 +2693,7 @@ textarea {
   text-decoration: line-through;
 }
 
-.page .rich-text input[type='checkbox'] {
+:is(.page, .event-window) .rich-text input[type='checkbox'] {
   width: 16px;
   height: 16px;
   min-height: 0;
@@ -4042,6 +4043,178 @@ button.task-due:hover {
   transition: opacity 0.25s ease-out;
 }
 
+/* Events are solid, tasks look like their sticky notes. */
+.cal-event {
+  border-radius: 6px;
+  background: var(--link);
+  color: var(--surface);
+  cursor: grab;
+}
+
+.cal-event[data-past] {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.cal-event[data-dragging] {
+  opacity: 0.4;
+}
+
+.cal-event button {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.cal-event button:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.cal-event__time {
+  font-weight: 600;
+}
+
+.coming-up {
+  display: grid;
+  gap: 4px;
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.coming-up button {
+  display: grid;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.coming-up button:hover {
+  background: var(--surface-2);
+}
+
+.coming-up__name {
+  font-weight: 600;
+}
+
+.coming-up__time {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.coming-up a {
+  display: inline-block;
+  padding: 2px 8px 6px;
+  color: var(--link);
+  font-size: 0.875rem;
+}
+
+/* ----- Filling in an event ----- */
+
+/* Under the menus of the editor, which come later in the page. */
+.event-layer {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  padding: 32px 16px;
+  overflow-y: auto;
+  background: rgb(0 0 0 / 0.4);
+}
+
+.event-window {
+  --accent: var(--focus);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(640px, 100%);
+  margin: 0 auto;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.event-window form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.event-window .field__error:empty {
+  display: none;
+}
+
+.event-window__when {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 4px 12px;
+}
+
+.event-window__time {
+  grid-column: 1 / -1;
+}
+
+.event-window__link {
+  width: fit-content;
+  color: var(--link);
+  font-size: 0.875rem;
+}
+
+.event-window .rich-editor__text {
+  min-height: 140px;
+  padding: 12px 16px 16px;
+}
+
+.event-window .outline {
+  display: none;
+}
+
+.event-window__delete {
+  margin-right: auto;
+  color: var(--hard);
+}
+
+@media (max-width: 480px) {
+  .event-layer {
+    padding: 0;
+  }
+
+  .event-window {
+    min-height: 100%;
+    padding: 16px;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .event-window__when {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .event-window__when > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
 .cal__side {
   display: grid;
   gap: 16px;
@@ -4067,7 +4240,7 @@ button.task-due:hover {
 }
 
 .cal__side .link-button {
-  margin-top: 4px;
+  margin: 4px 20px 0 0;
   padding: 8px 0;
 }
 

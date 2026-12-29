@@ -1,4 +1,5 @@
 import { useMemo, type RefObject } from 'react';
+import type { EventsState } from '../features/events';
 import type { ProblemsData } from '../features/leetcode';
 import type { NotesState } from '../features/notes';
 import { DEFAULT_SETTINGS, mergeSessions, type TimerHandle } from '../features/timer';
@@ -18,6 +19,7 @@ interface Sources {
   notes: Pick<NotesState, 'latest' | 'actions'>;
   leetcode: Pick<ProblemsData, 'latest' | 'actions'>;
   todos: Pick<TodosState, 'latest' | 'actions'>;
+  events: Pick<EventsState, 'latest' | 'actions'>;
   timer: RefObject<TimerHandle>;
   images: ImageStore;
   /** Called when a backup file was handed to the browser. */
@@ -25,14 +27,15 @@ interface Sources {
 }
 
 /** One backup file for the whole app. */
-export function useBackups({ notes, leetcode, todos, timer, images, onExported }: Sources) {
+export function useBackups({ notes, leetcode, todos, events, timer, images, onExported }: Sources) {
   const { latest: latestNotes, actions: noteActions } = notes;
   const { latest: latestProblems, actions: problemActions } = leetcode;
 
   const { latest: latestTodos, actions: todoActions } = todos;
+  const { latest: latestEvents, actions: eventActions } = events;
 
   return useMemo(() => {
-    const latest = () => ({ ...latestNotes(), problems: latestProblems(), todos: latestTodos(), ...timer.current!.latest() });
+    const latest = () => ({ ...latestNotes(), problems: latestProblems(), todos: latestTodos(), events: latestEvents(), ...timer.current!.latest() });
 
     const collect = async () => {
       const data = latest();
@@ -63,6 +66,7 @@ export function useBackups({ notes, leetcode, todos, timer, images, onExported }
           [data.notes.length, 'note'],
           [data.problems.length, 'problem'],
           [data.todos.length, 'task'],
+          [data.events.length, 'event'],
           [blobs.size, 'image'],
           [data.sessions.length, 'timer session'],
         ]);
@@ -82,6 +86,7 @@ export function useBackups({ notes, leetcode, todos, timer, images, onExported }
         const templates = mergeItems(mine.templates, theirs.templates);
         const problems = mergeItems(mine.problems, theirs.problems);
         const tasks = mergeItems(mine.todos, theirs.todos);
+        const planned = mergeItems(mine.events, theirs.events);
         const sessions = mergeSessions(mine.sessions, theirs.sessions);
         // Settings have no edit time to compare, so yours stay unless you never changed them.
         const untouched = JSON.stringify(mine.settings) === JSON.stringify(DEFAULT_SETTINGS);
@@ -89,7 +94,7 @@ export function useBackups({ notes, leetcode, todos, timer, images, onExported }
         const newSettings = JSON.stringify(settings) !== JSON.stringify(mine.settings);
 
         const missing: [string, Blob][] = [];
-        for (const id of usedImages({ notes: allNotes.items, templates: templates.items, problems: problems.items })) {
+        for (const id of usedImages({ notes: allNotes.items, templates: templates.items, problems: problems.items, events: planned.items })) {
           const blob = backup.images.get(id);
           if (blob && !(await images.get(id))) missing.push([id, blob]);
         }
@@ -101,10 +106,11 @@ export function useBackups({ notes, leetcode, todos, timer, images, onExported }
           [templates.added, 'template'],
           [problems.added, 'problem'],
           [tasks.added, 'task'],
+          [planned.added, 'event'],
           [missing.length, 'image'],
           [sessions.added, 'timer session'],
         ]);
-        const replaced = allNotes.updated + topics.updated + templates.updated + problems.updated + tasks.updated;
+        const replaced = allNotes.updated + topics.updated + templates.updated + problems.updated + tasks.updated + planned.updated;
         const summary = [
           added.length > 0 && `${sentence(added)} added`,
           replaced > 0 && `${replaced} replaced by a newer copy`,
@@ -121,6 +127,7 @@ export function useBackups({ notes, leetcode, todos, timer, images, onExported }
         noteActions.merge(theirs.topics, theirs.notes, theirs.templates);
         problemActions.merge(theirs.problems);
         todoActions.merge(theirs.todos);
+        eventActions.merge(theirs.events);
         timer.current!.restore(theirs.sessions, newSettings ? settings : null);
         const full =
           failed > 0
@@ -129,5 +136,5 @@ export function useBackups({ notes, leetcode, todos, timer, images, onExported }
         return `Imported: ${summary}.${skipped}${full}`;
       },
     };
-  }, [latestNotes, noteActions, latestProblems, problemActions, latestTodos, todoActions, timer, images, onExported]);
+  }, [latestNotes, noteActions, latestProblems, problemActions, latestTodos, todoActions, latestEvents, eventActions, timer, images, onExported]);
 }

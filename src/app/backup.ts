@@ -1,3 +1,4 @@
+import { sanitizeEvents, type CalendarEvent } from '../features/events';
 import { sanitizeProblems, type Problem } from '../features/leetcode';
 import { sanitizeNotes, sanitizeTemplates, sanitizeTopics, type Note, type Template, type Topic } from '../features/notes';
 import { sanitizeSessions, sanitizeSettings, type SessionRecord, type TimerSettings } from '../features/timer';
@@ -11,14 +12,15 @@ interface BackupData {
   templates: Template[];
   problems: Problem[];
   todos: Todo[];
+  events: CalendarEvent[];
   sessions: SessionRecord[];
   /** Null in files from before the timer was backed up. */
   settings: TimerSettings | null;
 }
 
 const KIND = 'productivity.backup';
-/** The newest version of each kind of file; version 2 of a backup added templates, version 3 callouts and pinned notes, version 4 diagrams, and version 5 tasks. The other two are from when notes and LeetCode had their own backups. */
-const VERSIONS: Record<string, number> = { [KIND]: 5, 'productivity.notes': 5, 'productivity.leetcode': 4 };
+/** The newest version of each kind of file; version 2 of a backup added templates, version 3 callouts and pinned notes, version 4 diagrams, version 5 tasks, and version 6 events. The other two are from when notes and LeetCode had their own backups. */
+const VERSIONS: Record<string, number> = { [KIND]: 6, 'productivity.notes': 5, 'productivity.leetcode': 4 };
 /** The lists a file of each kind must have. */
 const LISTS: Record<string, string[]> = {
   [KIND]: ['topics', 'notes', 'problems', 'images'],
@@ -27,11 +29,11 @@ const LISTS: Record<string, string[]> = {
 };
 
 /** Ids of all images in use. */
-export const usedImages = ({ notes, templates, problems }: Pick<BackupData, 'notes' | 'templates' | 'problems'>) =>
-  new Set([...notes.map((n) => n.doc), ...templates.map((t) => t.doc), ...problems.map((p) => p.notesDoc)].flatMap(imagesIn));
+export const usedImages = ({ notes, templates, problems, events }: Pick<BackupData, 'notes' | 'templates' | 'problems' | 'events'>) =>
+  new Set([...notes.map((n) => n.doc), ...templates.map((t) => t.doc), ...problems.map((p) => p.notesDoc), ...events.map((e) => e.notesDoc)].flatMap(imagesIn));
 
 export async function writeBackup(data: BackupData, images: ReadonlyMap<string, Blob>, now = Date.now()): Promise<string> {
-  const { topics, notes, templates, problems, todos, sessions, settings } = data;
+  const { topics, notes, templates, problems, todos, events, sessions, settings } = data;
   const pictures = [];
   for (const [id, blob] of images) pictures.push({ id, type: blob.type, data: await toBase64(blob) });
   return JSON.stringify({
@@ -43,6 +45,7 @@ export async function writeBackup(data: BackupData, images: ReadonlyMap<string, 
     templates,
     problems,
     todos,
+    events,
     timer: { settings, sessions },
     images: pictures,
   });
@@ -74,6 +77,7 @@ export function readBackup(
     templates: sanitizeTemplates(list(raw.templates)),
     problems: sanitizeProblems(list(raw.problems)),
     todos: sanitizeTodos(raw.todos),
+    events: sanitizeEvents(raw.events),
     sessions: sanitizeSessions(timer.sessions),
     settings: timer.settings ? sanitizeSettings(timer.settings) : null,
   };
@@ -87,8 +91,8 @@ export function readBackup(
       // Damaged, so it counts as skipped.
     }
   }
-  const found = [raw.topics, raw.notes, raw.templates, raw.problems, raw.todos, raw.images, timer.sessions].reduce<number>((n, v) => n + list(v).length, 0);
+  const found = [raw.topics, raw.notes, raw.templates, raw.problems, raw.todos, raw.events, raw.images, timer.sessions].reduce<number>((n, v) => n + list(v).length, 0);
   const read =
-    data.topics.length + data.notes.length + data.templates.length + data.problems.length + data.todos.length + data.sessions.length + images.size;
+    data.topics.length + data.notes.length + data.templates.length + data.problems.length + data.todos.length + data.events.length + data.sessions.length + images.size;
   return { data, images, skipped: found - read };
 }

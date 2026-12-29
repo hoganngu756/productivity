@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { createEventStore } from '../features/events';
 import { createLeetCodeRepository } from '../features/leetcode';
 import { createNotesRepository } from '../features/notes';
 import { createTimerRepository } from '../features/timer';
@@ -37,6 +38,7 @@ async function start(timerState?: object) {
       leetcode={{ initial: await leetcode.load(), repository: leetcode }}
       notes={{ initial: await notes.load(), repository: notes }}
       todos={{ initial: (await todos.load()) ?? [], store: todos }}
+      events={{ initial: (await createEventStore(storage).load()) ?? [], store: createEventStore(storage) }}
       images={createImageStore(createMemoryRecords())}
       backupFolder={memoryRecords()}
     />,

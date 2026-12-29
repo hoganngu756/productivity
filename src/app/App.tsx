@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BackupsContext } from '../components/useBackup';
+import { useEvents, type EventData } from '../features/events';
 import { LeetCodeFeature, problemPages, useProblems, type LeetCodeData, type LeetCodeRepository } from '../features/leetcode';
 import { NotesFeature, notePages, useNotes, type NotesData, type NotesRepository } from '../features/notes';
 import {
@@ -19,6 +20,7 @@ import { ImagesContext, type ImageStore } from '../lib/images';
 import type { Records } from '../lib/records';
 import { AutoBackupDialog } from './AutoBackupDialog';
 import { BackupBanner } from './BackupBanner';
+import { EventBanner } from './EventBanner';
 import { SearchButton } from './SearchButton';
 import { SessionEndNotice } from './SessionEndNotice';
 import { createAutoBackup, type FolderRecord } from './autoBackup';
@@ -42,6 +44,7 @@ interface Props {
   leetcode: { initial: LeetCodeData; repository: LeetCodeRepository };
   notes: { initial: NotesData; repository: NotesRepository };
   todos: TodoData;
+  events: EventData;
   todoView?: TodoViewStore;
   images: ImageStore;
   /** Where the folder for automatic backups is remembered. */
@@ -50,7 +53,7 @@ interface Props {
 }
 
 /** App shell. Each feature is a sibling folder under src/features and gets a view here. */
-export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BOARD, images, backupFolder, update }: Props) {
+export function App({ initialTheme, timer, leetcode, notes, todos, events, todoView = BOARD, images, backupFolder, update }: Props) {
   const [theme, setTheme] = useTheme(initialTheme);
   const { view, hash, links } = useView();
   // Filled up front, as a view that was never opened can still be linked to.
@@ -61,6 +64,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BO
   const noteData = useNotes(notes);
   const problemData = useProblems(leetcode);
   const todoData = useTodos(todos);
+  const eventData = useEvents(events);
   const allNotes = useMemo(() => notePages(noteData.notes), [noteData.notes]);
   const allProblems = useMemo(() => problemPages(problemData.problems), [problemData.problems]);
   usePublishPages(pages, 'note', allNotes);
@@ -75,12 +79,13 @@ export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BO
   const wentOn = !sessionEnd?.started && timerStatus?.running && timerStatus.phase === sessionEnd?.next;
   if (sessionEnd && (view === 'timer' || wentOn)) setSessionEnd(null);
   const reminder = useExportReminder(
-    useMemo(() => [...noteData.notes, ...problemData.problems, ...todoData.todos], [noteData.notes, problemData.problems, todoData.todos]),
+    useMemo(() => [...noteData.notes, ...problemData.problems, ...todoData.todos, ...eventData.events], [noteData.notes, problemData.problems, todoData.todos, eventData.events]),
   );
   const { backupText, exportAll, importText } = useBackups({
     notes: noteData,
     leetcode: problemData,
     todos: todoData,
+    events: eventData,
     timer: timerHandle,
     images,
     onExported: reminder.onExported,
@@ -89,7 +94,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BO
   /** Deleted items too: deleting is a change. */
   const lastChange = () => {
     const { topics, notes: live, deleted, templates } = noteData;
-    const edited = [topics, live, deleted.topics, deleted.notes, templates, problemData.problems, problemData.deleted, todoData.all].flat();
+    const edited = [topics, live, deleted.topics, deleted.notes, templates, problemData.problems, problemData.deleted, todoData.all, eventData.all].flat();
     const sessions = timerHandle.current?.latest().sessions ?? [];
     return Math.max(0, ...edited.map((item) => item.updatedAt), ...sessions.map((s) => s.completedAt));
   };
@@ -145,12 +150,13 @@ export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BO
           ))}
         </nav>
         <div className="app__tools">
-          <SearchButton topics={noteData.topics} notes={noteData.notes} problems={problemData.problems} todos={todoData.todos} />
+          <SearchButton topics={noteData.topics} notes={noteData.notes} problems={problemData.problems} todos={todoData.todos} events={eventData.events} />
           <ThemeSwitch theme={theme} onChange={setTheme} />
         </div>
       </header>
       {update && <UpdateBanner update={update} />}
       <BackupBanner auto={auto} state={autoState} reminder={reminder} onExport={exportAll} />
+      <EventBanner events={eventData.events} />
       <main className="app__main">
         {/* Views stay mounted when hidden: the timer keeps counting and chiming, and unsaved UI state survives. */}
         <BackupsContext.Provider value={backups}>
@@ -165,9 +171,9 @@ export function App({ initialTheme, timer, leetcode, notes, todos, todoView = BO
               onEnd={setSessionEnd}
             />
           </div>
-          <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} view={todoView} />}</div>
           <PagesContext.Provider value={pages}>
             <ImagesContext.Provider value={images}>
+              <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} events={eventData} view={todoView} />}</div>
               <div hidden={view !== 'leetcode'}>{visited.includes('leetcode') && <LeetCode data={problemData} />}</div>
               <div hidden={view !== 'notes'}>{visited.includes('notes') && <Notes data={noteData} />}</div>
             </ImagesContext.Provider>

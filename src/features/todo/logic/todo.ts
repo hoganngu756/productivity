@@ -3,10 +3,10 @@ import { moveInOrder } from '../../../lib/order';
 import type { SearchEntry } from '../../../lib/search';
 import { withEdit } from '../../../lib/sync';
 import { isLive, type Deletable } from '../../../lib/trash';
-import { addDays, dateOf, isDay, monthOf } from './day';
+import { addDays, dateOf, isDay, monthOf } from '../../../lib/day';
 import { nextAfter, sanitizeRepeat, type Repeat } from './repeat';
 
-export { addDays, isDay, monthOf, stepMonth } from './day';
+export { addDays, dayName, dueLabel, isDay, monthOf, stepMonth } from '../../../lib/day';
 
 export const COLORS = ['yellow', 'pink', 'blue', 'green', 'orange', 'purple'] as const;
 export type Color = (typeof COLORS)[number];
@@ -174,17 +174,6 @@ export function monthDays(month: string): string[] {
 }
 export const monthName = (month: string) => dateOf(`${month}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 export const weekdayName = (day: string, weekday: 'short' | 'long') => dateOf(day).toLocaleDateString(undefined, { weekday });
-export const dayName = (day: string) => dateOf(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-
-/** `overdue` says so, and leaves out the day of the week to make room for it. */
-export function dueLabel(due: string, today: string, overdue = false): string {
-  const near = { [addDays(today, -1)]: overdue ? 'yesterday' : 'Yesterday', [today]: 'Today', [addDays(today, 1)]: 'Tomorrow' };
-  const year = due.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
-  const weekday = overdue ? undefined : 'short';
-  const day = near[due] ?? dateOf(due).toLocaleDateString(undefined, { weekday, month: 'short', day: 'numeric', year });
-  return overdue ? `Overdue, ${day}` : day;
-}
-
 /** What to call it in a sentence or a label. */
 export const todoName = (todo: Todo) => todo.title.replace(/\s+/g, ' ').trim() || 'Untitled';
 

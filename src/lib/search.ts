@@ -10,7 +10,7 @@ export interface SearchText {
 export interface SearchEntry {
   key: string;
   title: string;
-  kind: 'Note' | 'Problem' | 'Topic' | 'Task';
+  kind: 'Note' | 'Problem' | 'Topic' | 'Task' | 'Event';
   /** What it's in, e.g. a note's topic. Shown, not searched. */
   where?: string;
   href: string;
@@ -99,7 +99,7 @@ export function search(entries: readonly SearchEntry[], query: string): SearchRe
 /** The notes and problems edited last. */
 export const recent = (entries: readonly SearchEntry[]): SearchResult[] =>
   entries
-    .filter((entry) => entry.kind !== 'Topic' && entry.kind !== 'Task')
+    .filter((entry) => !['Topic', 'Task', 'Event'].includes(entry.kind))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, MAX_RECENT)
     .map((entry) => ({ entry, ...NO_MATCH }));

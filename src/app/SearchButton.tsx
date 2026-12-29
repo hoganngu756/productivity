@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { eventEntries, type CalendarEvent } from '../features/events';
 import { problemEntries, type Problem } from '../features/leetcode';
 import { noteEntries, type Note, type Topic } from '../features/notes';
 import { todoEntries, type Todo } from '../features/todo';
@@ -11,6 +12,7 @@ interface Props {
   notes: Note[];
   problems: Problem[];
   todos: Todo[];
+  events: CalendarEvent[];
 }
 
 /** Opens the search from the header, or with ⌘K (Ctrl+K elsewhere) from anywhere. */
@@ -47,10 +49,10 @@ export function SearchButton(props: Props) {
 }
 
 /** Collects what can be found only while the search is open. */
-function OpenSearch({ topics, notes, problems, todos, onClose }: Props & { onClose: () => void }) {
+function OpenSearch({ topics, notes, problems, todos, events, onClose }: Props & { onClose: () => void }) {
   const entries = useMemo(
-    () => [...noteEntries(notes, topics), ...problemEntries(problems), ...todoEntries(todos)],
-    [topics, notes, problems, todos],
+    () => [...noteEntries(notes, topics), ...problemEntries(problems), ...todoEntries(todos), ...eventEntries(events)],
+    [topics, notes, problems, todos, events],
   );
   return <SearchDialog entries={entries} onClose={onClose} />;
 }

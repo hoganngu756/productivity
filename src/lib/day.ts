@@ -1,4 +1,4 @@
-import { dayStamp } from '../../../lib/backup';
+import { dayStamp } from './backup';
 
 /** Days are text, as "2026-12-31", and months as "2026-12". At noon, so that no change of the clocks moves one to another day. */
 export const dateOf = (day: string) => new Date(`${day}T12:00:00`);
@@ -16,4 +16,15 @@ export function stepMonth(month: string, by: number): string {
   const date = dateOf(`${month}-01`);
   date.setMonth(date.getMonth() + by);
   return monthOf(dayStamp(+date));
+}
+
+export const dayName = (day: string) => dateOf(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
+/** `overdue` says so, and leaves out the day of the week to make room for it. */
+export function dueLabel(due: string, today: string, overdue = false): string {
+  const near = { [addDays(today, -1)]: overdue ? 'yesterday' : 'Yesterday', [today]: 'Today', [addDays(today, 1)]: 'Tomorrow' };
+  const year = due.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
+  const weekday = overdue ? undefined : 'short';
+  const day = near[due] ?? dateOf(due).toLocaleDateString(undefined, { weekday, month: 'short', day: 'numeric', year });
+  return overdue ? `Overdue, ${day}` : day;
 }

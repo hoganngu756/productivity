@@ -11,6 +11,7 @@ import { whenShown } from '../../../lib/jump';
 import { useNotice } from '../../../lib/useNotice';
 import { useNow } from '../../../lib/useNow';
 import { useScreens } from '../../../lib/useScreens';
+import { EventWindow, eventName, useOpenEvent, type CalendarEvent, type EventFields, type EventsState } from '../../events';
 import { useFound } from '../hooks/useFound';
 import { useHeld } from '../hooks/useHeld';
 import { DELETED_HREF, useOnDeleted } from '../hooks/useOnDeleted';
@@ -48,8 +49,8 @@ const TIDIED = 'Tidied up.';
 const REFITTED = 'The board now keeps this layout.';
 const finishedText = (todo: Todo) => `Finished “${todoName(todo)}”.`;
 
-/** The tasks, as sticky notes on a board, as a list or on a calendar. */
-export function TodoFeature({ data, view: stored }: { data: TodosState; view: TodoViewStore }) {
+/** The tasks, as sticky notes on a board, as a list or on a calendar, which has the events too. */
+export function TodoFeature({ data, events, view: stored }: { data: TodosState; events: EventsState; view: TodoViewStore }) {
   const { todos, deleted, actions, saveFailed, retrySave } = data;
   const [view, setView] = useState(stored.initial);
   const [sort, setSort] = useState<TodoSort>(stored.sort ?? 'mine');
@@ -62,7 +63,8 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
   const root = useScreens(screen);
   const [notice, setNotice] = useNotice(screen);
   const board = useRef<BoardHandle | null>(null);
-  const today = dayStamp(Math.max(useNow(), Date.now()));
+  const now = Math.max(useNow(), Date.now());
+  const today = dayStamp(now);
   const found = useFound();
   const { exportBackup, importBackup, autoBackup, input } = useBackup((text) => setNotice(text, screen));
 
@@ -177,6 +179,41 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
     );
   };
 
+  /** The event you're changing, or the day you're adding one on. */
+  const [editing, setEditing] = useState<{ event: CalendarEvent | null; day: string } | null>(null);
+  const [goTo, setGoTo] = useState<{ day: string } | null>(null);
+  const openEvent = (event: CalendarEvent) => setEditing({ event, day: event.day });
+  useOpenEvent((id) => {
+    const event = events.latest().find((e) => e.id === id);
+    if (!event) return;
+    setView('calendar');
+    setGoTo({ day: event.day });
+    openEvent(event);
+  });
+  const saveEvent = (fields: EventFields, changed: Partial<EventFields>) => {
+    const { event } = editing!;
+    setEditing(null);
+    if (event) {
+      // What another window changed meanwhile stays.
+      const patch = Object.fromEntries(Object.keys(changed).map((key) => [key, fields[key as keyof EventFields]]));
+      if (Object.keys(patch).length > 0) events.actions.update(event.id, patch);
+      if (changed.day) setGoTo({ day: fields.day });
+      return;
+    }
+    const added = events.actions.add(fields);
+    setGoTo({ day: fields.day });
+    setNotice(`Added “${eventName(added)}” on ${dayName(added.day)}.`, null, () => events.actions.remove(added.id));
+  };
+  const removeEvent = (event: CalendarEvent) => {
+    setEditing(null);
+    events.actions.remove(event.id);
+    setNotice(`Deleted “${eventName(event)}”.`, null, () => events.actions.restore(event.id));
+  };
+  const moveEvent = (event: CalendarEvent, day: string) => {
+    events.actions.update(event.id, { day });
+    setNotice(`Moved “${eventName(event)}” to ${dayName(day)}.`, null, () => events.actions.update(event.id, { day: event.day }));
+  };
+
   const arrange = (width: number) => {
     if (width === arranged) return;
     setArranged(width);
@@ -225,7 +262,15 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
 
   return (
     <div ref={root} className="page todos" data-view={onDeleted ? 'deleted' : view} onBlur={onBlur} onMouseDown={onMouseDown}>
-      {saveFailed && <SaveAlert onExport={exportBackup} onRetry={() => void retrySave()} />}
+      {(saveFailed || events.saveFailed) && (
+        <SaveAlert
+          onExport={exportBackup}
+          onRetry={() => {
+            if (saveFailed) void retrySave();
+            if (events.saveFailed) void events.retrySave();
+          }}
+        />
+      )}
       {onDeleted && <BackLink href="#/todo">To-do</BackLink>}
       {!onDeleted && (
         <header className="page-head">
@@ -263,9 +308,14 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
               </button>
             )}
             {view === 'calendar' && (
-              <button type="button" className="button button--primary" onClick={() => addOn(null)}>
-                New task
-              </button>
+              <>
+                <button type="button" className="button" onClick={() => addOn(null)}>
+                  New task
+                </button>
+                <button type="button" className="button button--primary" onClick={() => setEditing({ event: null, day: today })}>
+                  New event
+                </button>
+              </>
             )}
             <Menu
               label="To-do options"
@@ -294,10 +344,19 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
         />
       )}
 
+      {editing && (
+        <EventWindow
+          {...editing}
+          onSave={saveEvent}
+          onDelete={() => removeEvent(editing.event!)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+
       {onDeleted ? (
         <DeletedList
-          what="Tasks"
-          rows={deleted.map((todo) => ({
+          what="Tasks and events"
+          rows={[...deleted.map((todo) => ({
             item: todo,
             name: todoName(todo),
             detail: todo.doneAt === null ? 'Task' : 'Finished task',
@@ -308,8 +367,19 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
               setNotice(`Restored “${todoName(todo)}”.`, screen);
               focusHeading();
             },
-          }))}
+          })), ...events.deleted.map((event) => ({
+            item: event,
+            name: eventName(event),
+            detail: `Event on ${dayName(event.day)}`,
+            text: '',
+            restore: () => {
+              events.actions.restore(event.id);
+              setNotice(`Restored “${eventName(event)}”.`, screen);
+              focusHeading();
+            },
+          }))]}
           onEmpty={() => {
+            events.actions.emptyDeleted();
             actions.emptyDeleted();
             focusHeading();
           }}
@@ -335,7 +405,19 @@ export function TodoFeature({ data, view: stored }: { data: TodosState; view: To
           {open.length === 0 && <p className="board__empty">Double-click anywhere to stick a note here.</p>}
         </div>
       ) : view === 'calendar' ? (
-        <Calendar todos={open} today={today} taskProps={taskProps} onAdd={addOn} onMove={replan} />
+        <Calendar
+          todos={open}
+          events={events.events}
+          today={today}
+          now={now}
+          taskProps={taskProps}
+          onAdd={addOn}
+          onMove={replan}
+          onAddEvent={(day) => setEditing({ event: null, day })}
+          onOpenEvent={openEvent}
+          onMoveEvent={moveEvent}
+          goTo={goTo}
+        />
       ) : (
         <TaskList
           todos={listed}

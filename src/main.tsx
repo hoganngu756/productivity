@@ -4,6 +4,7 @@ import { App } from './app/App';
 import { usedImages } from './app/backup';
 import { createAppUpdate } from './app/appUpdate';
 import { applyTheme, loadTheme } from './app/theme';
+import { createEventStore } from './features/events';
 import { createLeetCodeRepository } from './features/leetcode';
 import { createNotesRepository } from './features/notes';
 import { createTimerRepository } from './features/timer';
@@ -34,15 +35,17 @@ async function bootstrap() {
   const leetcodeRepository = createLeetCodeRepository(storage);
   const notesRepository = createNotesRepository(storage);
   const todos = createTodoStore(storage);
+  const events = createEventStore(storage);
   const images = createImageStore(createIndexedDbRecords());
   // Before anything shows, so that the text doesn't change shape and notes on the board are measured right.
   const font = document.fonts.load("1em 'Figtree Variable'").catch(() => {});
-  const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial, todoView] = await Promise.all([
+  const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial, eventsInitial, todoView] = await Promise.all([
     loadTheme(),
     repository.load(),
     leetcodeRepository.load(),
     notesRepository.load(),
     todos.load(),
+    events.load(),
     loadTodoView(storage),
   ]);
   await font;
@@ -63,6 +66,7 @@ async function bootstrap() {
         leetcode={{ initial: leetcodeInitial, repository: leetcodeRepository }}
         notes={{ initial: notesInitial, repository: notesRepository }}
         todos={{ initial: todosInitial ?? [], store: todos }}
+        events={{ initial: eventsInitial ?? [], store: events }}
         todoView={todoView}
         images={images}
         backupFolder={indexedDbRecords('productivity-backups', 'folders')}
@@ -72,13 +76,15 @@ async function bootstrap() {
   );
 
   // Only when both lists can really be read: unreadable ones would make every image look unused.
-  const [notes, problems, templates] = await Promise.all([
+  const [notes, problems, templates, planned] = await Promise.all([
     notesRepository.notes.load(),
     leetcodeRepository.loadProblems(),
     // Not stored until one is changed; the starting ones have no images.
     notesRepository.templates.load(),
+    // Nor are events until there is one.
+    events.load(),
   ]);
-  if (notes && problems) await images.sweep(usedImages({ notes, problems, templates: templates ?? [] }));
+  if (notes && problems) await images.sweep(usedImages({ notes, problems, templates: templates ?? [], events: planned ?? [] }));
 }
 
 void bootstrap();

@@ -1,0 +1,223 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { RichTextField } from '../../../components/richText/RichTextField';
+import { isDay } from '../../../lib/day';
+import { lengthOf, placeLink, shiftedEnd, type CalendarEvent, type EventFields } from '../logic/event';
+
+interface Props {
+  /** The one to change, or null for a new one on `day`. */
+  event: CalendarEvent | null;
+  day: string;
+  /** Gets what you changed; for a new one, everything. */
+  onSave: (fields: EventFields, changed: Partial<EventFields>) => void;
+  onDelete: () => void;
+  onClose: () => void;
+}
+
+const NAMES = ['title', 'day', 'start', 'end', 'place', 'notes', 'notesDoc'] as const;
+
+/**
+ * Where you fill in an event. Not a <dialog>, which would lie on top of the menus that the editor of the notes adds to
+ * the page. The notes are outside the form, as the editor has windows with forms of their own.
+ */
+export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
+  const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const titleField = useRef<HTMLInputElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const [before] = useState<EventFields>(
+    () => event ?? { title: '', day, start: null, end: null, place: '', notes: '', notesDoc: null },
+  );
+  const [fields, setFields] = useState(before);
+  /** Whether you chose the end yourself, so that it no longer follows the start. */
+  const [ownEnd, setOwnEnd] = useState(false);
+  const [tried, setTried] = useState(false);
+  const set = (patch: Partial<EventFields>) => setFields((old) => ({ ...old, ...patch }));
+
+  const changed = Object.fromEntries(NAMES.filter((n) => fields[n] !== before[n]).map((n) => [n, fields[n]])) as Partial<EventFields>;
+  const isChanged = Object.keys(changed).length > 0;
+  const problems = {
+    title: fields.title.trim() ? '' : 'Give it a title.',
+    day: isDay(fields.day) ? '' : 'Choose a date.',
+    time:
+      fields.end && !fields.start
+        ? 'Add a start time too.'
+        : fields.start && fields.end && fields.end <= fields.start
+          ? 'The end must be after the start.'
+          : '',
+  };
+  const isValid = !problems.title && !problems.day && !problems.time;
+
+  const save = () => onSave({ ...fields, title: fields.title.trim(), place: fields.place.trim() }, changed);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (isValid) return save();
+    setTried(true);
+    const first = problems.title ? 'title' : problems.day ? 'day' : 'end';
+    document.getElementById(`${id}-${first}`)?.focus();
+  };
+  const close = () => {
+    if (!isChanged || window.confirm('Close without saving this event?')) onClose();
+  };
+
+  // The page behind it can't be reached.
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    const others = [...document.body.children].filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && el !== root.current && !el.inert,
+    );
+    for (const el of others) el.inert = true;
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    titleField.current!.focus();
+    return () => {
+      for (const el of others) el.inert = false;
+      document.body.style.overflow = overflow;
+      if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+    };
+  }, []);
+
+  const latest = useRef({ isChanged, isValid, save, onClose });
+  latest.current = { isChanged, isValid, save, onClose };
+  useEffect(() => {
+    // Following a link in the notes, or going back, leaves the calendar. What you wrote is kept.
+    const onLeave = () => {
+      if (/^(#\/?(todo.*)?)?$/.test(window.location.hash)) return;
+      const now = latest.current;
+      if (!now.isChanged) now.onClose();
+      else if (now.isValid) now.save();
+    };
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (latest.current.isChanged) e.preventDefault();
+    };
+    window.addEventListener('hashchange', onLeave);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      window.removeEventListener('hashchange', onLeave);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, []);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement;
+    // Windows of the editor, and menus in it, close by themselves.
+    if (e.key !== 'Escape' || e.defaultPrevented || !root.current!.contains(target) || target.closest('dialog')) return;
+    e.preventDefault();
+    // Tab indents in the notes, so Escape is the way out of them.
+    if (target.isContentEditable || target.closest('.rich-editor')) saveButton.current!.focus();
+    else close();
+  };
+
+  const link = placeLink(fields.place);
+  const error = (name: keyof typeof problems, now = tried) => (
+    <p id={`${id}-${name}-error`} className="field__error" aria-live="polite">
+      {now && problems[name]}
+    </p>
+  );
+  const invalid = (name: keyof typeof problems, now = tried) => ({
+    'aria-invalid': (now && !!problems[name]) || undefined,
+    'aria-describedby': `${id}-${name}-error`,
+  });
+  return createPortal(
+    <div ref={root} className="event-layer" onKeyDown={onKeyDown}>
+      <div className="event-window" role="dialog" aria-modal="true" aria-labelledby={`${id}-heading`}>
+        <h2 id={`${id}-heading`} className="dialog__title">
+          {event ? 'Event' : 'New event'}
+        </h2>
+        <form id={`${id}-form`} noValidate onSubmit={submit}>
+          <div className="field">
+            <label className="field__label" htmlFor={`${id}-title`}>
+              Title
+            </label>
+            <input
+              ref={titleField}
+              id={`${id}-title`}
+              autoComplete="off"
+              value={fields.title}
+              onChange={(e) => set({ title: e.target.value })}
+              {...invalid('title')}
+            />
+            {error('title')}
+          </div>
+          <div className="event-window__when">
+            <div className="field">
+              <label className="field__label" htmlFor={`${id}-day`}>
+                Date
+              </label>
+              <input id={`${id}-day`} type="date" value={fields.day} onChange={(e) => set({ day: e.target.value })} {...invalid('day')} />
+              {error('day')}
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor={`${id}-start`}>
+                Start
+              </label>
+              <input
+                id={`${id}-start`}
+                type="time"
+                value={fields.start ?? ''}
+                onChange={(e) => {
+                  const start = e.target.value || null;
+                  set({ start, ...(!ownEnd && { end: start && shiftedEnd(start, lengthOf(before)) }) });
+                }}
+                {...invalid('time', true)}
+              />
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor={`${id}-end`}>
+                End
+              </label>
+              <input
+                id={`${id}-end`}
+                type="time"
+                value={fields.end ?? ''}
+                onChange={(e) => {
+                  setOwnEnd(true);
+                  set({ end: e.target.value || null });
+                }}
+                {...invalid('time', true)}
+              />
+            </div>
+            <div className="event-window__time">
+              {problems.time ? error('time', true) : <p className="field__hint">Leave the times empty for all day.</p>}
+            </div>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor={`${id}-place`}>
+              Place or link
+            </label>
+            <input id={`${id}-place`} autoComplete="off" value={fields.place} onChange={(e) => set({ place: e.target.value })} />
+            {link && (
+              <a className="event-window__link" href={link} target="_blank" rel="noreferrer">
+                Open link
+              </a>
+            )}
+          </div>
+        </form>
+        <div className="field">
+          <span className="field__label">Notes</span>
+          <RichTextField
+            label="Notes"
+            placeholder="What to prepare, who you’ll meet, questions to ask"
+            text={before.notes}
+            doc={before.notesDoc}
+            onChange={({ text, doc }) => set({ notes: text, notesDoc: doc })}
+          />
+        </div>
+        <div className="dialog__buttons">
+          {event && (
+            <button type="button" className="button event-window__delete" onClick={onDelete}>
+              Delete
+            </button>
+          )}
+          <button type="button" className="button" onClick={close}>
+            Cancel
+          </button>
+          <button ref={saveButton} type="submit" form={`${id}-form`} className="button button--primary">
+            {event ? 'Save' : 'Add event'}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

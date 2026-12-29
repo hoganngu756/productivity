@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../../test/memoryAdapter';
 import { createTodoStore, type TodoView } from '..';
+import { createEventStore, useEvents } from '../../events';
 import { useTodos } from '../hooks/useTodos';
 import { createTodo, type Todo } from '../logic/todo';
 import { TodoFeature } from './TodoFeature';
@@ -22,8 +23,10 @@ async function start(more: Partial<Todo> = {}, view: TodoView = 'list') {
   await storage.set('todo.todos', [{ ...createTodo({ title: 'Run', x: 0, y: 10 }, []), id: 'a', updatedAt: 1, ...more }]);
   const store = createTodoStore(storage);
   const initial = (await store.load())!;
+  const eventStore = createEventStore(storage);
+  const planned = (await eventStore.load()) ?? [];
   function Page() {
-    return <TodoFeature data={useTodos({ initial, store })} view={{ initial: view, save: () => {} }} />;
+    return <TodoFeature data={useTodos({ initial, store })} events={useEvents({ initial: planned, store: eventStore })} view={{ initial: view, save: () => {} }} />;
   }
   render(<Page />);
   return async () => {

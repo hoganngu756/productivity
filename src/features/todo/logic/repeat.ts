@@ -1,4 +1,4 @@
-import { addDays, dateOf, monthOf, stepMonth } from './day';
+import { addDays, dateOf, monthOf, stepMonth } from '../../../lib/day';
 
 /** On days of the week, Sunday being 0, or on a day of the month: its last one where it's too short. */
 export type Repeat = { days: number[] } | { date: number };

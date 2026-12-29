@@ -2,6 +2,7 @@ import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@t
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../../test/memoryAdapter';
 import { createTodoStore, loadTodoView } from '..';
+import { createEventStore, useEvents } from '../../events';
 import { useTodos } from '../hooks/useTodos';
 import { createTodo, type Todo } from '../logic/todo';
 import { TodoFeature } from './TodoFeature';
@@ -27,8 +28,10 @@ async function start(todos: Todo[] = []) {
   const store = createTodoStore(storage);
   const initial = (await store.load())!;
   const view = await loadTodoView(storage);
+  const eventStore = createEventStore(storage);
+  const planned = (await eventStore.load()) ?? [];
   function Page() {
-    return <TodoFeature data={useTodos({ initial, store })} view={view} />;
+    return <TodoFeature data={useTodos({ initial, store })} events={useEvents({ initial: planned, store: eventStore })} view={view} />;
   }
   render(<Page />);
   return async () => {
@@ -44,6 +47,7 @@ const inList = (name: string) => {
 };
 const row = (title: string) => screen.getByRole('checkbox', { name: title }).closest('li')!;
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const pick = (item: string) => fireEvent.click(screen.getByRole('menuitem', { name: item }));
 const heading = () => screen.getByRole('heading', { level: 2, name: /\d{4}$/ }).textContent;
 const drag = (title: string, to: Element) => {
   const dataTransfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
@@ -74,9 +78,20 @@ it('goes to other months and back to today', async () => {
   expect(heading()).toBe('November 2026');
 });
 
+it('only closes the menu of a day when you click elsewhere', async () => {
+  await start();
+  fireEvent.click(cell('2026-12-24'));
+  expect(screen.getByRole('menu', { name: 'Add on Thu, Dec 24' })).toBeTruthy();
+  fireEvent.pointerDown(cell('2026-12-10'));
+  act(() => (document.activeElement as HTMLElement).blur());
+  fireEvent.click(cell('2026-12-10'));
+  expect(screen.queryByRole('menu')).toBeNull();
+});
+
 it('adds a task on the day you click, and drops it when nothing is written', async () => {
   const saved = await start();
   fireEvent.click(cell('2026-12-24'));
+  pick('New task');
   const field = document.activeElement as HTMLTextAreaElement;
   expect(field.closest('td')).toBe(cell('2026-12-24'));
   fireEvent.change(field, { target: { value: 'Wrap gifts' } });
@@ -84,8 +99,10 @@ it('adds a task on the day you click, and drops it when nothing is written', asy
   fireEvent.pointerDown(cell('2026-12-10'));
   act(() => field.blur());
   fireEvent.click(cell('2026-12-10'));
+  expect(screen.queryByRole('menu')).toBeNull();
   expect((await saved()).map((t) => [t.title, t.due])).toEqual([['Wrap gifts', '2026-12-24']]);
-  fireEvent.click(within(cell('2026-12-25')).getByRole('button', { name: /^Add a task on/ }));
+  fireEvent.click(within(cell('2026-12-25')).getByRole('button', { name: /^Add on/ }));
+  pick('New task');
   act(() => (document.activeElement as HTMLElement).blur());
   expect(await saved()).toHaveLength(1);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 
 export interface MenuItem {
   label: string;
@@ -23,6 +23,8 @@ interface Props {
   floating?: boolean;
   /** For a floating menu whose button is at the start of its row: it opens from there instead of ending there. */
   fromStart?: boolean;
+  /** More for the button. */
+  buttonProps?: ButtonHTMLAttributes<HTMLButtonElement>;
 }
 
 /** Between the button and its menu, in px. */
@@ -39,7 +41,7 @@ const MORE = (
 );
 
 /** A button, "more" unless given another icon, that opens a menu. Arrow keys, Home, End and Escape work as in any menu. */
-export function Menu({ label, items, top, icon = MORE, buttonClass = 'button button--icon', floating = false, fromStart = false }: Props) {
+export function Menu({ label, items, top, icon = MORE, buttonClass = 'button button--icon', floating = false, fromStart = false, buttonProps }: Props) {
   const [open, setOpen] = useState(false);
   const withKeys = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -108,6 +110,7 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
       onMouseDown={(e) => e.preventDefault()}
     >
       <button
+        {...buttonProps}
         ref={button}
         type="button"
         className={buttonClass}

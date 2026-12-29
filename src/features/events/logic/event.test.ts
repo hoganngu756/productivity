@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { createEvent, eventEntries, eventsOn, isOver, placeLink, sanitizeEvents, shiftedEnd, timeLabel, upcoming, type CalendarEvent } from './event';
+
+const event = (title: string, day: string, start: string | null = null, end: string | null = null): CalendarEvent => ({
+  ...createEvent({ title, day, start, end }), id: title,
+});
+const at = (day: string, time: string) => +new Date(`${day}T${time}`);
+const plain = (text: string) => text.replace(/\s/g, ' ');
+
+it('puts the events of a day in order, those for all day first', () => {
+  const events = [event('late', '2027-01-13', '16:00'), event('other', '2027-01-14'), event('early', '2027-01-13', '09:30'), event('all', '2027-01-13')];
+  expect(eventsOn(events, '2027-01-13').map((e) => e.title)).toEqual(['all', 'early', 'late']);
+});
+
+describe('when an event is over', () => {
+  it.each([
+    ['at its end', event('a', '2027-01-13', '14:00', '15:00'), '14:59', '15:00'],
+    ['an hour after its start, without an end', event('a', '2027-01-13', '14:00'), '14:59', '15:00'],
+  ])('%s', (_, e, before, after) => {
+    expect(isOver(e, at('2027-01-13', before))).toBe(false);
+    expect(isOver(e, at('2027-01-13', after))).toBe(true);
+  });
+  it('at midnight when it is for all day', () => {
+    expect(isOver(event('a', '2027-01-13'), at('2027-01-13', '23:59'))).toBe(false);
+    expect(isOver(event('a', '2027-01-13'), at('2027-01-14', '00:00'))).toBe(true);
+  });
+  it('without an end, also when it starts just before midnight', () => {
+    expect(isOver(event('a', '2027-01-13', '23:30'), at('2027-01-13', '23:59'))).toBe(false);
+    expect(isOver(event('a', '2027-01-13', '23:30'), at('2027-01-14', '00:30'))).toBe(true);
+  });
+});
+
+it('lists what is still to come, the first one first', () => {
+  const events = [event('later', '2027-02-01'), event('over', '2027-01-13', '08:00', '09:00'), event('soon', '2027-01-13', '14:00')];
+  expect(upcoming(events, at('2027-01-13', '10:00')).map((e) => e.title)).toEqual(['soon', 'later']);
+});
+
+it('says the time', () => {
+  expect(plain(timeLabel(event('a', '2027-01-13', '14:00', '15:30')))).toMatch(/^2:00 – 3:30 PM$/);
+  expect(plain(timeLabel(event('a', '2027-01-13', '14:00')))).toBe('2:00 PM');
+  expect(timeLabel(event('a', '2027-01-13'))).toBe('All day');
+});
+
+it('moves the end along with the start, but not past midnight', () => {
+  expect(shiftedEnd('14:00', 60)).toBe('15:00');
+  expect(shiftedEnd('23:30', 60)).toBe('23:59');
+});
+
+it.each([
+  ['https://zoom.us/j/1', 'https://zoom.us/j/1'],
+  ['zoom.us/j/1', 'https://zoom.us/j/1'],
+  ['Zoom: https://zoom.us/j/1', 'https://zoom.us/j/1'],
+  ['12 Main St.', null],
+  ['St.James', null],
+  ['Room 2/3', null],
+  ['javascript:alert(1)', null],
+  ['', null],
+])('finds the link in %j', (place, link) => expect(placeLink(place)).toBe(link));
+
+it('drops what is damaged in storage', () => {
+  const [good, odd, ...rest] = sanitizeEvents([
+    { ...event('a', '2027-01-13', '14:00', '15:00'), notesDoc: { type: 'doc' } },
+    { id: 'b', day: '2027-01-13', title: 5, start: '25:00', end: '15:00' },
+    { id: 'c', day: 'soon' },
+    { day: '2027-01-13' },
+    null,
+  ]);
+  expect(good).toMatchObject({ title: 'a', start: '14:00', end: '15:00', notesDoc: { type: 'doc' } });
+  expect(odd).toMatchObject({ title: '', start: null, end: null, deletedAt: null });
+  expect(rest).toEqual([]);
+  expect(sanitizeEvents('no')).toEqual([]);
+});
+
+it('can be searched by place and notes', () => {
+  const [entry] = eventEntries([{ ...event('Interview', '2027-01-13'), id: 'x/y', place: 'Acme HQ', notes: 'Ask about the team' }]);
+  expect(entry).toMatchObject({ kind: 'Event', title: 'Interview', href: '#/todo/event/x%2Fy' });
+  expect(entry.texts.map((t) => t.text)).toEqual(['Acme HQ', 'Ask about the team']);
+});

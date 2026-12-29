@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dayStamp } from '../../../lib/backup';
 import { createMemoryAdapter } from '../../../test/memoryAdapter';
 import { createTodoStore, loadTodoView, type TodoView } from '..';
+import { createEventStore, useEvents } from '../../events';
 import { useTodos } from '../hooks/useTodos';
 import { createTodo, type Todo } from '../logic/todo';
 import { TodoFeature, type TodoViewStore } from './TodoFeature';
@@ -24,8 +25,10 @@ async function start(todos: Todo[] = [], view: TodoView = 'board', more: Partial
   const store = createTodoStore(storage);
   const initial = (await store.load())!;
   const saveView = vi.fn();
+  const eventStore = createEventStore(storage);
+  const planned = (await eventStore.load()) ?? [];
   function Page() {
-    return <TodoFeature data={useTodos({ initial, store })} view={{ initial: view, save: saveView, ...more }} />;
+    return <TodoFeature data={useTodos({ initial, store })} events={useEvents({ initial: planned, store: eventStore })} view={{ initial: view, save: saveView, ...more }} />;
   }
   render(<Page />);
   const saved = async () => {
