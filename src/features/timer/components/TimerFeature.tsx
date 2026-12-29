@@ -4,6 +4,7 @@ import { Notice } from '../../../components/Notice';
 import { PHASE_LABELS } from '../logic/phases';
 import { playClick } from '../services/chime';
 import { formatClock } from '../logic/title';
+import { MiniTimer } from './MiniTimer';
 import { PhaseTabs } from './PhaseTabs';
 import { SettingsPanel } from './SettingsPanel';
 
@@ -48,6 +49,15 @@ export function TimerFeature({ active = true, handleRef, ...props }: Props) {
       <h1 className="visually-hidden" tabIndex={-1}>
         Timer
       </h1>
+      {!active && settings.smallTimer && state.status !== 'idle' && (
+        <MiniTimer
+          phase={state.phase}
+          running={running}
+          remainingMs={remainingMs}
+          onToggle={actions.toggle}
+          onHide={() => actions.updateSettings({ smallTimer: false })}
+        />
+      )}
       <Notice notice={notice} onClose={actions.forgetStopped} />
       <div className="timer__card">
         <PhaseTabs current={state.phase} onSelect={actions.selectPhase} />
