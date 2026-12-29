@@ -119,6 +119,8 @@ export function reopenTodo(todos: readonly Todo[], id: string): Todo[] {
 /** The size of a note, in pixels; one with a lot of text is higher. CSS has the same. */
 export const NOTE = { width: 190, height: 170 };
 const GAP = 24;
+/** The least between a new note and the others, which are a little tilted. */
+const SPACE = 16;
 
 export interface Spot {
   left: number;
@@ -136,16 +138,22 @@ export function squeezed(before: readonly Placed[], now: readonly Placed[]): boo
   return now.some((a, i) => now.slice(0, i).some((b, j) => overlap(a, b) - overlap(before[i], before[j]) > 16));
 }
 
-/** The first place on a board of this width where a note covers no other. */
+/** The highest place on a board of this width where a note has some space around it. */
 export function freeSpot(taken: readonly Placed[], width: number, height = NOTE.height): Spot {
-  for (let row = 0; ; row++) {
+  const free = ({ left, top }: Spot) =>
+    !taken.some(
+      (t) =>
+        Math.abs(t.left - left) < NOTE.width + SPACE && t.top < top + height + SPACE && top < t.top + t.height + SPACE,
+    );
+  const tops = [GAP, ...taken.map((t) => t.top + t.height + GAP)].sort((a, b) => a - b);
+  for (const top of tops) {
     for (let i = 0; i < columns(width); i++) {
-      const spot = { left: columnLeft(i), top: GAP + row * (NOTE.height + GAP) };
-      const covers = (t: Placed) =>
-        Math.abs(t.left - spot.left) < NOTE.width && t.top < spot.top + height && spot.top < t.top + t.height;
-      if (!taken.some(covers)) return spot;
+      const spot = { left: columnLeft(i), top };
+      if (free(spot)) return spot;
     }
   }
+  // Not reached: under the lowest note there is always room.
+  return { left: GAP, top: tops.at(-1)! };
 }
 
 /** The notes in rows, about in the order you'd read them in. */

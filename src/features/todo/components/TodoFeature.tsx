@@ -201,6 +201,7 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
       return;
     }
     const added = events.actions.add(fields);
+    if (view === 'board') bringUp.current = added.id;
     setGoTo({ day: fields.day });
     setNotice(`Added “${eventName(added)}” on ${dayName(added.day)}.`, null, () => events.actions.remove(added.id));
   };
@@ -221,6 +222,16 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
   };
   /** What is on the board: events until they're over, and tasks. */
   const planned = upcoming(events.events, now);
+  /** An event you added on the board, to scroll to once it has its place there. */
+  const bringUp = useRef<string | null>(null);
+  useEffect(() => {
+    const event = planned.find((e) => e.id === bringUp.current);
+    const note = event && rowOf(event.id);
+    // On a phone, notes have no place of their own.
+    if (!note || (event.x === null && note.style.left)) return;
+    bringUp.current = null;
+    note.scrollIntoView?.({ block: 'nearest' });
+  });
   const onBoard = [...planned, ...open];
   const place = (places: readonly NotePlace[]) => {
     const isEvent = ({ id }: NotePlace) => planned.some((e) => e.id === id);
@@ -304,6 +315,9 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
                   onClick={() => relayout(TIDIED, board.current!.tidied())}
                 >
                   Tidy up
+                </button>
+                <button type="button" className="button" onClick={() => setEditing({ event: null, day: today })}>
+                  New event
                 </button>
                 <button type="button" className="button button--primary" onClick={() => addNote(board.current!.free())}>
                   New note

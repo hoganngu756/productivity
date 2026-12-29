@@ -44,6 +44,15 @@ it('finds room on the board, below when it is full', () => {
   expect(freeSpot([], 100).left).toBeGreaterThanOrEqual(0);
 });
 
+it('leaves some space around a new note, without going lower than it has to', () => {
+  // Ends just above where the next row would start.
+  expect(freeSpot([{ left: 24, top: 44, height: 170 }], 240).top).toBe(238);
+  // Just beside where the next column would start.
+  expect(freeSpot([{ left: 40, top: 24, height: 170 }], 480)).toEqual({ left: 24, top: 218 });
+  // The space that tidying up leaves is enough.
+  expect(freeSpot([{ left: 24, top: 24, height: 170 }], 480)).toEqual({ left: 238, top: 24 });
+});
+
 it('tidies notes into rows, in the order they were in, whatever their height', () => {
   const notes = [
     { id: 'low', left: 5, top: 600, height: 170 },

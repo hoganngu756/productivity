@@ -35,6 +35,11 @@
   --hard: #9a412f;
   /* Field outlines: at least 3:1 against both --bg and --surface. */
   --field-border: #958b7e;
+  /* The arrow of a dropdown: an image can't take a color from here, so one that shows on light and dark. */
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23867d73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  /* The same to the sides, where a toolbar has more. */
+  --arrow-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23867d73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m10 4-4 4 4 4'/%3E%3C/svg%3E");
+  --arrow-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23867d73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 4 4 4-4 4'/%3E%3C/svg%3E");
   /* Links in text, so that they don't look like underlined words. At least 4.5:1 on every background there. */
   --link: #2f5c9e;
   /* Events on the board and the calendar: solid, in the dark too, where a light one would outshine the notes. */

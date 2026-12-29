@@ -1208,6 +1208,17 @@ textarea {
   background: var(--surface);
 }
 
+/* The browser's own arrow is right at the edge, whatever the padding. */
+:is(.page, .event-window) :where(select) {
+  appearance: none;
+  padding-right: 36px;
+  background-image: var(--arrow);
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+  text-overflow: ellipsis;
+}
+
 :is(.page, .dialog) :where(input, textarea)::placeholder {
   color: var(--muted);
 }
@@ -1621,7 +1632,7 @@ textarea {
 }
 
 .problem .toolbar {
-  padding-inline: 0;
+  --edge: 0px;
   border-radius: 0;
 }
 
@@ -2132,9 +2143,10 @@ textarea {
 .page .note-list-bar select {
   width: auto;
   min-height: 32px;
-  padding: 2px 4px;
+  padding: 2px 22px 2px 4px;
   border-color: transparent;
-  background: transparent;
+  background-color: transparent;
+  background-position: right 2px center;
   color: var(--text);
   font-size: 0.9rem;
 }
@@ -2369,7 +2381,8 @@ textarea {
   width: auto;
   max-width: 100%;
   min-height: 36px;
-  padding: 4px 8px;
+  padding: 4px 32px 4px 10px;
+  background-position: right 10px center;
   color: var(--text);
 }
 
@@ -2622,7 +2635,9 @@ textarea {
   gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 6px 8px;
+  /* The space at its ends, which the fades go over. */
+  --edge: 8px;
+  padding: 6px var(--edge);
   border-bottom: 1px solid var(--border);
   border-radius: 7px 7px 0 0;
   background: var(--surface);
@@ -2630,6 +2645,75 @@ textarea {
 
 .toolbar > * {
   flex: none;
+}
+
+/* Where it scrolls, it fades into an arrow on the sides that have more. In browsers that can't, it ends without a sign. */
+.toolbar::before,
+.toolbar::after {
+  content: '';
+  position: sticky;
+  z-index: 1;
+  flex: none;
+  align-self: stretch;
+  width: 40px;
+  /* While it shows, a tool you can't see under it can't be pressed. */
+  visibility: hidden;
+  opacity: 0;
+}
+
+.toolbar::before {
+  /* Also before what is first on a small screen. */
+  order: -2;
+  left: calc(-1 * var(--edge));
+  /* Takes no room, nor does the gap beside it. */
+  margin-right: -48px;
+  background:
+    var(--arrow-left) left center / 16px no-repeat,
+    linear-gradient(to left, transparent, var(--surface) 60%);
+}
+
+.toolbar::after {
+  right: calc(-1 * var(--edge));
+  margin-left: -48px;
+  background:
+    var(--arrow-right) right center / 16px no-repeat,
+    linear-gradient(to right, transparent, var(--surface) 60%);
+}
+
+@supports (animation-timeline: scroll()) {
+  .toolbar::before {
+    animation: more-before linear both;
+    animation-timeline: scroll(nearest inline);
+  }
+
+  .toolbar::after {
+    animation: more-after linear both;
+    animation-timeline: scroll(nearest inline);
+  }
+}
+
+@keyframes more-before {
+  0% {
+    visibility: hidden;
+    opacity: 0;
+  }
+  10%,
+  100% {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+
+@keyframes more-after {
+  0%,
+  90% {
+    visibility: visible;
+    opacity: 1;
+  }
+  100% {
+    visibility: hidden;
+    opacity: 0;
+  }
 }
 
 .toolbar__group {
@@ -2640,14 +2724,15 @@ textarea {
 :is(.page, .event-window) .toolbar select {
   width: auto;
   min-height: 36px;
-  padding: 4px 8px;
+  padding: 4px 28px 4px 8px;
   border-color: transparent;
   border-radius: 6px;
+  background-position: right 6px center;
   font-size: 0.9rem;
 }
 
 :is(.page, .event-window) .toolbar select:hover {
-  background: var(--surface-2);
+  background-color: var(--surface-2);
 }
 
 .toolbar__button,
@@ -3462,6 +3547,8 @@ textarea {
 
 /* An event, as solid as on the calendar. */
 .event-note {
+  /* Clear of the message that it was added. */
+  scroll-margin: 24px 0 88px;
   gap: 6px;
   padding: 14px;
   background: linear-gradient(rgb(255 255 255 / 0.08), transparent 40%) var(--event);
@@ -4338,6 +4425,19 @@ button.task-due[data-overdue]:hover {
   font-size: 0.875rem;
 }
 
+/* All of it in view, in two rows. On a phone that would be too many. */
+@media (min-width: 481px) {
+  .event-window .toolbar {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+
+  .event-window .toolbar::before,
+  .event-window .toolbar::after {
+    display: none;
+  }
+}
+
 .event-window .rich-editor__text {
   min-height: 140px;
   padding: 12px 16px 16px;
@@ -4583,7 +4683,8 @@ button.task-due[data-overdue]:hover {
 .note .toolbar {
   order: 1;
   /* Starts a little before the text, or earlier where the fullest row (886px) needs the room. */
-  padding: 6px 16px 6px max(16px, min(var(--gutter) - 20px, 100% - 902px));
+  --edge: 16px;
+  padding: 6px var(--edge) 6px max(var(--edge), min(var(--gutter) - 20px, 100% - 902px));
   border-top: 1px solid var(--border);
   border-radius: 0;
 }

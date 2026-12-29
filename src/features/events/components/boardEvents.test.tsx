@@ -91,6 +91,25 @@ it('gives a new event a place where it covers nothing', async () => {
   expect(Math.abs(events[0].x! - todos[0].x!) * 810).toBeGreaterThanOrEqual(190);
 });
 
+it('adds an event from the board, which stays there and shows it', async () => {
+  const scrolled: string[] = [];
+  Element.prototype.scrollIntoView = function () {
+    scrolled.push(this.textContent!);
+  };
+  const saved = await start([]);
+  fireEvent.click(screen.getByRole('button', { name: 'New event' }));
+  expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2026-12-16');
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Interview' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add event' }));
+  const [added] = (await saved()).events;
+  expect(added.y).not.toBeNull();
+  expect(screen.getByRole('list', { name: 'Board' }).contains(note('Interview'))).toBe(true);
+  expect(scrolled).toEqual([expect.stringContaining('Interview')]);
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(notes()).toEqual([]);
+});
+
 it('tidies events up along with the tasks, which can be undone', async () => {
   const saved = await start([event('Interview', '2026-12-17', { x: 0.52, y: 30 })]);
   fireEvent.click(screen.getByRole('button', { name: 'Tidy up' }));
