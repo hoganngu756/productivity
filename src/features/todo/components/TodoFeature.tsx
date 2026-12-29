@@ -11,7 +11,7 @@ import { whenShown } from '../../../lib/jump';
 import { useNotice } from '../../../lib/useNotice';
 import { useNow } from '../../../lib/useNow';
 import { useScreens } from '../../../lib/useScreens';
-import { EventWindow, eventName, upcoming, useOpenEvent, type CalendarEvent, type EventFields, type EventsState } from '../../events';
+import { EventRow, EventWindow, eventName, upcoming, useOpenEvent, type CalendarEvent, type EventFields, type EventsState } from '../../events';
 import { useFound } from '../hooks/useFound';
 import { useHeld } from '../hooks/useHeld';
 import { DELETED_HREF, useOnDeleted } from '../hooks/useOnDeleted';
@@ -67,6 +67,13 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
   const today = dayStamp(now);
   const found = useFound();
   const { exportBackup, importBackup, autoBackup, input } = useBackup((text) => setNotice(text, screen));
+
+  const show = (next: TodoView) => {
+    setView(next);
+    // Undoing it would move notes you don't see.
+    if (notice?.text === TIDIED || notice?.text === REFITTED) setNotice('');
+    stored.save(next);
+  };
 
   const rowOf = (id: string) =>
     [...(root.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === id);
@@ -201,7 +208,6 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
       return;
     }
     const added = events.actions.add(fields);
-    if (view === 'board') bringUp.current = added.id;
     setGoTo({ day: fields.day });
     setNotice(`Added “${eventName(added)}” on ${dayName(added.day)}.`, null, () => events.actions.remove(added.id));
   };
@@ -220,31 +226,13 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
     setArranged(width);
     stored.saveWidth?.(width);
   };
-  /** What is on the board: events until they're over, and tasks. */
-  const planned = upcoming(events.events, now);
-  /** An event you added on the board, to scroll to once it has its place there. */
-  const bringUp = useRef<string | null>(null);
-  useEffect(() => {
-    const event = planned.find((e) => e.id === bringUp.current);
-    const note = event && rowOf(event.id);
-    // On a phone, notes have no place of their own.
-    if (!note || (event.x === null && note.style.left)) return;
-    bringUp.current = null;
-    note.scrollIntoView?.({ block: 'nearest' });
-  });
-  const onBoard = [...planned, ...open];
-  const place = (places: readonly NotePlace[]) => {
-    const isEvent = ({ id }: NotePlace) => planned.some((e) => e.id === id);
-    events.actions.place(places.filter(isEvent));
-    actions.place(places.filter((p) => !isEvent(p)));
-  };
   /** Moves notes on the board, with a way back to how they were. */
   const relayout = (text: string, places: NotePlace[], width?: number) => {
-    const before = onBoard.map(({ id, x, y }) => ({ id, x, y }));
-    place(places);
+    const before = open.map(({ id, x, y }) => ({ id, x, y }));
+    actions.place(places);
     if (width) arrange(width);
     setNotice(text, null, () => {
-      place(before);
+      actions.place(before);
       if (arranged === null) return;
       setArranged(arranged);
       stored.saveWidth?.(arranged);
@@ -298,12 +286,7 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
             label="Show as"
             options={VIEWS}
             value={view}
-            onChange={(next) => {
-              setView(next);
-              // Undoing it would move notes you don't see.
-              if (notice?.text === TIDIED || notice?.text === REFITTED) setNotice('');
-              stored.save(next);
-            }}
+            onChange={show}
           />
           <div className="page-head__actions todos__actions">
             {view === 'board' && (
@@ -311,7 +294,7 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
                 <button
                   type="button"
                   className="button todos__tidy"
-                  disabled={onBoard.length === 0}
+                  disabled={open.length === 0}
                   onClick={() => relayout(TIDIED, board.current!.tidied())}
                 >
                   Tidy up
@@ -407,31 +390,38 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
           }}
         />
       ) : view === 'board' ? (
-        <div className="board-frame">
-          <Board
-            todos={open}
-            events={planned}
+        <>
+          <EventRow
+            events={upcoming(events.events, now)}
             today={today}
-            onOpenEvent={openEvent}
-            taskProps={taskProps}
-            handle={board}
-            arranged={arranged}
-            onArrange={arrange}
-            onRefit={(places, width) => relayout(REFITTED, places, width)}
-            onAdd={addNote}
-            onPlace={place}
-            onRaise={(id, at) => {
-              const top = Math.max(0, ...onBoard.map((n) => n.z));
-              const note = onBoard.find((n) => n.id === id)!;
-              const covered = note.z < top || onBoard.some((n) => n.id !== id && n.z === top);
-              if (!at && !covered) return;
-              const patch = { ...at, ...(covered && { z: top + 1 }) };
-              if (planned.some((e) => e.id === id)) events.actions.place([{ id, ...patch }]);
-              else actions.update(id, patch);
+            onOpen={openEvent}
+            onMore={() => {
+              show('calendar');
+              setGoTo({ day: today });
+              focusHeading();
             }}
           />
-          {onBoard.length === 0 && <p className="board__empty">Double-click anywhere to stick a note here.</p>}
-        </div>
+          <div className="board-frame">
+            <Board
+              todos={open}
+              taskProps={taskProps}
+              handle={board}
+              arranged={arranged}
+              onArrange={arrange}
+              onRefit={(places, width) => relayout(REFITTED, places, width)}
+              onAdd={addNote}
+              onPlace={actions.place}
+              onRaise={(id, at) => {
+                const top = Math.max(0, ...open.map((n) => n.z));
+                const note = open.find((n) => n.id === id)!;
+                const covered = note.z < top || open.some((n) => n.id !== id && n.z === top);
+                if (!at && !covered) return;
+                actions.update(id, { ...at, ...(covered && { z: top + 1 }) });
+              }}
+            />
+            {open.length === 0 && <p className="board__empty">Double-click anywhere to stick a note here.</p>}
+          </div>
+        </>
       ) : view === 'calendar' ? (
         <Calendar
           todos={open}

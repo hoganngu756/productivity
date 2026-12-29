@@ -3453,12 +3453,122 @@ textarea {
   --note: var(--note-purple);
 }
 
+/* The next events, above the board. */
+.event-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.event-row h2 {
+  flex: none;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.event-row ul {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-row li {
+  display: flex;
+  flex: 0 1 280px;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.event-row li > button {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.event-row li > button:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.event-row li > button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-row__time {
+  color: var(--link);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.event-row__name {
+  font-size: 0.95rem;
+}
+
+.event-row a {
+  flex: none;
+  padding: 8px 12px 8px 4px;
+  color: var(--link);
+  font-size: 0.8rem;
+}
+
+/* As solid as on the calendar. */
+.event-row li[data-today] {
+  border-color: transparent;
+  background: var(--event);
+  color: var(--on-event);
+}
+
+.event-row li[data-today] :is(a, .event-row__time) {
+  color: inherit;
+}
+
+.event-row__more {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .event-row {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .event-row ul {
+    flex: 1 0 100%;
+    order: 1;
+    flex-direction: column;
+  }
+
+  .event-row li {
+    flex: none;
+  }
+}
+
 .board-frame {
   position: relative;
   /* So that a note's menu goes over what is below the board. */
   z-index: 1;
   display: grid;
   min-height: calc(100vh - 170px);
+}
+
+.event-row + .board-frame {
+  min-height: calc(100vh - 242px);
 }
 
 .board {
@@ -3485,6 +3595,19 @@ textarea {
   pointer-events: none;
 }
 
+/* Paper, with ink on it. The menu of a note isn't. */
+.note-card,
+.cal-task {
+  --text: var(--ink);
+  --overdue: var(--ink-overdue);
+  color: var(--text);
+}
+
+:is(.note-card, .cal-task) .menu__list {
+  --text: var(--menu-text);
+  color: var(--text);
+}
+
 .note-card {
   position: absolute;
   display: flex;
@@ -3493,11 +3616,9 @@ textarea {
   width: 190px;
   min-height: 170px;
   padding: 14px 8px 4px 14px;
-  border-radius: 2px 2px 14px 2px;
-  background: linear-gradient(rgb(255 255 255 / 0.12), transparent 40%) var(--note);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.14),
-    0 6px 14px rgb(0 0 0 / 0.1);
+  border-radius: 4px;
+  background: var(--note);
+  box-shadow: var(--note-shadow);
   rotate: var(--tilt);
   cursor: grab;
   touch-action: none;
@@ -3543,50 +3664,6 @@ textarea {
     translate 0.25s ease-in,
     rotate 0.25s ease-in,
     opacity 0.25s ease-in;
-}
-
-/* An event, as solid as on the calendar. */
-.event-note {
-  /* Clear of the message that it was added. */
-  scroll-margin: 24px 0 88px;
-  gap: 6px;
-  padding: 14px;
-  background: linear-gradient(rgb(255 255 255 / 0.08), transparent 40%) var(--event);
-  color: var(--on-event);
-  overflow-wrap: anywhere;
-}
-
-.event-note p {
-  margin: 0;
-  font-size: 0.85rem;
-}
-
-.event-note .event-note__time {
-  font-weight: 600;
-}
-
-/* The mouse goes through it, so that the note is dragged by its title too. */
-.event-note button {
-  pointer-events: none;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  font-size: 1rem;
-  line-height: 1.4;
-  text-align: left;
-}
-
-.event-note :is(a, button):focus-visible {
-  outline-color: currentColor;
-}
-
-.event-note a {
-  width: fit-content;
-  margin-top: auto;
-  color: inherit;
-  font-size: 0.85rem;
 }
 
 .note-card__foot {
@@ -3667,6 +3744,11 @@ textarea {
   background: transparent;
   cursor: pointer;
   transition: background-color 0.12s ease-out;
+}
+
+/* The mark is as light as what is around it. */
+:is(.note-card, .cal-task) .task-check::after {
+  border-color: var(--note);
 }
 
 /* More room to hit it. */
@@ -3900,7 +3982,7 @@ button.task-due[data-overdue]:hover {
   left: 9px;
   width: 6px;
   height: 11px;
-  border: solid var(--text);
+  border: solid var(--ink);
   border-width: 0 2px 2px 0;
   rotate: 45deg;
 }

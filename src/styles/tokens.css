@@ -15,6 +15,8 @@
   /* Menus and dialogs, which lie over everything else. In the dark, what is higher is lighter. */
   --popup: #ffffff;
   --popup-2: #efeae3;
+  /* The same as --text, for menus inside something that has its own. */
+  --menu-text: #1f1c19;
   --popup-border: #e2dbd2;
   /* Behind the sticky notes. */
   --board: #efeae3;
@@ -42,22 +44,26 @@
   --arrow-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23867d73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 4 4 4-4 4'/%3E%3C/svg%3E");
   /* Links in text, so that they don't look like underlined words. At least 4.5:1 on every background there. */
   --link: #2f5c9e;
-  /* Events on the board and the calendar: solid, in the dark too, where a light one would outshine the notes. */
+  /* Events: solid on the calendar, and above the board on the day itself. */
   --event: #2f5c9e;
   --on-event: #ffffff;
-  /* A date that has passed: at least 4.5:1 on every sticky note. */
+  /* A date that has passed: at least 4.5:1 on the page. */
   --overdue: #a11d14;
   /* Behind words that a search found. */
   --found: #f9dc93;
   /* Diagrams are drawn for a light page; this is how Excalidraw shows them on a dark one. */
   --drawing-filter: none;
-  /* Sticky notes. */
-  --note-yellow: #fdf0a3;
-  --note-pink: #fcd3dd;
-  --note-blue: #cde5fb;
-  --note-green: #d2efc3;
-  --note-orange: #fedbb3;
-  --note-purple: #e3d8f9;
+  /* What is written on a note, in the dark too, where they stay light paper. */
+  --ink: #1f1c19;
+  --ink-overdue: #a11d14;
+  --note-shadow: 0 1px 1px rgb(60 40 20 / 0.1), 0 3px 8px rgb(60 40 20 / 0.1);
+  /* Sticky notes: equally light and equally strong, except for yellow, which would look gray. */
+  --note-yellow: #faecb6;
+  --note-pink: #fdd7dc;
+  --note-blue: #cae8fb;
+  --note-green: #d1eed1;
+  --note-orange: #fddfc2;
+  --note-purple: #e8ddfc;
   --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Solution highlighting: at least 4.5:1 against --surface. */
@@ -98,13 +104,15 @@
     --overdue: #ffb4a6;
     --found: #6a5220;
   --drawing-filter: invert(93%) hue-rotate(180deg);
-  /* Sticky notes. */
-  --note-yellow: #574c1c;
-  --note-pink: #5e303e;
-  --note-blue: #27455f;
-  --note-green: #33502c;
-  --note-orange: #5f4123;
-  --note-purple: #473b67;
+  --menu-text: #f2eee8;
+  --note-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.35);
+  /* Sticky notes, dimmed. */
+  --note-yellow: #e1d194;
+  --note-pink: #edbcc2;
+  --note-blue: #a9d0ed;
+  --note-green: #b4d5b4;
+  --note-orange: #e6c3a3;
+  --note-purple: #d0c3eb;
 
     /* Solution highlighting: at least 4.5:1 against --surface. */
     --code-keyword: #e28a74;
@@ -144,13 +152,15 @@
   --overdue: #ffb4a6;
   --found: #6a5220;
   --drawing-filter: invert(93%) hue-rotate(180deg);
-  /* Sticky notes. */
-  --note-yellow: #574c1c;
-  --note-pink: #5e303e;
-  --note-blue: #27455f;
-  --note-green: #33502c;
-  --note-orange: #5f4123;
-  --note-purple: #473b67;
+  --menu-text: #f2eee8;
+  --note-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.35);
+  /* Sticky notes, dimmed. */
+  --note-yellow: #e1d194;
+  --note-pink: #edbcc2;
+  --note-blue: #a9d0ed;
+  --note-green: #b4d5b4;
+  --note-orange: #e6c3a3;
+  --note-purple: #d0c3eb;
 
   /* Solution highlighting: at least 4.5:1 against --surface. */
   --code-keyword: #e28a74;

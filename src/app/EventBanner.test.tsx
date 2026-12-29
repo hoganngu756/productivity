@@ -4,7 +4,7 @@ import type { CalendarEvent } from '../features/events';
 import { EventBanner } from './EventBanner';
 
 const event = (title: string, day: string, start: string | null = null, end: string | null = null): CalendarEvent => ({
-  id: title, title, day, start, end, place: '', notes: '', notesDoc: null, x: null, y: null, z: 0, deletedAt: null, createdAt: 1, updatedAt: 1,
+  id: title, title, day, start, end, place: '', notes: '', notesDoc: null, deletedAt: null, createdAt: 1, updatedAt: 1,
 });
 const EVENTS = [event('Interview', '2027-01-13', '14:00', '15:00'), event('Party', '2027-01-20')];
 const at = (day: number, hour: number) => vi.setSystemTime(new Date(2027, 0, day, hour));

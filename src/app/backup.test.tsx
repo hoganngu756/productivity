@@ -260,7 +260,7 @@ it('backs up tasks, without the deleted ones, and brings them back', async () =>
 });
 
 it('backs up events and the images in their notes, and still reads files from before there were any', async () => {
-  const event = { id: 'e', title: 'Interview', day: '2099-01-13', start: '14:00', end: '15:00', place: 'Acme', notes: 'Hi', notesDoc: doc('pic'), x: 0.5, y: 40, z: 1, deletedAt: null, createdAt: 1, updatedAt: 5 };
+  const event = { id: 'e', title: 'Interview', day: '2099-01-13', start: '14:00', end: '15:00', place: 'Acme', notes: 'Hi', notesDoc: doc('pic'), deletedAt: null, createdAt: 1, updatedAt: 5 };
   await start({ 'calendar.events': [event, { ...event, id: 'gone', deletedAt: Date.now() }] }, { pic: 'one' });
   const file = await exported();
   expect(JSON.parse(file)).toMatchObject({ version: 6, events: [event] });

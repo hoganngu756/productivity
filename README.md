@@ -4,11 +4,11 @@ A to-do board, focus timer, LeetCode tracker and notes in one app that runs on y
 
 This is a personal project. I built it to have one hub for the things I use every day, instead of going to a different website for each.
 
-![The to-do board, with sticky notes in several colors](docs/board.png)
+![The to-do board, with sticky notes in several colors and the next events above them](docs/board.png)
 
 ## What's in it
 
-- **To-do:** the same tasks as sticky notes on a board, as a list, or on a month calendar. Tasks can have a date and repeat.
+- **To-do:** the same tasks as sticky notes on a board, as a list, or on a month calendar. Tasks can have a date and repeat. Events, such as an interview, are on the calendar, with the next ones above the board.
 - **Timer:** a Pomodoro timer with focus sessions and breaks, which keeps time while you use the rest of the app.
 - **LeetCode:** the problems you work on, each with notes and several solutions in highlighted code. Problems from the NeetCode 250 are filled in for you and can be grouped by pattern.
 - **Notes:** an editor that works like Notion or Google Docs, with images, diagrams, math, code, templates and links between notes.
