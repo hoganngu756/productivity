@@ -1,5 +1,4 @@
 import { Extension, getSchema, textInputRule, type AnyExtension, type Editor, type JSONContent } from '@tiptap/core';
-import Image from '@tiptap/extension-image';
 import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
@@ -31,6 +30,7 @@ import { Picture, PictureFiles, addPictures } from './picture';
 import { SECTIONS } from './section';
 import { SlashMenu } from './slashMenu';
 import { alertHeight, toolbarHeight } from './toolbarHeight';
+import { WebImage } from './webImage';
 
 /** Text ending in anything else gets an empty line after it, so there's always somewhere to go on writing. */
 const CAN_END_IN = ['paragraph', 'heading'];
@@ -81,7 +81,7 @@ const formats = (levels: (1 | 2 | 3 | 4 | 5 | 6)[]): AnyExtension[] => [
   TableKit,
   ...SECTIONS,
   // Images on other websites. Those added here are pictures.
-  Image.configure({ inline: true, allowBase64: false }),
+  WebImage,
 ];
 const EXTENSIONS = [...formats([1, 2, 3]), CodeColors, Callout, ListIndent];
 

@@ -7,12 +7,15 @@ import { prepareImage } from '../../lib/prepareImage';
 
 const MIN_WIDTH = 10;
 /** Diagrams are pictures too, once drawn. */
-const isPicture = (node: PMNode | null | undefined) => node?.type.name === 'picture' || node?.type.name === 'diagram';
+const isPicture = (node: PMNode | null | undefined) => ['picture', 'diagram', 'image'].includes(node?.type.name ?? '');
+/** Where the size is kept. Images on other websites already have a `width`, in the pixels their page gave them. */
+const sizeOf = (node: PMNode) => (node.type.name === 'image' ? 'percent' : 'width');
 
 /** Sets how wide the picture at `pos` is, in percent of the text. Null means its own size. */
 export function resizePicture(editor: Editor, pos: number, width: number | null) {
   // Unlike replacing the node, this keeps it selected.
-  if (isPicture(editor.state.doc.nodeAt(pos))) editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, 'width', width));
+  const node = editor.state.doc.nodeAt(pos);
+  if (node && isPicture(node)) editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, sizeOf(node), width));
 }
 
 /** The sizes in an image tag that came from here. */
@@ -76,19 +79,13 @@ interface PictureViewOptions {
   onOpen?: (pos: number) => void;
 }
 
-/** Shows the stored image that a node's `id` names, with an edge to drag. */
-export function pictureView(
-  { node, getPos, editor }: Parameters<NodeViewRenderer>[0],
-  { images, alt, onOpen }: PictureViewOptions,
-): ReturnType<NodeViewRenderer> {
-  const dom = document.createElement('div');
+/** An empty image in a frame, with an edge to drag. */
+export function resizable(tag: 'div' | 'span', { node, getPos, editor }: Pick<Parameters<NodeViewRenderer>[0], 'node' | 'getPos' | 'editor'>) {
+  const dom = document.createElement(tag);
   dom.className = 'picture';
   const img = document.createElement('img');
-  img.alt = alt;
   // The node is what gets dragged, not the file.
   img.draggable = false;
-  if (node.attrs.naturalWidth) img.width = node.attrs.naturalWidth;
-  if (node.attrs.naturalHeight) img.height = node.attrs.naturalHeight;
   // Clicking an image that was still selected from before (as the first thing in a note is when it opens) would
   // put the cursor in the text below it. Letting go of it first makes the click select it again.
   img.addEventListener('mousedown', () => {
@@ -97,38 +94,15 @@ export function pictureView(
     if (pos === undefined || view.hasFocus() || selectedPicture(editor)?.pos !== pos) return;
     view.dispatch(state.tr.setSelection(Selection.near(state.doc.resolve(pos + 1))));
   });
-  if (onOpen) {
-    img.title = 'Click to edit';
-    img.addEventListener('click', () => {
-      const pos = getPos();
-      if (pos !== undefined && img.src) onOpen(pos);
-    });
-  }
   const handle = document.createElement('span');
   handle.className = 'picture__handle';
   dom.append(img, handle);
 
-  let width: number | null = node.attrs.width;
+  let width: number | null = node.attrs[sizeOf(node)];
   const show = (percent: number | null) => {
     dom.style.width = percent ? `${percent}%` : '';
   };
   show(width);
-
-  let url = '';
-  let closed = false;
-  void images.get(node.attrs.id).then((blob) => {
-    if (closed) return;
-    if (blob) {
-      url = URL.createObjectURL(blob);
-      img.src = url;
-      return;
-    }
-    const missing = document.createElement('p');
-    missing.className = 'picture__missing';
-    missing.textContent = 'This image isn’t in this browser. Importing a backup that has it brings it back.';
-    dom.style.width = '';
-    dom.replaceChildren(missing);
-  });
 
   // Without this the browser starts dragging the whole picture.
   handle.addEventListener('mousedown', (e) => e.preventDefault());
@@ -136,7 +110,12 @@ export function pictureView(
     if (e.button !== 0) return;
     e.preventDefault();
     const from = { x: e.clientX, width: dom.offsetWidth };
-    const available = dom.parentElement!.clientWidth;
+    // What percentages are of: the block it's in, past any link around it.
+    let block = dom.parentElement!;
+    while (getComputedStyle(block).display === 'inline') block = block.parentElement!;
+    // Without the padding: in a note that is the wide margins beside the text.
+    const { paddingLeft, paddingRight } = getComputedStyle(block);
+    const available = block.clientWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
     let next = width;
     const move = (m: PointerEvent) => {
       const percent = ((from.width + m.clientX - from.x) / available) * 100;
@@ -159,10 +138,53 @@ export function pictureView(
 
   return {
     dom,
+    img,
+    handle,
+    /** Shows a size that was set elsewhere, as in the toolbar. */
+    setWidth(next: number | null) {
+      width = next;
+      show(width);
+    },
+  };
+}
+
+/** Shows the stored image that a node's `id` names, with an edge to drag. */
+export function pictureView(
+  { node, getPos, editor }: Parameters<NodeViewRenderer>[0],
+  { images, alt, onOpen }: PictureViewOptions,
+): ReturnType<NodeViewRenderer> {
+  const { dom, img, handle, setWidth } = resizable('div', { node, getPos, editor });
+  img.alt = alt;
+  if (node.attrs.naturalWidth) img.width = node.attrs.naturalWidth;
+  if (node.attrs.naturalHeight) img.height = node.attrs.naturalHeight;
+  if (onOpen) {
+    img.title = 'Click to edit';
+    img.addEventListener('click', () => {
+      const pos = getPos();
+      if (pos !== undefined && img.src) onOpen(pos);
+    });
+  }
+  let url = '';
+  let closed = false;
+  void images.get(node.attrs.id).then((blob) => {
+    if (closed) return;
+    if (blob) {
+      url = URL.createObjectURL(blob);
+      img.src = url;
+      return;
+    }
+    const missing = document.createElement('p');
+    missing.className = 'picture__missing';
+    missing.textContent = 'This image isn’t in this browser. Importing a backup that has it brings it back.';
+    dom.style.width = '';
+    dom.replaceChildren(missing);
+  });
+
+  return {
+    dom,
     update(next) {
       if (next.type !== node.type || next.attrs.id !== node.attrs.id) return false;
-      width = next.attrs.width;
-      if (img.isConnected) show(width);
+      if (img.isConnected) setWidth(next.attrs.width);
       return true;
     },
     stopEvent: (e) => e.target === handle,
@@ -292,5 +314,5 @@ export const PictureFiles = Extension.create<{ onFiles: (files: File[], pos: num
 export function selectedPicture(editor: Editor): { pos: number; width: number | null } | null {
   const { selection } = editor.state;
   if (!(selection instanceof NodeSelection) || !isPicture(selection.node)) return null;
-  return { pos: selection.from, width: selection.node.attrs.width };
+  return { pos: selection.from, width: selection.node.attrs[sizeOf(selection.node)] };
 }

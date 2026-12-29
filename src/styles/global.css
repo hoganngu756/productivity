@@ -2921,6 +2921,17 @@ textarea {
   border-radius: 6px;
 }
 
+/* On another website: part of a line of text. */
+.rich-text .picture--inline {
+  display: inline-block;
+  margin: 0;
+}
+
+/* Leaves room to click a small one, such as a badge. */
+.rich-text .picture--inline .picture__handle {
+  max-width: 50%;
+}
+
 /* Resized: the picture sets the width and the image fills it. */
 .rich-text .picture[style*='width'] img {
   width: 100%;
@@ -2955,7 +2966,7 @@ textarea {
   opacity: 1;
 }
 
-.rich-text .picture img[title] {
+.rich-text .picture:not(.picture--inline) img[title] {
   cursor: pointer;
   filter: var(--drawing-filter);
 }
