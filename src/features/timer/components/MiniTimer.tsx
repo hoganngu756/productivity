@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { storage } from '../../../lib/storage';
+import { useMedia } from '../../../lib/useMedia';
 import { PHASE_LABELS, type Phase } from '../logic/phases';
 import { formatClock } from '../logic/title';
 
@@ -31,9 +32,11 @@ interface Props {
   onHide: () => void;
 }
 
-/** The timer in a small window over the other views. Drag it out of the way of what you're doing. */
+/** The timer in a small window over the other views. Drag it out of the way of what you're doing.
+    On a phone it's a strip along the bottom, which the page leaves room for. */
 export function MiniTimer({ phase, running, remainingMs, onToggle, onHide }: Props) {
   const [place, setPlace] = useState(START);
+  const strip = useMedia('(max-width: 640px)');
   useEffect(() => {
     void storage.get<unknown>(KEY).then((stored) => {
       if (isPlace(stored)) setPlace(stored);
@@ -48,7 +51,7 @@ export function MiniTimer({ phase, running, remainingMs, onToggle, onHide }: Pro
 
   const onPointerDown = (down: PointerEvent<HTMLElement>) => {
     dragged.current = false;
-    if (down.button !== 0 || (down.target as Element).closest('button')) return;
+    if (strip || down.button !== 0 || (down.target as Element).closest('button')) return;
     const from = down.currentTarget.getBoundingClientRect();
     let to: Place | null = null;
     const move = (e: globalThis.PointerEvent) => {

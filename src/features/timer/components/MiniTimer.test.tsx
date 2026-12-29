@@ -27,6 +27,7 @@ describe('the small timer', () => {
     cleanup();
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('shows in the other views during a session, and not before one', async () => {
@@ -122,6 +123,19 @@ describe('the small timer', () => {
     visit('other');
     await settle();
     expect(at()).toEqual(['792px', '8px']);
+  });
+
+  it('stays in its strip in a window as narrow as a phone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('640px'), addEventListener() {}, removeEventListener() {} }));
+    const { visit } = await setup();
+    press('Start');
+    visit('other');
+    await settle();
+    fireEvent.pointerDown(mini()!, { button: 0, clientX: 200, clientY: 700 });
+    fireEvent.pointerMove(document.body, { clientX: 100, clientY: 300 });
+    fireEvent.pointerUp(document.body, { clientX: 100, clientY: 300 });
+    expect(localStorage.getItem('productivity:timer.place')).toBeNull();
+    expect(mini()!.style.getPropertyValue('--right')).toBe('16px');
   });
 
   it('leaves the cursor in your note when you press on it', async () => {

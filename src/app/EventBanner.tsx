@@ -12,7 +12,7 @@ interface Dismissed {
   ids: string[];
 }
 
-/** Under the header, in every view, when an event is today or tomorrow. */
+/** A line under the header when an event is today or tomorrow. The board and the calendar show it themselves. */
 export function EventBanner({ events }: { events: CalendarEvent[] }) {
   const now = Math.max(useNow(), Date.now());
   const today = dayStamp(now);
@@ -33,25 +33,25 @@ export function EventBanner({ events }: { events: CalendarEvent[] }) {
   if (!next) return null;
   const time = startLabel(next);
   return (
-    <section className="backup-banner" aria-label="Next event">
+    <section className="event-line" aria-label="Next event">
       <p>
         {next.day === today ? 'Today' : 'Tomorrow'}
-        {time && `, ${time}`}: <strong>{eventName(next)}</strong>
+        {time && `, ${time}`}: <a href={eventHref(next)}>{eventName(next)}</a>
         {more.length > 0 && `, and ${more.length} more`}
       </p>
-      <a className="link-button" href={eventHref(next)}>
-        View
-      </a>
       <button
         type="button"
-        className="link-button"
+        aria-label="Dismiss"
+        title="Dismiss for today"
         onClick={() => {
           const all = { day: today, ids: [...gone, ...soon.map((e) => e.id)] };
           setDismissed(all);
           void storage.set(KEY, all);
         }}
       >
-        Dismiss
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
       </button>
     </section>
   );

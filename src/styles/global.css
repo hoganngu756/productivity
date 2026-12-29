@@ -30,8 +30,14 @@ textarea {
 
 /* ---------- App shell ---------- */
 
+:root {
+  /* How much of the bottom of the window the small timer takes, on a phone. */
+  --dock: 0px;
+}
+
 .app {
   min-height: 100vh;
+  padding-bottom: var(--dock);
   display: flex;
   flex-direction: column;
 }
@@ -387,6 +393,36 @@ textarea {
   stroke-linejoin: round;
 }
 
+/* No room to move it out of the way: a strip along the bottom, and the page ends above it. */
+@media (max-width: 640px) {
+  :root:has(.mini-timer) {
+    --dock: 56px;
+    scroll-padding-bottom: calc(var(--dock) + 8px);
+  }
+
+  .mini-timer {
+    --width: 100%;
+    --height: var(--dock);
+    right: 0;
+    bottom: 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    cursor: auto;
+    touch-action: auto;
+  }
+
+  .mini-timer__open {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .mini-timer__button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 /* ---------- Timer ---------- */
 
 .timer {
@@ -643,6 +679,68 @@ textarea {
   color: var(--text);
 }
 
+/* The next event: one quiet line, centered under the views. */
+.event-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin: -4px auto 8px;
+  padding: 0 16px;
+  font-size: 0.875rem;
+}
+
+/* These show it already. */
+.app[data-view='todo']:has(.todos:is([data-view='board'], [data-view='calendar'])) .event-line {
+  display: none;
+}
+
+.event-line p {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  white-space: pre;
+}
+
+/* A long name gives way to the rest. */
+.event-line a {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  text-underline-offset: 3px;
+}
+
+.event-line button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.event-line button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.event-line svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
 .dialog.auto-backup {
   width: min(520px, calc(100vw - 32px));
 }
@@ -896,7 +994,7 @@ textarea {
   --surface: var(--popup);
   position: fixed;
   z-index: 20;
-  bottom: 16px;
+  bottom: calc(16px + var(--dock));
   left: 50%;
   translate: -50%;
   display: flex;
@@ -917,12 +1015,12 @@ textarea {
 
 /* Above the view's own messages. */
 .notice.session-end {
-  bottom: 72px;
+  bottom: calc(72px + var(--dock));
 }
 
 /* Above the warning that nothing is saved. */
 .page__alert ~ .notice {
-  bottom: 132px;
+  bottom: calc(132px + var(--dock));
 }
 
 .notice p {
@@ -941,7 +1039,7 @@ textarea {
 .page__alert {
   position: fixed;
   z-index: 9;
-  bottom: 16px;
+  bottom: calc(16px + var(--dock));
   left: 50%;
   translate: -50%;
   width: min(600px, 100% - 32px);
@@ -3362,6 +3460,48 @@ textarea {
     opacity 0.25s ease-in;
 }
 
+/* An event, as solid as on the calendar. */
+.event-note {
+  gap: 6px;
+  padding: 14px;
+  background: linear-gradient(rgb(255 255 255 / 0.08), transparent 40%) var(--event);
+  color: var(--on-event);
+  overflow-wrap: anywhere;
+}
+
+.event-note p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.event-note .event-note__time {
+  font-weight: 600;
+}
+
+/* The mouse goes through it, so that the note is dragged by its title too. */
+.event-note button {
+  pointer-events: none;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.event-note :is(a, button):focus-visible {
+  outline-color: currentColor;
+}
+
+.event-note a {
+  width: fit-content;
+  margin-top: auto;
+  color: inherit;
+  font-size: 0.85rem;
+}
+
 .note-card__foot {
   display: flex;
   align-items: center;
@@ -3852,6 +3992,8 @@ button.task-due:hover {
 
 .cal__grid {
   width: 100%;
+  /* Down to the end of the window. Emptier weeks give way to fuller ones. */
+  height: calc(100vh - 206px);
   table-layout: fixed;
   border: 1px solid var(--border);
   border-spacing: 0;
@@ -3868,7 +4010,8 @@ button.task-due:hover {
 }
 
 .cal__grid td {
-  height: 112px;
+  /* At least. */
+  height: 76px;
   padding: 4px;
   border-top: 1px solid var(--border);
   vertical-align: top;
@@ -4046,8 +4189,8 @@ button.task-due:hover {
 /* Events are solid, tasks look like their sticky notes. */
 .cal-event {
   border-radius: 6px;
-  background: var(--link);
-  color: var(--surface);
+  background: var(--event);
+  color: var(--on-event);
   cursor: grab;
 }
 
@@ -4258,6 +4401,10 @@ button.task-due:hover {
 
 /* Only dots fit in a day; the tasks of the one you pick are below. */
 @media (max-width: 640px) {
+  .cal__grid {
+    height: auto;
+  }
+
   .cal__grid th {
     padding: 8px 0;
     text-align: center;

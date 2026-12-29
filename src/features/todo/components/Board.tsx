@@ -1,7 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useMedia } from '../../../lib/useMedia';
+import type { CalendarEvent } from '../../events';
 import type { NotePlace } from '../hooks/useTodos';
+import type { NoteProps } from '../hooks/useNoteDrag';
 import { NOTE, freeSpot, squeezed, tidy, type Spot, type Todo } from '../logic/todo';
+import { EventNote } from './EventNote';
 import { StickyNote } from './StickyNote';
 import type { TaskProps } from './TaskParts';
 
@@ -18,6 +21,8 @@ export interface BoardHandle {
 
 interface Props {
   todos: Todo[];
+  events: CalendarEvent[];
+  today: string;
   taskProps: (todo: Todo) => TaskProps;
   handle: React.MutableRefObject<BoardHandle | null>;
   /** How wide the board was when the notes were last put in their places. Null until known. */
@@ -28,13 +33,15 @@ interface Props {
   onAdd: (at: Pick<Todo, 'x' | 'y'>) => void;
   onPlace: (places: NotePlace[]) => void;
   onRaise: (id: string, at?: Pick<Todo, 'x' | 'y'>) => void;
+  onOpenEvent: (event: CalendarEvent) => void;
 }
 
 /**
  * Sticky notes, each where you put it. In a narrower window than that was in, they go in rows if they would cover
  * each other. That is only for show, until you move one: then what you see becomes the layout.
  */
-export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, onAdd, onPlace, onRaise }: Props) {
+export function Board({ todos, events, today, taskProps, handle, arranged, onArrange, onRefit, onAdd, onPlace, onRaise, onOpenEvent }: Props) {
+  const items: (NotePlace & Pick<Todo, 'z'>)[] = [...events, ...todos];
   const root = useRef<HTMLUListElement>(null);
   const narrow = useMedia('(max-width: 640px)');
   const [width, setWidth] = useState(WIDTH);
@@ -43,7 +50,7 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
   const share = ({ left, top }: Spot, of = width) => ({ x: Math.min(1, left / Math.max(1, of - NOTE.width)), y: top });
   /** Where the notes are while they're in rows for a narrow window. */
   const [fitted, setFitted] = useState<Record<string, Spot> | null>(null);
-  const homeOf = ({ id, x, y }: Todo): Spot => fitted?.[id] ?? { left: (x ?? 0) * reach, top: y ?? 0 };
+  const homeOf = ({ id, x, y }: NotePlace): Spot => fitted?.[id] ?? { left: (x ?? 0) * reach, top: y ?? 0 };
 
   const heightOf = (id: string) => {
     const el = ([...root.current!.children] as HTMLElement[]).find((child) => child.dataset.id === id);
@@ -51,7 +58,7 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
   };
   /** The notes that have a place, in pixels, on a board of this width. */
   const placed = (of = width) =>
-    todos.flatMap(({ id, x, y }) => {
+    items.flatMap(({ id, x, y }) => {
       if (x === null || y === null) return [];
       return [{ id, left: x * Math.max(1, of - NOTE.width), top: y, height: heightOf(id) }];
     });
@@ -81,8 +88,8 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
     const notes = rows ?? own;
     // Room under the lowest note, to drag another one there.
     setBottom(Math.max(0, ...notes.map((n) => n.top + n.height)) + 120);
-    // Tasks from the list, or an older version.
-    const lost = todos.filter((t) => t.x === null || t.y === null);
+    // Tasks from the list, or an older version, and events from the calendar.
+    const lost = items.filter((t) => t.x === null || t.y === null);
     if (lost.length === 0) return;
     // They get a place in your layout, also while something else shows.
     const [taken, of] = rows ? [before, arranged!] : [own, width];
@@ -122,6 +129,15 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
   };
 
   const height = Math.max(MIN_HEIGHT, bottom);
+  const noteProps = (item: NotePlace): NoteProps => ({
+    size: narrow ? null : { width, height: Math.max(height, root.current?.clientHeight ?? 0) },
+    home: homeOf(item),
+    onMove: (spot) => {
+      settle();
+      onRaise(item.id, share(spot));
+    },
+    onRaise: () => onRaise(item.id),
+  });
   return (
     <ul
       ref={root}
@@ -138,18 +154,11 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
         onAdd(share({ left, top: Math.max(0, e.clientY - box.top - 24) }));
       }}
     >
+      {events.map((event) => (
+        <EventNote key={event.id} event={event} today={today} {...noteProps(event)} onOpen={() => onOpenEvent(event)} />
+      ))}
       {todos.map((todo) => (
-        <StickyNote
-          key={todo.id}
-          {...taskProps(todo)}
-          size={narrow ? null : { width, height: Math.max(height, root.current?.clientHeight ?? 0) }}
-          home={homeOf(todo)}
-          onMove={(spot) => {
-            settle();
-            onRaise(todo.id, share(spot));
-          }}
-          onRaise={() => onRaise(todo.id)}
-        />
+        <StickyNote key={todo.id} {...taskProps(todo)} {...noteProps(todo)} />
       ))}
     </ul>
   );

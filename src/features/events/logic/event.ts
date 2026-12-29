@@ -21,6 +21,10 @@ export interface CalendarEvent extends Deletable {
   /** The notes without formatting, and with it. */
   notes: string;
   notesDoc: RichDoc | null;
+  /** Its place on the board, as that of a task. */
+  x: number | null;
+  y: number | null;
+  z: number;
   /** Epoch ms. */
   createdAt: number;
   updatedAt: number;
@@ -36,6 +40,9 @@ export const createEvent = (fields: Partial<EventFields> & { day: string }, now 
   place: '',
   notes: '',
   notesDoc: null,
+  x: null,
+  y: null,
+  z: 0,
   deletedAt: null,
   createdAt: now,
   updatedAt: now,
@@ -105,6 +112,8 @@ export const sanitizeEvents = (raw: unknown): CalendarEvent[] =>
     .map((v) => {
       const start = time(v.start);
       const end = start && time(v.end);
+      const [x, y] = [number(v.x, null), number(v.y, null)];
+      const placed = x !== null && y !== null;
       return {
         id: v.id,
         title: text(v.title),
@@ -114,6 +123,9 @@ export const sanitizeEvents = (raw: unknown): CalendarEvent[] =>
         place: text(v.place),
         notes: text(v.notes),
         notesDoc: sanitizeDoc(v.notesDoc),
+        x: placed ? Math.min(1, Math.max(0, x)) : null,
+        y: placed ? Math.max(0, y) : null,
+        z: number(v.z, 0),
         deletedAt: number(v.deletedAt, null),
         createdAt: number(v.createdAt, 0),
         updatedAt: number(v.updatedAt, 0),

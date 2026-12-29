@@ -41,6 +41,7 @@ export function useTodos({ initial, store }: TodoData) {
       reopen: (id: string) => change((todos) => reopenTodo(todos, id)),
       /** Puts several notes somewhere else on the board. */
       place(places: readonly NotePlace[]) {
+        if (places.length === 0) return;
         const byId = new Map(places.map(({ id, x, y }) => [id, { x, y }]));
         change((todos) => todos.map((t) => (byId.has(t.id) ? withEdit(t, byId.get(t.id)!) : t)));
       },

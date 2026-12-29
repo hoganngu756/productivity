@@ -10,6 +10,8 @@ export interface EventData {
   store: ListStore<CalendarEvent>;
 }
 
+type BoardPlace = Pick<CalendarEvent, 'id'> & Partial<Pick<CalendarEvent, 'x' | 'y' | 'z'>>;
+
 /** The events, kept in storage and in step with other tabs. */
 export function useEvents({ initial, store }: EventData) {
   const { items, latest: latestAll, change, saveFailed, retrySave } = useSyncedList(initial, store);
@@ -24,6 +26,11 @@ export function useEvents({ initial, store }: EventData) {
         return event;
       },
       update: (id: string, patch: Partial<EventFields>) => edit(id, patch),
+      /** Puts some somewhere else on the board. */
+      place(places: readonly BoardPlace[]) {
+        const byId = new Map(places.map((place) => [place.id, place]));
+        if (byId.size > 0) change((events) => events.map((e) => (byId.has(e.id) ? withEdit(e, byId.get(e.id)!) : e)));
+      },
       remove: (id: string) => edit(id, { deletedAt: Date.now() }),
       restore: (id: string) => edit(id, { deletedAt: null }),
       /** Erases everything that was deleted. */

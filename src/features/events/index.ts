@@ -14,6 +14,7 @@ export {
   eventName,
   eventsOn,
   isOver,
+  placeLink,
   sanitizeEvents,
   startLabel,
   upcoming,
