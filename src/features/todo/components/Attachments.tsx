@@ -102,7 +102,7 @@ export function Pin({ holds, string }: PinProps) {
         drew.current = true;
         setDrawing(true);
         mouse.current = { clientX: e.clientX, clientY: e.clientY };
-        track(e.clientY);
+        track({ x: e.clientX, y: e.clientY });
         string.onDraw(e);
       }}
       onPointerUp={end}

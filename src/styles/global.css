@@ -4167,20 +4167,57 @@ textarea {
   position: relative;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--border);
+  /* A line that takes up no room, so that the board is as wide in itself as its frame. */
+  box-shadow: inset 0 0 0 1px var(--border);
   border-radius: 14px;
   background: radial-gradient(circle, var(--border) 1px, transparent 1.5px) 0 0 / 24px 24px var(--board);
   list-style: none;
 }
 
-/* Shown smaller. It has the same width in itself, so the notes keep their places, and fills the window downwards. */
+/* Shown smaller. The notes keep their places, and there is more room to the right and further down. */
 .board[data-zoomed] {
   --full: max(var(--height), calc(var(--fill) / var(--zoom)));
   height: var(--full);
   box-sizing: border-box;
   /* What it doesn't take up on screen. */
   margin-bottom: calc(var(--full) * (var(--zoom) - 1));
-  transform-origin: top center;
+  transform-origin: 0 0;
+}
+
+/* With notes past the right edge of the window, the page scrolls sideways. The parts around the board are then as wide
+   as it is, which is what lets everything above it stay in view. Board.tsx measures --window and --wide. */
+html:has(.app[data-view='todo'] .board[data-wide]) {
+  /* Scrolling back to the left isn't going back a page. */
+  overscroll-behavior-x: none;
+}
+
+.app[data-view='todo']:has(.board[data-wide]) {
+  --page: min(var(--window), 1600px);
+  --side: calc((var(--window) - var(--page)) / 2 + 16px);
+  width: var(--wide);
+
+  .app__top {
+    position: sticky;
+    z-index: 3;
+    left: 0;
+    width: var(--window);
+  }
+
+  .app__main {
+    max-width: none;
+    margin: 0;
+    padding-left: var(--side);
+  }
+
+  .todos > :is(.page-head, .event-row, .board-frame) {
+    width: calc(var(--page) - 32px);
+  }
+
+  .todos > :is(.page-head, .event-row) {
+    position: sticky;
+    z-index: 2;
+    left: var(--side);
+  }
 }
 
 /* As large as anywhere else. */
@@ -4280,6 +4317,8 @@ textarea {
   box-shadow: var(--note-shadow);
   rotate: var(--tilt);
   cursor: grab;
+  /* Not right against the edge, when the page scrolls sideways to it. */
+  scroll-margin-inline: 24px;
   touch-action: none;
   user-select: none;
   transition:

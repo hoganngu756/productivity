@@ -17,7 +17,7 @@ const tilt = (id: string) => ([...id].reduce((sum, c) => (sum * 31 + c.charCodeA
 
 export interface NoteProps {
   /** The board, in pixels. Null where notes just follow each other, on phones. */
-  size: { width: number; height: number } | null;
+  size: { width: number; height: number; /** How far to the right a note can go: past the edge, which makes the board wider. */ reach: number } | null;
   /** How large the board is shown: 0.5 is half as large. Everything here is in pixels of the board itself. */
   zoom: number;
   /** Its own width, in pixels. */
@@ -63,9 +63,8 @@ export function useNoteDrag({ id, z, size, zoom, width, home, onMove, onFollow, 
     onFollow(spot && { ...spot, width });
   };
 
-  const reach = size ? Math.max(0, size.width - width) : 0;
   const within = ({ left, top }: Spot): Spot => ({
-    left: Math.min(reach, Math.max(0, left)),
+    left: Math.min(size!.reach, Math.max(0, left)),
     top: Math.min(Math.max(0, size!.height - 60), Math.max(0, top)),
   });
 
@@ -105,7 +104,7 @@ export function useNoteDrag({ id, z, size, zoom, width, home, onMove, onFollow, 
     if (!(e.buttons & 1)) return drop();
     if (!size) return;
     mouse.current = mouseOf(e);
-    track(e.clientY);
+    track({ x: e.clientX, y: e.clientY });
     follow();
   };
   const onPointerUp = (e: PointerEvent<HTMLElement>) => {
@@ -120,12 +119,14 @@ export function useNoteDrag({ id, z, size, zoom, width, home, onMove, onFollow, 
     if (!arrow || !size || (e.target as HTMLElement).closest('textarea, [role="menu"]')) return;
     e.preventDefault();
     onMove(within({ left: home.left + arrow[0] * STEP, top: home.top + arrow[1] * STEP }));
+    const note = e.currentTarget as HTMLElement;
+    requestAnimationFrame(() => note.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }));
   };
 
   const at = drag ?? home;
   return {
     'data-dragging': drag !== null || undefined,
-    style: { ...(size && { left: Math.min(reach, at.left), top: at.top, width, zIndex: z }), '--tilt': `${tilt(id)}deg` } as object,
+    style: { ...(size && { left: at.left, top: at.top, width, zIndex: z }), '--tilt': `${tilt(id)}deg` } as object,
     onPointerDown,
     onPointerMove,
     onPointerUp,

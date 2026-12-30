@@ -50,31 +50,34 @@ export function ResizeHandle({ handle, name, zoom, size, widths, heights, onSizi
     // The note would be dragged along.
     e.stopPropagation();
     if (e.button !== 0 || e.ctrlKey) return;
-    start.current = { x: e.clientX, y: e.clientY + window.scrollY, size, high: highOf(e.currentTarget), next: size };
+    start.current = { x: e.clientX + window.scrollX, y: e.clientY + window.scrollY, size, high: highOf(e.currentTarget), next: size };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   /** Puts the corner under the mouse. The page may have scrolled under that. */
   const follow = () => {
     const from = start.current;
     if (!from) return;
-    const [dx, dy] = [mouse.current.x - from.x, mouse.current.y + window.scrollY - from.y];
+    const [dx, dy] = [mouse.current.x + window.scrollX - from.x, mouse.current.y + window.scrollY - from.y];
     const { height } = from.size;
     from.next = {
       width: within(from.size.width + dx / zoom, widths),
       height: height === null || Math.abs(dy) < SLACK ? height : within(from.high + dy / zoom, heights),
     };
     onSizing(from.next);
+    // Until it's as large or as small as it can be.
+    const { width: wide, height: high } = from.next;
+    track({
+      x: wide > widths.min && wide < widths.max ? mouse.current.x : null,
+      y: high !== null && high > heights.min && high < heights.max ? mouse.current.y : null,
+    });
   };
-  // Only for the height, until that is at its limit.
-  const { height } = size;
-  const track = useDragScroll(dragging && height !== null && height > heights.min && height < heights.max, follow);
+  const track = useDragScroll(dragging, follow);
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
     if (!start.current) return;
     // Released where the page didn't hear of it.
     if (!(e.buttons & 1)) return stop(true);
     mouse.current = { x: e.clientX, y: e.clientY };
     setDragging(true);
-    track(e.clientY);
     follow();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {

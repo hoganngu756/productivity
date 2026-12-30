@@ -34,7 +34,8 @@ export function startScrollMemory() {
 
   const settle = () => {
     if (target === null) return;
-    window.scrollTo(0, target);
+    // How far to the side is up to the page itself.
+    window.scrollTo(window.scrollX, target);
     if (Math.abs(window.scrollY - target) <= 1 || performance.now() > deadline) target = null;
     else frame = requestAnimationFrame(settle);
   };

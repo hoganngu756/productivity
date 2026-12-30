@@ -279,9 +279,10 @@ it('makes the whole note wider when the image is on a note', async () => {
   expect((await saved())[0].width).toBe(214);
 });
 
-it('stays on the board when an image at its right edge grows', async () => {
+it('makes the board wider when an image at its right edge grows', async () => {
   await start([{ id: 'a', title: 'shot', files: [IMAGE], x: 1, width: 400 }]);
-  expect(handle().closest('li')!.style.left).toBe('600px');
+  expect(handle().closest('li')!.style.left).toBe('810px');
+  expect(screen.getByRole('list', { name: 'Board' }).style.width).toBe('1330px');
 });
 
 it('has nothing to resize on a file without a picture', async () => {

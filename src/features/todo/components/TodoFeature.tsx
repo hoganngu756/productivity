@@ -133,9 +133,17 @@ export function TodoFeature({ data: source, events: eventSource, googleEvents = 
     const board = changes.find((c) => c.list === 'boards' && isBack(c) && !(c.before && isLive(c.before)));
     if (board) return pickBoard(board.id);
     const task = changes.find((c) => c.list === 'todos' && isBack(c) && !isBlank(c.after as Todo));
-    if (!task || showsAll) return;
-    const { id } = homeOf(task.after as Todo, source.latestBoards());
-    if (id !== here.id) pickBoard(id);
+    if (!task) return;
+    if (!showsAll) {
+      const { id } = homeOf(task.after as Todo, source.latestBoards());
+      if (id !== here.id) pickBoard(id);
+    }
+    // With several, such as after tidying up, you see what happened.
+    if (changes.filter((c) => c.list === 'todos').length > 1) return;
+    requestAnimationFrame(() => {
+      const el = [...(root.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === task.id);
+      el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    });
   };
   /** Says what the last action did, with a way to undo that. */
   const sayDone = (text: string, also?: Step['also']) => {
@@ -731,6 +739,7 @@ export function TodoFeature({ data: source, events: eventSource, googleEvents = 
           <Board
             // Each has its own layout.
             key={here.id}
+            id={here.id}
             todos={open}
             taskProps={taskProps}
             zoom={zoom}

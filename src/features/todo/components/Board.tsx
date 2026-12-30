@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useMedia } from '../../../lib/useMedia';
 import type { NotePlace } from '../hooks/useTodos';
 import type { NoteProps } from '../hooks/useNoteDrag';
-import { NOTE, freeSpot, noteWidth, squeezed, tidy, type Spot, type Todo } from '../logic/todo';
+import { useSideways } from '../hooks/useSideways';
+import { MAX_X, NOTE, freeSpot, noteWidth, squeezed, tidy, type Spot, type Todo } from '../logic/todo';
 import { StickyNote } from './StickyNote';
 import { Strings, type StringsHandle } from './Strings';
 import type { TaskProps } from './TaskParts';
@@ -10,6 +11,10 @@ import type { TaskProps } from './TaskParts';
 /** Where nothing has a size, as in tests. */
 const WIDTH = 1000;
 const MIN_HEIGHT = 480;
+/** To the right of the last note, when that is past the edge. */
+const ROOM = 120;
+/** The board grows by this much at a time while you drag something to the right. */
+const GROWTH = 240;
 
 export interface BoardHandle {
   /** Room for a new note. */
@@ -21,6 +26,8 @@ export interface BoardHandle {
 }
 
 interface Props {
+  /** Which one it is. */
+  id: string;
   todos: Todo[];
   taskProps: (todo: Todo) => TaskProps;
   /** How large it is shown. Smaller shows more of it, and changes nothing about where the notes are. */
@@ -45,19 +52,25 @@ interface Props {
  * Sticky notes, each where you put it. In a narrower window than that was in, they go in rows if they would cover
  * each other. That is only for show, until you move one: then what you see becomes the layout.
  */
-export function Board({ todos, taskProps, zoom: wanted, handle, arranged, onArrange, onRefit, onAdd, onPlace, links, onConnect, onDisconnect, onRaise }: Props) {
+export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arranged, onArrange, onRefit, onAdd, onPlace, links, onConnect, onDisconnect, onRaise }: Props) {
   const root = useRef<HTMLUListElement>(null);
   const narrow = useMedia('(max-width: 640px)');
   // There, the notes just follow each other.
   const zoom = narrow ? 1 : wanted;
   const [width, setWidth] = useState(WIDTH);
+  /** False while another view is showing. */
+  const [inView, setInView] = useState(false);
   const [bottom, setBottom] = useState(0);
-  const reach = Math.max(1, width - NOTE.width);
-  const share = ({ left, top }: Spot, of = width) => ({ x: Math.min(2, left / Math.max(1, of - NOTE.width)), y: top });
+  const reach = MAX_X * Math.max(1, width - NOTE.width);
+  const share = ({ left, top }: Spot, of = width) => ({ x: Math.min(MAX_X, left / Math.max(1, of - NOTE.width)), y: top });
   /** Where the notes are while they're in rows for a narrow window. */
   const [fitted, setFitted] = useState<Record<string, Spot> | null>(null);
-  /** One that is wider than usual could stick out. */
-  const leftOf = (x: number, own: number, of = width) => Math.min(x * Math.max(1, of - NOTE.width), Math.max(0, of - own));
+  const pixels = (x: number, of: number) => x * Math.max(1, of - NOTE.width);
+  /** One that is wider than usual could stick out in a narrower window. It doesn't, unless you put it that far. */
+  const leftOf = (x: number, own: number, of = width) => {
+    const before = arranged ?? of;
+    return pixels(x, before) + own > before + 1 ? pixels(x, of) : Math.min(pixels(x, of), Math.max(0, of - own));
+  };
   const homeOf = (todo: Todo): Spot => fitted?.[todo.id] ?? { left: leftOf(todo.x ?? 0, noteWidth(todo, width)), top: todo.y ?? 0 };
 
   const heightOf = (id: string) => {
@@ -76,17 +89,26 @@ export function Board({ todos, taskProps, zoom: wanted, handle, arranged, onArra
   const shown = () => placed().map((note) => ({ ...note, ...fitted?.[note.id] }));
 
   useLayoutEffect(() => {
-    const el = root.current!;
-    const measure = () => el.clientWidth > 0 && setWidth(el.clientWidth);
+    const el = root.current!.parentElement!;
+    const page = document.documentElement;
+    const measure = () => {
+      page.style.setProperty('--window', `${page.clientWidth}px`);
+      setInView(el.clientWidth > 0);
+      if (el.clientWidth > 0) setWidth(el.clientWidth);
+    };
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    observer?.observe(page);
+    return () => {
+      observer?.disconnect();
+      page.style.removeProperty('--window');
+      page.style.removeProperty('--wide');
+    };
   }, []);
 
   useLayoutEffect(() => {
-    const measured = root.current!.clientWidth;
+    const measured = root.current!.parentElement!.clientWidth;
     // On the first time here, the width isn't known yet; this runs again when it is.
     if (narrow || (measured || width) !== width) return;
     const own = placed();
@@ -125,8 +147,11 @@ export function Board({ todos, taskProps, zoom: wanted, handle, arranged, onArra
     free: () => {
       if (narrow) return { x: null, y: null };
       if (fitted) return share(freeSpot(placed(arranged!), arranged!), arranged!);
-      onArrange(width);
-      return share(freeSpot(placed(), width));
+      settle();
+      // In the part of it that you see.
+      const from = window.scrollX / zoom;
+      const spot = freeSpot(placed().map((note) => ({ ...note, left: note.left - from })), width);
+      return share({ left: spot.left + from, top: spot.top });
     },
     tidied: () => {
       onArrange(width);
@@ -136,8 +161,11 @@ export function Board({ todos, taskProps, zoom: wanted, handle, arranged, onArra
   };
   /** Before something is put in a place by hand. */
   const settle = () => {
-    if (fitted) onRefit(shown().map((note) => ({ id: note.id, ...share(note) })), width);
-    else onArrange(width);
+    if (fitted) return onRefit(shown().map((note) => ({ id: note.id, ...share(note) })), width);
+    // They stay where you see them, now that this is the width that counts.
+    const kept = placed().filter(({ id, left }) => Math.abs(left - pixels(todos.find((t) => t.id === id)!.x!, width)) > 1);
+    if (arranged !== null && arranged !== width) onPlace(kept.map((note) => ({ id: note.id, ...share(note) })));
+    onArrange(width);
   };
 
   const strings = useRef<StringsHandle | null>(null);
@@ -176,8 +204,22 @@ export function Board({ todos, taskProps, zoom: wanted, handle, arranged, onArra
     return share({ left: Math.min(reach, Math.max(0, (clientX - box.left) / zoom - dx)), top: Math.max(0, (clientY - box.top) / zoom - dy) });
   };
   const height = Math.max(MIN_HEIGHT, bottom);
+
+  /** How far to the right something is that is being dragged or resized. */
+  const [pulled, setPulled] = useState(0);
+  // Zoomed out, there is more of it in the window.
+  const inWindow = Math.round(width / zoom);
+  const right = Math.max(pulled, ...todos.map((t) => (t.x === null && !fitted?.[t.id] ? 0 : homeOf(t).left + noteWidth(t, width))));
+  const full = right > inWindow + 1 ? Math.ceil(right + ROOM) : inWindow;
+  const wide = !narrow && full > inWindow;
+  // The parts of the page around the board have to be as wide too, for the header to stay in view: see global.css.
+  useLayoutEffect(() => {
+    const frame = root.current!.parentElement!.getBoundingClientRect();
+    document.documentElement.style.setProperty('--wide', `${Math.ceil(frame.left + window.scrollX + full * zoom + 16)}px`);
+  }, [full, zoom, width]);
+  useSideways({ id: boardId, board: root, zoom, ready: inView && !narrow, busy: todos.some((t) => taskProps(t).found) });
   const noteProps = (item: Todo): NoteProps => ({
-    size: narrow ? null : { width, height: Math.max(height, root.current?.clientHeight ?? 0) },
+    size: narrow ? null : { width, height: Math.max(height, root.current?.clientHeight ?? 0), reach },
     zoom,
     width: noteWidth(item, width),
     home: homeOf(item),
@@ -190,7 +232,10 @@ export function Board({ todos, taskProps, zoom: wanted, handle, arranged, onArra
       settle();
       onRaise(item.id, to);
     },
-    onFollow: (at) => strings.current?.follow(item.id, at && pinOf(at)),
+    onFollow: (at) => {
+      strings.current?.follow(item.id, at && pinOf(at));
+      setPulled(at ? Math.ceil((at.left + at.width) / GROWTH) * GROWTH : 0);
+    },
     onDraw: (at) => draw(item.id, at),
     onDrawn: (at) => drawn(item.id, at),
     aimed: aimed === item.id,
@@ -203,7 +248,8 @@ export function Board({ todos, taskProps, zoom: wanted, handle, arranged, onArra
       className="board"
       aria-label="Board"
       data-zoomed={zoom < 1 || undefined}
-      style={narrow ? undefined : zoom < 1 ? ({ scale: String(zoom), '--zoom': zoom, '--height': `${height}px` } as CSSProperties) : { minHeight: height }}
+      data-wide={wide || undefined}
+      style={narrow ? undefined : { width: full, ...(zoom < 1 ? ({ scale: String(zoom), '--zoom': zoom, '--height': `${height}px` } as CSSProperties) : { minHeight: height }) }}
       onDoubleClick={(e) => {
         if (e.target !== e.currentTarget) return;
         // With the mouse where the text starts.

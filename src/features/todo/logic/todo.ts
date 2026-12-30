@@ -43,7 +43,7 @@ export interface Todo extends Deletable {
   width: number | null;
   /** How high it is at least, for one without a picture. Null means the usual size, for its width too. */
   height: number | null;
-  /** From 0, at the left of the board, to 1, where a note of the usual size is at the right, so that it's in view in any window. Null until it has a place. */
+  /** From 0, at the left of the board, to 1, where a note of the usual size is at the right of the window, so that it's in view in any window. More for one further on, which you scroll to. Null until it has a place. */
   x: number | null;
   /** Pixels from the top of the board. */
   y: number | null;
@@ -145,6 +145,8 @@ export function reopenTodo(todos: readonly Todo[], id: string): Todo[] {
 
 /** The size of a note, in pixels; one with a lot of text is higher. CSS has the same. */
 export const NOTE = { width: 190, height: 170 };
+/** How far to the right a note can be: this many times the width of the window. */
+export const MAX_X = 20;
 const GAP = 24;
 /** The least between a new note and the others, which are a little tilted. */
 const SPACE = 16;
@@ -291,8 +293,7 @@ export const sanitizeTodos = (raw: unknown): Todo[] =>
         boardId: typeof v.boardId === 'string' ? v.boardId : FIRST_BOARD.id,
         width: length(v.width),
         height: length(v.height),
-        // Beyond 1 for one that is narrower than usual.
-        x: placed ? Math.min(2, Math.max(0, x)) : null,
+        x: placed ? Math.min(MAX_X, Math.max(0, x)) : null,
         y: placed ? Math.max(0, y) : null,
         z: number(v.z, 0),
         deletedAt: number(v.deletedAt, null),

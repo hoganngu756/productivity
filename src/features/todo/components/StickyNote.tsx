@@ -69,7 +69,7 @@ export function StickyNote({ size, zoom, width, home, onMove, onRaise, onResize,
   const connections = connected.length > 0 && <span className="visually-hidden">Connected to {connected.join(', ')}</span>;
   const onSizing = (to: Size | null) => {
     setSizing(to);
-    onFollow(to && { left: Math.min(home.left, size!.width - to.width), top: home.top, width: to.width });
+    onFollow(to && { ...home, width: to.width });
   };
   const picture = hasPicture(task.todo);
   const height = picture ? null : (sizing?.height ?? noteHeight(task.todo));

@@ -174,38 +174,40 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, googl
 
   return (
     <div className="app" data-view={view}>
-      <header className="app__header">
-        <span className="app__brand">Study Desk</span>
-        <nav className="segmented" aria-label="Views">
-          {VIEWS.filter((v) => v !== 'leetcode' || showsLeetCode || view === v).map((v) => (
-            <a
-              key={v}
-              href={links[v]}
-              className="segmented__option"
-              aria-current={view === v ? 'page' : undefined}
-              aria-label={v === 'timer' && timerStatus?.running ? `Timer (${PHASE_LABELS[timerStatus.phase].toLowerCase()} running)` : undefined}
-              onClick={() => returnTo(links[v])}
-            >
-              {VIEW_LABELS[v]}
-              {v === 'timer' && timerStatus?.running && (
-                <span className="running-mark" data-phase={timerStatus.phase} />
-              )}
-            </a>
-          ))}
-        </nav>
-        <div className="app__tools">
-          <SearchButton topics={noteData.topics} notes={noteData.notes} problems={showsLeetCode ? problemData.problems : NO_PROBLEMS} todos={todoData.todos} boards={todoData.boards} events={allEvents} />
-          <button type="button" className="settings-button" aria-label="App settings" aria-haspopup="dialog" onClick={() => setSettingsAt('general')}>
-            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M10.3 3h3.4l.5 2.6 1.7 1 2.5-.9 1.7 3-2 1.7v2l2 1.7-1.7 3-2.5-.9-1.7 1-.5 2.6h-3.4l-.5-2.6-1.7-1-2.5.9-1.7-3 2-1.7v-2l-2-1.7 1.7-3 2.5.9 1.7-1z" />
-            </svg>
-          </button>
-        </div>
-      </header>
-      {update && <UpdateBanner update={update} />}
-      <BackupBanner auto={auto} state={autoState} reminder={reminder} onExport={exportAll} />
-      <EventBanner events={allEvents} />
+      <div className="app__top">
+        <header className="app__header">
+          <span className="app__brand">Study Desk</span>
+          <nav className="segmented" aria-label="Views">
+            {VIEWS.filter((v) => v !== 'leetcode' || showsLeetCode || view === v).map((v) => (
+              <a
+                key={v}
+                href={links[v]}
+                className="segmented__option"
+                aria-current={view === v ? 'page' : undefined}
+                aria-label={v === 'timer' && timerStatus?.running ? `Timer (${PHASE_LABELS[timerStatus.phase].toLowerCase()} running)` : undefined}
+                onClick={() => returnTo(links[v])}
+              >
+                {VIEW_LABELS[v]}
+                {v === 'timer' && timerStatus?.running && (
+                  <span className="running-mark" data-phase={timerStatus.phase} />
+                )}
+              </a>
+            ))}
+          </nav>
+          <div className="app__tools">
+            <SearchButton topics={noteData.topics} notes={noteData.notes} problems={showsLeetCode ? problemData.problems : NO_PROBLEMS} todos={todoData.todos} boards={todoData.boards} events={allEvents} />
+            <button type="button" className="settings-button" aria-label="App settings" aria-haspopup="dialog" onClick={() => setSettingsAt('general')}>
+              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M10.3 3h3.4l.5 2.6 1.7 1 2.5-.9 1.7 3-2 1.7v2l2 1.7-1.7 3-2.5-.9-1.7 1-.5 2.6h-3.4l-.5-2.6-1.7-1-2.5.9-1.7-3 2-1.7v-2l-2-1.7 1.7-3 2.5.9 1.7-1z" />
+              </svg>
+            </button>
+          </div>
+        </header>
+        {update && <UpdateBanner update={update} />}
+        <BackupBanner auto={auto} state={autoState} reminder={reminder} onExport={exportAll} />
+        <EventBanner events={allEvents} />
+      </div>
       <main className="app__main">
         {/* Views stay mounted when hidden: the timer keeps counting and chiming, and unsaved UI state survives. */}
         <BackupsContext.Provider value={backups}>
