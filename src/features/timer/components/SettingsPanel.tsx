@@ -1,5 +1,4 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { BackupSettings } from '../../../components/BackupSettings';
 import { PHASE_LABELS, PHASES } from '../logic/phases';
 import { DURATION_LIMITS, INTERVAL_LIMITS, type TimerSettings } from '../logic/settings';
 import { notificationPermission, requestNotificationPermission, type PermissionState } from '../services/notify';
@@ -26,7 +25,7 @@ export function SettingsPanel({ settings, title, inSession, onChange }: Props) {
   return (
     <section className="settings" aria-labelledby="settings-heading">
       <h2 id="settings-heading" className="settings__heading">
-        Settings
+        Timer settings
       </h2>
 
       <fieldset className="settings__group">
@@ -104,8 +103,6 @@ export function SettingsPanel({ settings, title, inSession, onChange }: Props) {
         />
         <TabPreview title={title} />
       </fieldset>
-
-      <BackupSettings />
     </section>
   );
 }

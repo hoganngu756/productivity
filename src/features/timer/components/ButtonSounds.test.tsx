@@ -24,14 +24,14 @@ describe('button sounds', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Long break' }));
     fireEvent.keyDown(window, { code: 'Space', key: ' ' });
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Timer settings' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Auto-start the next session' }));
     expect(playClick).toHaveBeenCalledTimes(6);
   });
 
   it('stays quiet when turned off', async () => {
     await setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Timer settings' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Click sound on buttons' }));
     vi.mocked(playClick).mockClear();
 

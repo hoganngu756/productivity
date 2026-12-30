@@ -108,7 +108,7 @@ export function TimerFeature({ active = true, handleRef, ...props }: Props) {
         aria-controls="timer-settings"
         onClick={() => setShowSettings((v) => !v)}
       >
-        {showSettings ? 'Hide settings' : 'Settings'}
+        {showSettings ? 'Hide timer settings' : 'Timer settings'}
       </button>
 
       {showSettings && (

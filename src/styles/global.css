@@ -79,7 +79,7 @@ textarea {
   cursor: pointer;
 }
 
-.theme-button {
+.settings-button {
   display: grid;
   place-items: center;
   width: 34px;
@@ -92,13 +92,12 @@ textarea {
   cursor: pointer;
 }
 
-:is(.search-button, .theme-button):hover,
-.theme-button[aria-expanded='true'] {
+:is(.search-button, .settings-button):hover {
   background: var(--border);
   color: var(--text);
 }
 
-:is(.search-button, .theme-button) > svg {
+:is(.search-button, .settings-button) > svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -1298,6 +1297,43 @@ textarea {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 8px;
+}
+
+.dialog.app-settings {
+  width: min(500px, calc(100vw - 32px));
+}
+
+.app-settings .dialog__title {
+  margin-bottom: 20px;
+}
+
+.app-settings .settings__group + .settings__group {
+  margin-top: 20px;
+}
+
+/* The last one; the buttons follow it. */
+.app-settings .settings__group:nth-last-child(2) {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.app-settings .setup__option + .settings__text {
+  margin: -12px 0 0 28px;
+}
+
+.app-settings .dialog__buttons {
+  margin-top: 24px;
+}
+
+.app-settings__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.app-settings__row .button {
+  flex: none;
 }
 
 .dialog.setup {

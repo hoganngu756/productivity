@@ -13,14 +13,15 @@ interface Props {
   onClose: () => void;
 }
 
-/** Asks what someone studies: as a welcome the first time, and from the menus after that. */
+/** Asks what someone studies: as a welcome the first time, and from Settings after that. */
 export function SetupDialog({ setup, onSave, onImport, onClose }: Props) {
   const titleId = useId();
   const [subjects, setSubjects] = useState<Subject[]>(setup?.subjects ?? []);
-  const [leetcode, setLeetcode] = useState(setup?.leetcode ?? true);
+  const [leetcode, setLeetcode] = useState(true);
   const [result, setResult] = useState({ message: '', imported: false });
   const { input, open } = useFilePicker('Backup file', (text) => void onImport(text).then(setResult));
-  const askLeetcode = setup !== null || subjects.includes('computer-science');
+  // After that, Settings itself has it.
+  const askLeetcode = !setup && subjects.includes('computer-science');
   const skip = () => onSave({ subjects: ['other'], leetcode: false });
   const cancel = setup || result.imported ? onClose : skip;
   const checkbox = (label: string, checked: boolean, onChange: () => void) => (
@@ -37,7 +38,7 @@ export function SetupDialog({ setup, onSave, onImport, onClose }: Props) {
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           if (result.imported) onClose();
-          else onSave({ subjects: setup || subjects.length > 0 ? subjects : ['other'], leetcode: askLeetcode && leetcode });
+          else onSave({ subjects: setup || subjects.length > 0 ? subjects : ['other'], leetcode: setup ? setup.leetcode : askLeetcode && leetcode });
         }}
       >
         <h2 id={titleId} className="dialog__title">
@@ -58,13 +59,13 @@ export function SetupDialog({ setup, onSave, onImport, onClose }: Props) {
             {askLeetcode && checkbox('Show the LeetCode tab, for coding interview practice', leetcode, () => setLeetcode(!leetcode))}
             <p className="settings__text">
               {setup
-                ? 'A subject you add brings its topics and templates to Notes. Removing one, or hiding LeetCode, deletes nothing.'
-                : 'Notes starts with topics and templates that fit. You can change them later.'}
+                ? 'A subject you add brings its topics and templates to Notes. Removing one deletes nothing.'
+                : 'Notes starts with topics and templates that fit. You can change this later in Settings.'}
             </p>
             {!setup && (
               <p className="settings__text">
                 Everything you write stays in this browser, where nobody else can see it. Clearing the browser’s data
-                erases it, so turn on automatic backups in the “...” menu.
+                erases it, so turn on automatic backups in Settings, at the top right.
               </p>
             )}
             <p className="settings__text" role="alert">

@@ -61,7 +61,7 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
   /** For when the button that was pressed is gone. */
   const focusHeading = () => root.current?.querySelector('h1')?.focus({ preventScroll: true });
 
-  const { exportBackup, importBackup, autoBackup, input: backupInput } = useBackup((text) => setNotice(text, screen));
+  const { exportBackup } = useBackup((text) => setNotice(text, screen));
 
   return (
     <div ref={root} className="page" data-width={screen === null ? 'wide' : 'reading'}>
@@ -90,13 +90,9 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
               label="List options"
               items={[
                 { label: 'Fill in from NeetCode 250', onSelect: fillIn },
-                { label: 'Export backup', onSelect: exportBackup },
-                { label: 'Import backup', onSelect: importBackup },
-                { label: 'Automatic backups', onSelect: autoBackup },
                 { label: 'Recently deleted', onSelect: goToDeleted },
               ]}
             />
-            {backupInput}
           </div>
         </header>
       )}

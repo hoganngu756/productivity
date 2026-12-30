@@ -58,7 +58,7 @@ const welcome = () => screen.queryByRole('dialog', { name: 'Welcome to Study Des
 const subjects = () => screen.queryByRole('dialog', { name: 'Subjects' });
 const tick = (name: string | RegExp) => fireEvent.click(screen.getByRole('checkbox', { name }));
 const press = async (name: string) => {
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
+  fireEvent.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name }));
   await wait();
 };
 const tabs = () => within(screen.getByRole('navigation', { name: 'Views' })).getAllByRole('link').map((a) => a.textContent);
@@ -67,9 +67,16 @@ const go = async (hash: string) => {
   act(() => void window.dispatchEvent(new Event('hashchange')));
   await wait();
 };
+const openSettings = () => fireEvent.click(screen.getByRole('button', { name: 'App settings' }));
 const openSubjects = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'To-do options' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Subjects' }));
+  openSettings();
+  fireEvent.click(screen.getByRole('button', { name: 'Change subjects' }));
+};
+/** From Settings, where it works right away. */
+const toggleLeetcode = async () => {
+  openSettings();
+  tick(LEETCODE);
+  await press('Close');
 };
 const LEETCODE = /Show the LeetCode tab/;
 
@@ -179,8 +186,8 @@ async function realBackup(data: Record<string, unknown>) {
   URL.revokeObjectURL ??= () => {};
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   await start(data);
-  fireEvent.click(screen.getByRole('button', { name: 'To-do options' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Export backup' }));
+  openSettings();
+  fireEvent.click(screen.getByRole('button', { name: 'Export backup' }));
   await waitFor(() => expect(made).toHaveBeenCalled());
   return { text: await (made.mock.lastCall![0] as Blob).text() };
 }
@@ -225,9 +232,7 @@ it('keeps the starting topics of someone who never changed them', async () => {
 
 it('hides LeetCode in the tabs and the search, but opens links to it, and loses nothing', async () => {
   await start({ 'leetcode.problems': [PROBLEM] });
-  openSubjects();
-  tick(LEETCODE);
-  await press('Save');
+  await toggleLeetcode();
   expect(tabs()).toEqual(['To-do', 'Timer', 'Notes']);
   const found = () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search everything' }));
@@ -242,9 +247,7 @@ it('hides LeetCode in the tabs and the search, but opens links to it, and loses 
   expect(tabs()).toContain('LeetCode');
   await go('#/todo');
   expect(tabs()).not.toContain('LeetCode');
-  openSubjects();
-  tick(LEETCODE);
-  await press('Save');
+  await toggleLeetcode();
   expect(tabs()).toContain('LeetCode');
   expect(found()).toBe(1);
 });
@@ -254,6 +257,7 @@ it('shows LeetCode again when a backup brings problems', async () => {
   cleanup();
   await start({ 'app.setup': { subjects: ['math'], leetcode: false } });
   expect(tabs()).not.toContain('LeetCode');
+  openSettings();
   fireEvent.change(screen.getByLabelText('Backup file'), { target: { files: [new File([text], 'b.json')] } });
   await wait();
   expect(tabs()).toContain('LeetCode');
@@ -263,7 +267,6 @@ it('changes nothing when Subjects is cancelled', async () => {
   const app = await start({ 'leetcode.problems': [PROBLEM] });
   openSubjects();
   tick('Math');
-  tick(LEETCODE);
   await press('Cancel');
   expect(tabs()).toContain('LeetCode');
   expect(await app.topics()).toBeUndefined();
@@ -279,4 +282,19 @@ it('closes the welcome once another tab has answered it', async () => {
   expect(welcome()).toBeNull();
   expect(tabs()).toContain('LeetCode');
   expect(app).toBeTruthy();
+});
+
+it('has the theme and the subjects in Settings', async () => {
+  await start({ 'app.setup': { subjects: ['math', 'science'], leetcode: false } });
+  openSettings();
+  const settings = screen.getByRole('dialog', { name: 'Settings' });
+  expect(settings.textContent).toContain('Math, Science');
+  fireEvent.click(within(settings).getByRole('radio', { name: 'Dark' }));
+  expect(document.documentElement.dataset.theme).toBe('dark');
+  fireEvent.click(within(settings).getByRole('button', { name: 'Change subjects' }));
+  tick('Languages');
+  await press('Save');
+  expect(settings.textContent).toContain('Math, Science, Languages');
+  await press('Close');
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createEventStore } from '../features/events';
 import { createLeetCodeRepository } from '../features/leetcode';
@@ -54,7 +54,7 @@ async function start(data: Record<string, unknown> = {}, pictures: Record<string
       backupFolder={memoryRecords()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'App settings' }));
   const load = async () => {
     await act(() => new Promise((r) => setTimeout(r, 10)));
     return { ...(await notes.load()), ...(await leetcode.load()), ...(await timer.load()), todos: await todos.load(), events: await createEventStore(storage).load() };
@@ -221,8 +221,8 @@ it('backs up to a folder on its own, and the file can be imported', async () => 
   click('Automatic backups');
   await waitFor(() => screen.getByRole('button', { name: 'Choose folder' }));
   click('Choose folder');
-  await waitFor(() => expect(screen.getByRole('dialog').textContent).toMatch(/“Backups”.*Last saved just now/));
-  click('Close');
+  await waitFor(() => expect(screen.getByRole('dialog', { name: 'Automatic backups' }).textContent).toMatch(/“Backups”.*Last saved just now/));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Automatic backups' })).getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('region', { name: 'Backups' })).toBeNull();
   const [file] = [...folder.files.values()];
   cleanup();
@@ -238,7 +238,7 @@ it('reminds you to export where the browser can’t save to a folder', async () 
   click('Export now');
   await waitFor(() => expect(download).toHaveBeenCalled());
   await waitFor(() => expect(screen.getByRole('region', { name: 'Backups' }).textContent).toMatch(/^Exported/));
-  click('Close');
+  fireEvent.click(within(screen.getByRole('region', { name: 'Backups' })).getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('region', { name: 'Backups' })).toBeNull();
   cleanup();
   await start(FULL);

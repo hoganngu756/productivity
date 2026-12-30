@@ -14,7 +14,7 @@ Everything each part of the app does. To install or change the app, see the [REA
 
 The first time the app opens, it asks what you study: computer science, math, science, languages, humanities or something else. Pick as many as you like. Notes then starts with topics and templates that fit, and the LeetCode tab shows if you want it. **Skip** gives you general ones, such as Lectures and Readings. If you already use the app in another browser, **Import a backup** brings everything over instead.
 
-**Subjects**, in the "..." menus of To-do and Notes, changes your answer later. Adding a subject adds its topics and templates, and removing one deletes nothing. The LeetCode tab is turned on and off there too. While it is hidden, your problems are kept and links to them still open, but search leaves them out. Importing a backup with new problems shows it again.
+**Settings**, the gear at the top right, has **Change subjects** for later, next to the light and dark themes and backups. Adding a subject adds its topics and templates, and removing one deletes nothing. **Show the LeetCode tab** is there too. While it is hidden, your problems are kept and links to them still open, but search leaves them out. Importing a backup with new problems shows it again.
 
 If you used the app before it asked, everything stays as it was.
 
@@ -38,12 +38,12 @@ The app opens here (`#/todo`). **Board**, **List** and **Calendar** at the top s
 A Pomodoro timer (`#/timer`). It keeps running while you're in the other views, but Space only works here.
 
 - **Space** starts and pauses, unless you went to a button with Tab: then it presses that button. Click a phase tab to switch phases. Reset restarts the current phase. Skip moves to the next phase without counting the current one. If any of these stops a session, **Undo** carries on with it.
-- With the app open in several windows, they all show the same timer. A length you change in Settings applies after the session you're in.
-- During a session, a **small timer** shows over the other views. Drag it anywhere, pause from it, or click the time to go to the timer. In a window as narrow as a phone, it's a strip along the bottom instead. Its × hides it until the next session; to never see it, turn off **Show a small timer in the other tabs** in Settings.
+- With the app open in several windows, they all show the same timer. A length you change in **Timer settings** applies after the session you're in.
+- During a session, a **small timer** shows over the other views. Drag it anywhere, pause from it, or click the time to go to the timer. In a window as narrow as a phone, it's a strip along the bottom instead. Its × hides it until the next session; to never see it, turn off **Show a small timer in the other tabs** in **Timer settings**.
 - A dot on **Timer** in the header shows that it's running. When a session ends while you're in another view, a message there says so and can start the next one.
 - After every 4 focus sessions in a day (configurable), you get a long break instead of a short one.
 - **Hide the countdown in the tab** (on by default) keeps the browser tab title to just "Focus", "Short break" or "Long break". The settings panel shows a live preview of the tab. In the other views the title is the open note, problem or view, unless the timer is running. The favicon is static and never shows the time.
-- Chime, desktop notification, auto-start for the next session, and a click sound on button presses (on by default) are in Settings. Your browser asks for notification permission the first time you turn notifications on.
+- Chime, desktop notification, auto-start for the next session, and a click sound on button presses (on by default) are in **Timer settings**. Your browser asks for notification permission the first time you turn notifications on.
 
 ## LeetCode
 
@@ -58,7 +58,6 @@ Keeps track of the problems you work on (`#/leetcode`), with notes and solutions
 - **Fill in from NeetCode 250**, in the list's "..." menu, adds missing numbers, links and patterns to problems you already have, and corrects a difficulty that is still on Medium. The list is in `src/features/leetcode/logic/neetcode250.ts`.
 - **By pattern**, above the list, groups it by the topics NeetCode uses (Arrays & Hashing, Two Pointers and so on), each with how many you've solved and how many need review. Click a pattern to close or open it, or use **Close all** and **Open all**; the app remembers which are closed. Set a problem's **Pattern** on its page; it is filled in from the tags when they name one.
 - **Recently deleted**, in the list's "..." menu, keeps deleted problems for 30 days. Right after deleting one, there is also **Undo**. Adding a problem you deleted, by its link or number, restores it too. Single solutions are deleted right away.
-- **Export backup** and **Import backup** are in the list's "..." menu, and cover the whole app: see [Backups](#backups).
 - If the browser refuses to save, a warning appears at the top of the tracker.
 
 ## Notes
@@ -82,7 +81,6 @@ General notes, grouped by topic (`#/notes`). Notes on a single problem stay on t
 - **Copy code** with the button in the corner of a code block.
 - **Collapsible section** folds the line or lines you've selected under a heading; press it again to turn the section back into text. Click the arrow to open or close it. Sections start closed each time you open the note.
 - Search looks for every word you type in titles and text, in the open topic, or everywhere from **All notes**. A note that matches in its text shows the line, and opens there. **Sort by** last edit or title, above the list; the app remembers it. A note without a title is listed by its first line.
-- **Export backup** and **Import backup** are in the "..." menu, and cover the whole app: see [Backups](#backups).
 
 ## Search
 
@@ -92,9 +90,9 @@ Press **⌘K** (Ctrl+K on Windows), or the Search button at the top, from anywhe
 
 Everything is stored in this browser only, and clearing its site data erases it, so keep a backup.
 
-**Automatic backups**, next to Export backup, saves to a folder you pick, in Chrome and Edge on a computer. While the app is open it writes a file within a few minutes of a change, and when you leave the tab. There is one file a day, named `productivity-auto-backup-` and the date, and files older than the last 7 are removed. It never changes files it didn't make. After you reopen the browser, it may ask for your permission again; choose "Allow on every visit" to stop that. Each file holds all your images and attachments, so with many large ones the folder takes up a lot of space. To get your data back, use Import backup with the newest file. Safari and Firefox can't save to a folder, so there the app reminds you to export when your last backup is over a week old.
+**Automatic backups**, in **Settings** at the top right, saves to a folder you pick, in Chrome and Edge on a computer. While the app is open it writes a file within a few minutes of a change, and when you leave the tab. There is one file a day, named `productivity-auto-backup-` and the date, and files older than the last 7 are removed. It never changes files it didn't make. After you reopen the browser, it may ask for your permission again; choose "Allow on every visit" to stop that. Each file holds all your images and attachments, so with many large ones the folder takes up a lot of space. To get your data back, use Import backup with the newest file. Safari and Firefox can't save to a folder, so there the app reminds you to export when your last backup is over a week old.
 
-**Export backup** and **Import backup** are in the "..." menus of To-do, LeetCode and Notes, and in the timer's Settings. They all do the same thing.
+**Export backup** and **Import backup** are in Settings too, and cover the whole app.
 
 - One file holds your notes, topics, templates, images, LeetCode problems, tasks with their attachments, events, timer settings and focus sessions. The light or dark theme, the notes font, your choice of subjects, the running timer and recently deleted items aren't included.
 - Importing adds to what you have. Nothing is deleted, and when both have the same note, topic, template or problem, the more recently edited copy wins. Notes and problems you've deleted since come back if the file has them.

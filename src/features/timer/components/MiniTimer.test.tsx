@@ -77,7 +77,7 @@ describe('the small timer', () => {
 
   it('is back when the next session starts by itself', async () => {
     const { visit } = await setup();
-    press('Settings');
+    press('Timer settings');
     fireEvent.click(screen.getByRole('switch', { name: 'Auto-start the next session' }));
     press('Start');
     visit('other');
@@ -88,7 +88,7 @@ describe('the small timer', () => {
 
   it('can be turned off in Settings', async () => {
     const { visit } = await setup();
-    press('Settings');
+    press('Timer settings');
     fireEvent.click(screen.getByRole('switch', { name: 'Show a small timer in the other tabs' }));
     press('Start');
     visit('other');

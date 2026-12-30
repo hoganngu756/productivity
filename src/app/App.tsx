@@ -1,5 +1,4 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { OpenSubjectsContext } from '../components/openSubjects';
 import { BackupsContext } from '../components/useBackup';
 import { useEvents, type EventData } from '../features/events';
 import { LeetCodeFeature, problemPages, useProblems, type LeetCodeData, type LeetCodeRepository, type Problem } from '../features/leetcode';
@@ -23,12 +22,12 @@ import { AutoBackupDialog } from './AutoBackupDialog';
 import { BackupBanner } from './BackupBanner';
 import { EventBanner } from './EventBanner';
 import { SearchButton } from './SearchButton';
+import { SettingsDialog } from './SettingsDialog';
 import { SetupDialog } from './SetupDialog';
 import { SessionEndNotice } from './SessionEndNotice';
 import { createAutoBackup, type FolderRecord } from './autoBackup';
 import { UpdateBanner } from './UpdateBanner';
 import type { AppUpdate } from './appUpdate';
-import { ThemeSwitch } from './ThemeSwitch';
 import { EXISTING_SETUP, type Setup, type SetupStore } from './setup';
 import { useTheme, type ThemePreference } from './theme';
 import { useBackups } from './useBackups';
@@ -118,7 +117,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
   const [showAuto, setShowAuto] = useState(false);
   const [setup, setSetup] = useState(setupStore.initial);
   const [asking, setAsking] = useState<'welcome' | 'subjects' | null>(setup ? null : 'welcome');
-  const openSubjects = useCallback(() => setAsking('subjects'), []);
+  const [showSettings, setShowSettings] = useState(false);
   const saveSetup = useCallback(
     (next: Setup) => {
       setSetup(next);
@@ -188,7 +187,12 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
         </nav>
         <div className="app__tools">
           <SearchButton topics={noteData.topics} notes={noteData.notes} problems={showsLeetCode ? problemData.problems : NO_PROBLEMS} todos={todoData.todos} events={eventData.events} />
-          <ThemeSwitch theme={theme} onChange={setTheme} />
+          <button type="button" className="settings-button" aria-label="App settings" aria-haspopup="dialog" onClick={() => setShowSettings(true)}>
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M10.3 3h3.4l.5 2.6 1.7 1 2.5-.9 1.7 3-2 1.7v2l2 1.7-1.7 3-2.5-.9-1.7 1-.5 2.6h-3.4l-.5-2.6-1.7-1-2.5.9-1.7-3 2-1.7v-2l-2-1.7 1.7-3 2.5.9 1.7-1z" />
+            </svg>
+          </button>
         </div>
       </header>
       {update && <UpdateBanner update={update} />}
@@ -197,26 +201,24 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
       <main className="app__main">
         {/* Views stay mounted when hidden: the timer keeps counting and chiming, and unsaved UI state survives. */}
         <BackupsContext.Provider value={backups}>
-          <OpenSubjectsContext.Provider value={openSubjects}>
-            <div hidden={view !== 'timer'}>
-              <TimerFeature
-                initial={timer.initial}
-                repository={timer.repository}
-                active={view === 'timer'}
-                otherTitle={view === 'timer' ? undefined : title}
-                handleRef={timerHandle}
-                onStatus={setTimerStatus}
-                onEnd={setSessionEnd}
-              />
-            </div>
-            <PagesContext.Provider value={pages}>
-              <ImagesContext.Provider value={images}>
-                <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} events={eventData} view={todoView} />}</div>
-                <div hidden={view !== 'leetcode'}>{visited.includes('leetcode') && <LeetCode data={problemData} />}</div>
-                <div hidden={view !== 'notes'}>{visited.includes('notes') && <Notes data={noteData} />}</div>
-              </ImagesContext.Provider>
-            </PagesContext.Provider>
-          </OpenSubjectsContext.Provider>
+          <div hidden={view !== 'timer'}>
+            <TimerFeature
+              initial={timer.initial}
+              repository={timer.repository}
+              active={view === 'timer'}
+              otherTitle={view === 'timer' ? undefined : title}
+              handleRef={timerHandle}
+              onStatus={setTimerStatus}
+              onEnd={setSessionEnd}
+            />
+          </div>
+          <PagesContext.Provider value={pages}>
+            <ImagesContext.Provider value={images}>
+              <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} events={eventData} view={todoView} />}</div>
+              <div hidden={view !== 'leetcode'}>{visited.includes('leetcode') && <LeetCode data={problemData} />}</div>
+              <div hidden={view !== 'notes'}>{visited.includes('notes') && <Notes data={noteData} />}</div>
+            </ImagesContext.Provider>
+          </PagesContext.Provider>
         </BackupsContext.Provider>
       </main>
       <SessionEndNotice
@@ -227,6 +229,19 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
         }}
         onClose={() => setSessionEnd(null)}
       />
+      {/* Before the dialogs it opens, which go on top of it. */}
+      {showSettings && setup && (
+        <BackupsContext.Provider value={backups}>
+          <SettingsDialog
+            theme={theme}
+            onTheme={setTheme}
+            setup={setup}
+            onLeetcode={(leetcode) => saveSetup({ ...setup, leetcode })}
+            onChangeSubjects={() => setAsking('subjects')}
+            onClose={() => setShowSettings(false)}
+          />
+        </BackupsContext.Provider>
+      )}
       {asking && (
         <SetupDialog
           setup={asking === 'welcome' ? null : setup}
