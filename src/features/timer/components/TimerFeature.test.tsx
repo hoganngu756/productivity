@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLocalStorageAdapter } from '../../../lib/storage';
 import { createMemoryAdapter } from '../../../test/memoryAdapter';
 import { createTimerRepository } from '../services/repository';
+import { SettingsPanel } from './SettingsPanel';
 import { TimerFeature } from './TimerFeature';
 
 const DIGIT = /\d/;
@@ -12,7 +13,7 @@ async function setup(stored: Record<string, unknown> = {}) {
   for (const [key, value] of Object.entries(stored)) await storage.set(`timer.${key}`, value);
   const repository = createTimerRepository(storage);
   const initial = await repository.load();
-  render(<TimerFeature initial={initial} repository={repository} />);
+  render(<TimerFeature initial={initial} repository={repository} settingsWindow={(timer) => <SettingsPanel {...timer} />} />);
   return { repository };
 }
 
@@ -51,7 +52,6 @@ describe('TimerFeature: browser tab title', () => {
 
   it('shows MM:SS when hiding is off, and the settings preview mirrors the real title', async () => {
     await setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Timer settings' }));
     const preview = screen.getByTestId('tab-preview-title');
     const hideSwitch = screen.getByRole('switch', { name: 'Hide the countdown in the tab' });
 
@@ -77,7 +77,6 @@ describe('TimerFeature: browser tab title', () => {
 
   it('says which lengths are allowed, and that the old one was kept', async () => {
     await setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Timer settings' }));
     const field = screen.getByRole('spinbutton', { name: 'Focus' }) as HTMLInputElement;
     const error = () => document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent;
     fireEvent.change(field, { target: { value: '' } });
@@ -219,7 +218,6 @@ describe('TimerFeature: settings and other windows', () => {
 
   it('says that a new length waits for the next session, while you are in one', async () => {
     await setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Timer settings' }));
     const hint = () => screen.queryByText('Changes apply after the session you’re in.');
     expect(hint()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
@@ -230,8 +228,7 @@ describe('TimerFeature: settings and other windows', () => {
 
   it('puts the lengths first', async () => {
     await setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Timer settings' }));
-    expect(document.querySelector('.settings legend')!.textContent).toBe('Durations (minutes)');
+    expect(document.querySelector('legend')!.textContent).toBe('Durations (minutes)');
   });
 
   it('follows what another window does', async () => {

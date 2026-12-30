@@ -39,8 +39,10 @@ export interface Todo extends Deletable {
   asNote: boolean;
   /** The ids of notes that a string goes to. It is kept on the one it was started from, also while the other is gone: see `linksOn`. */
   links: string[];
-  /** How wide you made it on the board, in pixels, for one that shows a picture. Null means the usual size. */
+  /** How wide you made it on the board, in pixels. Null means the usual size. */
   width: number | null;
+  /** How high it is at least, for one without a picture. Null means the usual size, for its width too. */
+  height: number | null;
   /** From 0, at the left of the board, to 1, where a note of the usual size is at the right, so that it's in view in any window. Null until it has a place. */
   x: number | null;
   /** Pixels from the top of the board. */
@@ -71,6 +73,7 @@ export function createTodo(fields: Partial<Todo>, todos: readonly Todo[], now = 
     links: [],
     boardId: FIRST_BOARD.id,
     width: null,
+    height: null,
     x: null,
     y: null,
     z: top(todos.map((t) => t.z)) + 1,
@@ -155,15 +158,21 @@ type Placed = Spot & { height: number; width?: number };
 
 /** A pinned picture can be small; a note needs room for its date and buttons. */
 export function widthLimits(todo: Todo, board: number) {
-  return { min: isPinnedFile(todo) ? 100 : NOTE.width, max: Math.max(NOTE.width, Math.min(640, board)) };
+  const min = isPinnedFile(todo) ? 100 : hasPicture(todo) ? NOTE.width : 150;
+  return { min, max: Math.max(NOTE.width, Math.min(640, board)) };
 }
+export const HEIGHT_LIMITS = { min: 90, max: 640 };
+const clamp = (n: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, n));
 export const hasPicture = ({ files }: Todo) => files.some((file) => file.picture);
 /** On a board of this width. */
 export function noteWidth(todo: Todo, board: number): number {
-  if (todo.width === null || !hasPicture(todo)) return NOTE.width;
-  const { min, max } = widthLimits(todo, board);
-  return Math.min(max, Math.max(min, todo.width));
+  // One without a picture has both or none. A width alone is from a picture it no longer has.
+  if (todo.width === null || (!hasPicture(todo) && todo.height === null)) return NOTE.width;
+  return clamp(todo.width, widthLimits(todo, board));
 }
+/** The least height you gave it. With more text it's higher, and with a picture, that decides. */
+export const noteHeight = (todo: Todo): number | null =>
+  todo.height === null || hasPicture(todo) ? null : clamp(todo.height, HEIGHT_LIMITS);
 
 const widthOf = ({ width = NOTE.width }: Placed) => width;
 const columns = (width: number) => Math.max(1, Math.floor((width - GAP) / (NOTE.width + GAP)));
@@ -255,6 +264,7 @@ export const todoEntries = (todos: readonly Todo[], boards: readonly Board[] = [
     }));
 
 const number = <T>(v: unknown, otherwise: T) => (typeof v === 'number' && Number.isFinite(v) ? v : otherwise);
+const length = (v: unknown) => (typeof v === 'number' && v > 0 && Number.isFinite(v) ? v : null);
 
 /** Drops anything in storage that isn't a task. */
 export const sanitizeTodos = (raw: unknown): Todo[] =>
@@ -279,7 +289,8 @@ export const sanitizeTodos = (raw: unknown): Todo[] =>
         asNote: v.asNote === true,
         links: Array.isArray(v.links) ? [...new Set(v.links)].filter((id): id is string => typeof id === 'string' && id !== v.id) : [],
         boardId: typeof v.boardId === 'string' ? v.boardId : FIRST_BOARD.id,
-        width: typeof v.width === 'number' && v.width > 0 && Number.isFinite(v.width) ? v.width : null,
+        width: length(v.width),
+        height: length(v.height),
         // Beyond 1 for one that is narrower than usual.
         x: placed ? Math.min(2, Math.max(0, x)) : null,
         y: placed ? Math.max(0, y) : null,

@@ -232,6 +232,8 @@ export function shades({ main, background }: Colors): Record<Mode, Shades> {
 // ----- The choice itself -----
 
 const KEY = 'app.colors';
+/** The page's color in light and dark, which index.html gives the title bar before the app has started. */
+const TITLE_BAR_KEY = 'app.titleBar';
 const STYLE_ID = 'own-colors';
 const isColor = (value: unknown, ready: readonly { id: string }[]): value is string =>
   typeof value === 'string' && (/^#[0-9a-f]{6}$/i.test(value) || ready.some(({ id }) => id === value));
@@ -259,6 +261,7 @@ function show(colors: Colors) {
 html:root[data-theme='dark'] { ${dark} }`;
     document.head.append(style);
   }
+  void storage.set(TITLE_BAR_KEY, { light: made.light['--bg'] ?? NEUTRALS.light['--bg'], dark: made.dark['--bg'] ?? NEUTRALS.dark['--bg'] });
   colorTitleBar();
   listeners.forEach((changed) => changed());
 }

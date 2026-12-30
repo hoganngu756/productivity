@@ -1,4 +1,5 @@
-import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from 'react';
+import { useCallback, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from 'react';
+import { createPortal } from 'react-dom';
 import { useButtonSounds, useSpaceToToggle, useTimer, type TimerHandle, type UseTimerOptions } from '../hooks/useTimer';
 import { Notice } from '../../../components/Notice';
 import { PHASE_LABELS } from '../logic/phases';
@@ -6,7 +7,7 @@ import { playClick } from '../services/chime';
 import { formatClock } from '../logic/title';
 import { MiniTimer } from './MiniTimer';
 import { PhaseTabs } from './PhaseTabs';
-import { SettingsPanel } from './SettingsPanel';
+import type { TimerSettingsProps } from './SettingsPanel';
 
 const PROMPTS = {
   focus: 'Time to focus.',
@@ -18,12 +19,14 @@ interface Props extends UseTimerOptions {
   /** False while another view is showing: the timer keeps running, but Space no longer toggles it. */
   active?: boolean;
   handleRef?: Ref<TimerHandle>;
+  onOpenSettings?: () => void;
+  /** The window with the settings, while it is open. It shows over any view. */
+  settingsWindow?: (timer: TimerSettingsProps) => ReactNode;
 }
 
-export function TimerFeature({ active = true, handleRef, ...props }: Props) {
+export function TimerFeature({ active = true, handleRef, onOpenSettings, settingsWindow, ...props }: Props) {
   const { settings, state, stopped, todayFocus, remainingMs, title, actions, handle } = useTimer(props);
   useImperativeHandle(handleRef, () => handle, [handle]);
-  const [showSettings, setShowSettings] = useState(false);
   useButtonSounds(settings.buttonSounds);
   // Space acts as the Start/Pause button, so it clicks too.
   const { buttonSounds } = settings;
@@ -64,6 +67,14 @@ export function TimerFeature({ active = true, handleRef, ...props }: Props) {
         />
       )}
       <Notice notice={notice} onClose={actions.forgetStopped} />
+      <button type="button" className="timer__settings" aria-haspopup="dialog" onClick={onOpenSettings}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+          <circle cx="16" cy="7" r="3" />
+          <circle cx="8" cy="17" r="3" />
+        </svg>
+        Timer settings
+      </button>
       <div className="timer__card">
         <PhaseTabs current={state.phase} onSelect={actions.selectPhase} />
 
@@ -100,22 +111,11 @@ export function TimerFeature({ active = true, handleRef, ...props }: Props) {
           </p>
         </div>
       </div>
-
-      <button
-        type="button"
-        className="link-button"
-        aria-expanded={showSettings}
-        aria-controls="timer-settings"
-        onClick={() => setShowSettings((v) => !v)}
-      >
-        {showSettings ? 'Hide timer settings' : 'Timer settings'}
-      </button>
-
-      {showSettings && (
-        <div id="timer-settings" className="timer__settings">
-          <SettingsPanel settings={settings} title={title} inSession={state.status !== 'idle'} onChange={actions.updateSettings} />
-        </div>
-      )}
+      {settingsWindow &&
+        createPortal(
+          settingsWindow({ settings, title, inSession: state.status !== 'idle', onChange: actions.updateSettings }),
+          document.body,
+        )}
     </div>
   );
 }

@@ -29,6 +29,8 @@ export interface TaskProps {
   onMoveTo?: () => void;
   /** On the board, when there is another note: asks which to connect it to. */
   onConnect?: () => void;
+  /** On the board, except on a phone: goes to its corner, to resize it with the arrow keys. */
+  onSize?: () => void;
   /** The names of the notes on the board that a string goes to. */
   connected?: string[];
   onDelete: () => void;
@@ -150,7 +152,7 @@ export function TaskText({ todo, onChange, onKeyDown }: TaskProps & { onKeyDown?
   );
 }
 
-export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onConnect, onMoveTo, onDelete, moves = [], floating }: TaskProps & { moves?: MenuItem[]; floating?: boolean }) {
+export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onConnect, onSize, onMoveTo, onDelete, moves = [], floating }: TaskProps & { moves?: MenuItem[]; floating?: boolean }) {
   const name = todoName(todo);
   const { due } = todo;
   const date = useRef<HTMLInputElement>(null);
@@ -192,6 +194,7 @@ export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onConnect,
           ...(todo.doneAt === null ? [{ label: 'Repeat', onSelect: onRepeat }] : []),
           { label: 'Attach file', onSelect: onAttach },
           ...(onConnect ? [{ label: 'Connect', onSelect: onConnect }] : []),
+          ...(onSize ? [{ label: 'Resize', onSelect: onSize }] : []),
           ...(onMoveTo ? [{ label: 'Move to board', onSelect: onMoveTo }] : []),
           ...moves,
           { label: 'Delete', danger: true, onSelect: onDelete },

@@ -23,7 +23,7 @@ import { AutoBackupDialog } from './AutoBackupDialog';
 import { BackupBanner } from './BackupBanner';
 import { EventBanner } from './EventBanner';
 import { SearchButton } from './SearchButton';
-import { SettingsDialog } from './SettingsDialog';
+import { SettingsDialog, type SettingsSection } from './SettingsDialog';
 import { SetupDialog } from './SetupDialog';
 import { SessionEndNotice } from './SessionEndNotice';
 import { createAutoBackup, type FolderRecord } from './autoBackup';
@@ -124,7 +124,8 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, googl
   const [showAuto, setShowAuto] = useState(false);
   const [setup, setSetup] = useState(setupStore.initial);
   const [asking, setAsking] = useState<'welcome' | 'subjects' | null>(setup ? null : 'welcome');
-  const [showSettings, setShowSettings] = useState(false);
+  /** The section that the settings open at, while they are open. */
+  const [settingsAt, setSettingsAt] = useState<SettingsSection | null>(null);
   const saveSetup = useCallback(
     (next: Setup) => {
       setSetup(next);
@@ -194,7 +195,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, googl
         </nav>
         <div className="app__tools">
           <SearchButton topics={noteData.topics} notes={noteData.notes} problems={showsLeetCode ? problemData.problems : NO_PROBLEMS} todos={todoData.todos} boards={todoData.boards} events={allEvents} />
-          <button type="button" className="settings-button" aria-label="App settings" aria-haspopup="dialog" onClick={() => setShowSettings(true)}>
+          <button type="button" className="settings-button" aria-label="App settings" aria-haspopup="dialog" onClick={() => setSettingsAt('general')}>
             <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
               <circle cx="12" cy="12" r="3" />
               <path d="M10.3 3h3.4l.5 2.6 1.7 1 2.5-.9 1.7 3-2 1.7v2l2 1.7-1.7 3-2.5-.9-1.7 1-.5 2.6h-3.4l-.5-2.6-1.7-1-2.5.9-1.7-3 2-1.7v-2l-2-1.7 1.7-3 2.5.9 1.7-1z" />
@@ -217,6 +218,24 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, googl
               handleRef={timerHandle}
               onStatus={setTimerStatus}
               onEnd={setSessionEnd}
+              onOpenSettings={() => setSettingsAt('timer')}
+              settingsWindow={
+                settingsAt && setup
+                  ? (timerSettings) => (
+                      <SettingsDialog
+                        openAt={settingsAt}
+                        theme={theme}
+                        onTheme={setTheme}
+                        setup={setup}
+                        onLeetcode={(leetcode) => saveSetup({ ...setup, leetcode })}
+                        onChangeSubjects={() => setAsking('subjects')}
+                        timer={timerSettings}
+                        googleCalendars={googleCalendars}
+                        onClose={() => setSettingsAt(null)}
+                      />
+                    )
+                  : undefined
+              }
             />
           </div>
           <PagesContext.Provider value={pages}>
@@ -236,20 +255,6 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, googl
         }}
         onClose={() => setSessionEnd(null)}
       />
-      {/* Before the dialogs it opens, which go on top of it. */}
-      {showSettings && setup && (
-        <BackupsContext.Provider value={backups}>
-          <SettingsDialog
-            theme={theme}
-            onTheme={setTheme}
-            setup={setup}
-            onLeetcode={(leetcode) => saveSetup({ ...setup, leetcode })}
-            onChangeSubjects={() => setAsking('subjects')}
-            googleCalendars={googleCalendars}
-            onClose={() => setShowSettings(false)}
-          />
-        </BackupsContext.Provider>
-      )}
       {asking && (
         <SetupDialog
           setup={asking === 'welcome' ? null : setup}

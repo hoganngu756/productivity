@@ -23,7 +23,7 @@ const liveBoards = (all: readonly Board[]) => {
   const live = sortBoards(all.filter(isLive));
   return live.length > 0 ? live : [FIRST_BOARD];
 };
-export type TodoPatch = Partial<Pick<Todo, 'title' | 'marks' | 'due' | 'repeat' | 'color' | 'asNote' | 'boardId' | 'width' | 'x' | 'y' | 'z'>>;
+export type TodoPatch = Partial<Pick<Todo, 'title' | 'marks' | 'due' | 'repeat' | 'color' | 'asNote' | 'boardId' | 'width' | 'height' | 'x' | 'y' | 'z'>>;
 /** Where a note is on the board. */
 export type NotePlace = Pick<Todo, 'id' | 'x' | 'y'>;
 

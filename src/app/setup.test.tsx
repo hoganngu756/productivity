@@ -58,7 +58,7 @@ const welcome = () => screen.queryByRole('dialog', { name: 'Welcome to Study Des
 const subjects = () => screen.queryByRole('dialog', { name: 'Fields' });
 const tick = (name: string | RegExp) => fireEvent.click(screen.getByRole('checkbox', { name }));
 const press = async (name: string) => {
-  fireEvent.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name }));
+  fireEvent.click(screen.getByRole('button', { name }));
   await wait();
 };
 const tabs = () => within(screen.getByRole('navigation', { name: 'Views' })).getAllByRole('link').map((a) => a.textContent);
@@ -75,8 +75,8 @@ const openSubjects = () => {
 /** From Settings, where it works right away. */
 const toggleLeetcode = async () => {
   openSettings();
-  tick(LEETCODE);
-  await press('Close');
+  fireEvent.click(screen.getByRole('switch', { name: LEETCODE }));
+  await press('Close settings');
 };
 const LEETCODE = /Show the LeetCode tab/;
 
@@ -187,6 +187,7 @@ async function realBackup(data: Record<string, unknown>) {
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   await start(data);
   openSettings();
+  fireEvent.click(screen.getByRole('tab', { name: 'Backup' }));
   fireEvent.click(screen.getByRole('button', { name: 'Export backup' }));
   await waitFor(() => expect(made).toHaveBeenCalled());
   return { text: await (made.mock.lastCall![0] as Blob).text() };
@@ -295,7 +296,7 @@ it('has the theme and the fields in Settings', async () => {
   tick('Law');
   await press('Save');
   expect(settings.textContent).toContain('Engineering, Science and math, Law');
-  await press('Close');
+  await press('Close settings');
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 

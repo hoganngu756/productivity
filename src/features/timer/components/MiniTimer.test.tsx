@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../../test/memoryAdapter';
 import { createTimerRepository } from '../services/repository';
+import { SettingsPanel } from './SettingsPanel';
 import { TimerFeature } from './TimerFeature';
 
 const mini = () => screen.queryByRole('region', { name: 'Small timer' });
@@ -10,7 +11,7 @@ const press = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 async function setup() {
   const repository = createTimerRepository(createMemoryAdapter());
   const initial = await repository.load();
-  const page = (active: boolean) => <TimerFeature initial={initial} repository={repository} active={active} />;
+  const page = (active: boolean) => <TimerFeature initial={initial} repository={repository} active={active} settingsWindow={(timer) => <SettingsPanel {...timer} />} />;
   const { rerender } = render(page(true));
   return { repository, visit: (view: 'timer' | 'other') => rerender(page(view === 'timer')) };
 }
@@ -77,7 +78,6 @@ describe('the small timer', () => {
 
   it('is back when the next session starts by itself', async () => {
     const { visit } = await setup();
-    press('Timer settings');
     fireEvent.click(screen.getByRole('switch', { name: 'Auto-start the next session' }));
     press('Start');
     visit('other');
@@ -88,7 +88,6 @@ describe('the small timer', () => {
 
   it('can be turned off in Settings', async () => {
     const { visit } = await setup();
-    press('Timer settings');
     fireEvent.click(screen.getByRole('switch', { name: 'Show a small timer in the other tabs' }));
     press('Start');
     visit('other');

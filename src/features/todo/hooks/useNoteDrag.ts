@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { useDragScroll } from '../../../lib/useDragScroll';
-import type { Spot } from '../logic/todo';
+import type { Spot, Todo } from '../logic/todo';
 
 /** Less than this and it was a click. In pixels. */
 const SLACK = 4;
@@ -26,8 +26,8 @@ export interface NoteProps {
   home: Spot;
   onMove: (spot: Spot) => void;
   onRaise: () => void;
-  /** Null for the usual size. */
-  onResize: (width: number | null) => void;
+  /** Null in it is for the usual size. */
+  onResize: (size: Partial<Pick<Todo, 'width' | 'height'>>) => void;
   /** Where it is while it's dragged or resized. Null when that is over. */
   onFollow: (at: { left: number; top: number; width: number } | null) => void;
   /** Draws a string from it to the mouse. */

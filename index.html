@@ -8,6 +8,16 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <!-- The title bar of the installed app. Kept in step with the theme by theme.ts. -->
     <meta name="theme-color" content="#f6f3ee" />
+    <script>
+      // The right color from the start, instead of only once the app runs. colors.ts keeps your own.
+      try {
+        const saved = (key) => JSON.parse(localStorage.getItem('productivity:app.' + key));
+        const theme = saved('theme');
+        const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        const color = saved('titleBar')?.[dark ? 'dark' : 'light'] ?? (dark ? '#141312' : '#f6f3ee');
+        document.querySelector('meta[name="theme-color"]').content = color;
+      } catch {}
+    </script>
     <title>Study Desk</title>
     <script>
       // The app itself couldn't be read, so it can't say so. The copy of it in this browser may be damaged: without

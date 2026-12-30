@@ -605,26 +605,38 @@ textarea {
   color: var(--text);
 }
 
+/* In line with the right edge of the card. */
 .timer__settings {
-  width: 100%;
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 6px;
+  min-height: 36px;
+  margin-bottom: -8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.timer__settings:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.timer__settings svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 /* ---------- Settings ---------- */
-
-.settings {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-}
-
-.settings__heading {
-  margin: 0;
-  font-size: 1.05rem;
-}
 
 .settings__group {
   display: flex;
@@ -1367,8 +1379,17 @@ textarea {
   margin-top: 8px;
 }
 
+/* The same size in every section, so that nothing moves when you go to another one. */
 .dialog.app-settings {
-  width: min(500px, calc(100vw - 32px));
+  width: min(680px, calc(100vw - 32px));
+  height: min(600px, calc(100dvh - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+
+.dialog.app-settings[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 168px minmax(0, 1fr);
 }
 
 /* Nothing over the page, so that you see the colors you pick as they are. */
@@ -1376,23 +1397,81 @@ textarea {
   background: none;
 }
 
-/* Stays in view while the settings scroll under it. */
 .app-settings__head {
-  position: sticky;
-  z-index: 1;
-  /* At the edge of the window, past its padding. */
-  top: -24px;
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: -24px -24px 4px;
   padding: 14px 14px 10px 24px;
-  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
-/* Nor does it cover what you get to with the keyboard. */
-.dialog.app-settings {
-  scroll-padding-top: 72px;
+.app-settings__sections {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border-right: 1px solid var(--border);
+}
+
+.app-settings__sections button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-settings__sections button:hover {
+  color: var(--text);
+}
+
+.app-settings__sections button[aria-selected='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.app-settings__panel {
+  padding: 20px 24px 24px;
+  overflow-y: auto;
+}
+
+@media (max-width: 640px) {
+  .dialog.app-settings[open] {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .app-settings__sections {
+    flex-direction: row;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .app-settings__sections button {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    text-align: center;
+  }
+}
+
+@media (max-width: 360px) {
+  .app-settings__sections {
+    gap: 0;
+    padding: 8px 6px;
+  }
+
+  .app-settings__sections button {
+    padding: 0 4px;
+  }
+
+  .app-settings__panel {
+    padding: 20px 16px 24px;
+  }
 }
 
 .app-settings__head button {
@@ -1424,20 +1503,6 @@ textarea {
 
 .app-settings .settings__group + .settings__group {
   margin-top: 20px;
-}
-
-/* The last one; the buttons follow it. */
-.app-settings .settings__group:nth-last-child(2) {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.app-settings .setup__option + .settings__text {
-  margin: -12px 0 0 28px;
-}
-
-.app-settings .dialog__buttons {
-  margin-top: 24px;
 }
 
 .app-settings__row {
@@ -4206,7 +4271,7 @@ textarea {
   position: absolute;
   display: flex;
   flex-direction: column;
-  /* The same as NOTE in todo.ts. One with a picture can have another width. */
+  /* The same as NOTE in todo.ts, unless you made it another size. */
   width: 190px;
   min-height: 170px;
   padding: 14px 8px 4px 14px;
@@ -4528,9 +4593,52 @@ button.pin {
   touch-action: none;
 }
 
-.note-resize:focus-visible {
+.note-resize:focus {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* Over the corner of the paper, clear of the "..." button. */
+.note-card > .note-resize {
+  right: -9px;
+  bottom: -9px;
+  width: 22px;
+  height: 22px;
+}
+
+.note-card--file > .note-resize {
+  right: 6px;
+  bottom: 6px;
+  width: 24px;
+  height: 24px;
+}
+
+/* As large on screen as on a board that isn't zoomed out. */
+.board[data-zoomed] .note-card:not([data-writing]) .note-resize {
+  scale: calc(1 / var(--zoom));
+  transform-origin: 100% 100%;
+}
+
+/* This one grows away from the "..." button. */
+.board[data-zoomed] .note-card:not(.note-card--file) > .note-resize {
+  transform-origin: 0 0;
+}
+
+/* Larger, for a finger. A plain note has it once you tap it. */
+@media (hover: none) {
+  .note-card .note-resize {
+    width: 32px;
+    height: 32px;
+  }
+
+  .note-card:not(.note-card--file) > .note-resize {
+    right: -19px;
+    bottom: -19px;
+  }
+
+  .note-card:not(.note-card--file, :focus-within, [data-sizing]) > .note-resize {
+    display: none;
+  }
 }
 
 @media (hover: hover) {

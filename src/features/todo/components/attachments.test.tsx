@@ -232,8 +232,8 @@ it('says what couldn’t be added, and adds nothing for it', async () => {
 
 const IMAGE = { id: 'f', name: 'shot.png', type: 'image/png', size: 1, picture: { id: 'f', width: 400, height: 300 } };
 const handle = (name = 'shot.png') => screen.getByRole('slider', { name: `Size of ${name}` });
-const point = (type: string, x: number, buttons = 1) =>
-  fireEvent(handle(), new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 0, button: 0, buttons }));
+const point = (type: string, x: number, buttons = 1, y = 0, name?: string) =>
+  fireEvent(handle(name), new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons }));
 
 it('resizes an image on the board by its corner, without moving or opening it', async () => {
   const { saved } = await start([{ id: 'a', title: 'shot', files: [IMAGE] }]);
@@ -288,4 +288,124 @@ it('has nothing to resize on a file without a picture', async () => {
   await start([{ id: 'a', title: 'cover', files: [{ ...IMAGE, name: 'cover.docx', picture: null }] }]);
   await pinned('cover.docx');
   expect(screen.queryByRole('slider')).toBeNull();
+});
+
+it('resizes a plain note both ways by its corner, without moving it', async () => {
+  const { saved } = await start([{ id: 'a', title: 'Call' }]);
+  const card = row('Call');
+  const pull = (type: string, x: number, y: number, buttons = 1) => point(type, x, buttons, y, 'Call');
+  pull('pointerdown', 100, 100);
+  pull('pointermove', 210, 150);
+  expect(card.style).toMatchObject({ width: '300px', minHeight: '220px' });
+  expect((await saved())[0]).toMatchObject({ width: null, height: null });
+  pull('pointerup', 210, 150, 0);
+  expect((await saved())[0]).toMatchObject({ width: 300, height: 220, x: 0.1, y: 10 });
+  expect(card.style).toMatchObject({ width: '300px', minHeight: '220px' });
+
+  fireEvent.doubleClick(handle('Call'));
+  expect((await saved())[0]).toMatchObject({ width: null, height: null });
+  expect(card.style).toMatchObject({ width: '190px', minHeight: '' });
+});
+
+it('leaves the height of a note alone while you only make it wider', async () => {
+  const { saved } = await start([{ id: 'a', title: 'Call' }]);
+  // Its text makes it higher than it has to be.
+  Object.defineProperty(row('Call'), 'offsetHeight', { value: 260 });
+  const pull = (type: string, x: number, y: number, buttons = 1) => point(type, x, buttons, y, 'Call');
+  pull('pointerdown', 100, 100);
+  pull('pointermove', 160, 102);
+  pull('pointerup', 160, 102, 0);
+  expect((await saved())[0]).toMatchObject({ width: 250, height: 170 });
+  pull('pointerdown', 100, 100);
+  pull('pointermove', 100, 140);
+  pull('pointerup', 100, 140, 0);
+  expect((await saved())[0]).toMatchObject({ width: 250, height: 300 });
+});
+
+it('resizes a plain note with the arrow keys, and takes that back', async () => {
+  const { saved } = await start([{ id: 'a', title: 'Call' }]);
+  const key = (key: string) => fireEvent.keyDown(handle('Call'), { key });
+  key('ArrowRight');
+  key('ArrowDown');
+  expect((await saved())[0]).toMatchObject({ width: 214, height: 194, x: 0.1, y: 10 });
+  expect(handle('Call').getAttribute('aria-valuetext')).toBe('214 pixels wide, 194 high');
+  key('ArrowLeft');
+  key('ArrowUp');
+  key('ArrowUp');
+  expect((await saved())[0]).toMatchObject({ width: 190, height: 146 });
+  fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+  expect((await saved())[0]).toMatchObject({ width: 190, height: 170 });
+  expect(screen.getByText('Undone: Resized “Call”.')).toBeTruthy();
+});
+
+it.each([
+  ['a note', { title: 'Call' }, 'Call', 'Call'],
+  ['a picture', { title: 'shot', files: [IMAGE] }, 'shot', 'shot.png'],
+])('goes to the corner of %s from its menu, and not on the way through the board', async (_, note, name, sized) => {
+  const { saved } = await start([{ id: 'a', ...note }]);
+  expect(handle(sized).tabIndex).toBe(-1);
+  const menu = screen.getByRole('button', { name: `${name} options` });
+  fireEvent.click(menu);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Resize' }));
+  expect(document.activeElement).toBe(handle(sized));
+  fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+  expect((await saved())[0].width).toBe(214);
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(document.activeElement).toBe(menu);
+});
+
+it('scrolls the page while you resize near its edge, and keeps the corner under the mouse', async () => {
+  const { saved } = await start([{ id: 'a', title: 'Call' }]);
+  const scrollBy = vi.fn();
+  vi.stubGlobal('scrollBy', scrollBy);
+  try {
+    const low = window.innerHeight - 5;
+    const pull = (type: string, y: number, buttons = 1) => point(type, 100, buttons, y, 'Call');
+    pull('pointerdown', low - 100);
+    pull('pointermove', low - 90);
+    pull('pointermove', low);
+    await act(() => new Promise((r) => setTimeout(r, 60)));
+    expect(scrollBy.mock.lastCall![0].top).toBeGreaterThan(0);
+    expect(row('Call').style.minHeight).toBe('270px');
+    vi.stubGlobal('scrollY', 80);
+    fireEvent.scroll(window);
+    expect(row('Call').style.minHeight).toBe('350px');
+    pull('pointerup', low, 0);
+    expect((await saved())[0]).toMatchObject({ width: 190, height: 350 });
+    scrollBy.mockClear();
+    await act(() => new Promise((r) => setTimeout(r, 40)));
+    expect(scrollBy).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('lets you write on a note after a tap, which a phone follows up with a mouse press', async () => {
+  await start([{ id: 'a', title: 'Call' }]);
+  const card = row('Call');
+  const text = within(card).getByRole('textbox');
+  // False when the browser is kept from moving the focus.
+  expect(fireEvent.mouseDown(card)).toBe(true);
+  act(() => text.focus());
+  expect(fireEvent.mouseDown(card)).toBe(false);
+  expect(fireEvent.mouseDown(text)).toBe(true);
+});
+
+it('stops scrolling once the note is as high as it can be', async () => {
+  await start([{ id: 'a', title: 'Call' }]);
+  const scrollBy = vi.fn();
+  vi.stubGlobal('scrollBy', scrollBy);
+  try {
+    const low = window.innerHeight - 5;
+    const pull = (type: string, y: number) => point(type, 100, 1, y, 'Call');
+    pull('pointerdown', low - 600);
+    pull('pointermove', low - 590);
+    pull('pointermove', low);
+    expect(row('Call').style.minHeight).toBe('640px');
+    scrollBy.mockClear();
+    await act(() => new Promise((r) => setTimeout(r, 60)));
+    expect(scrollBy).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

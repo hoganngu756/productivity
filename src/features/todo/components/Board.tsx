@@ -38,7 +38,7 @@ interface Props {
   onConnect: (from: string, to: string) => void;
   onDisconnect: (from: string, to: string) => void;
   /** Puts it on top, along with another change. */
-  onRaise: (id: string, change?: Partial<Pick<Todo, 'x' | 'y' | 'width'>>) => void;
+  onRaise: (id: string, change?: Partial<Pick<Todo, 'x' | 'y' | 'width' | 'height'>>) => void;
 }
 
 /**
@@ -188,7 +188,7 @@ export function Board({ todos, taskProps, zoom: wanted, handle, arranged, onArra
     onRaise: () => onRaise(item.id),
     onResize: (to) => {
       settle();
-      onRaise(item.id, { width: to });
+      onRaise(item.id, to);
     },
     onFollow: (at) => strings.current?.follow(item.id, at && pinOf(at)),
     onDraw: (at) => draw(item.id, at),

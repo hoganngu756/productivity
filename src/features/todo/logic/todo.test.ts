@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, createTodo, doneTodos, dueLabel, freeSpot, insertAfter, monthDays, moveTodo, noteWidth, openTodos, sanitizeTodos, squeezed, stepMonth, tidy, todoEntries } from './todo';
+import { addDays, createTodo, doneTodos, dueLabel, freeSpot, insertAfter, monthDays, moveTodo, noteHeight, noteWidth, openTodos, sanitizeTodos, squeezed, stepMonth, tidy, todoEntries, type Todo } from './todo';
 
 const TODAY = '2026-12-31';
 const at = (id: string, position: number, more = {}) => ({ ...createTodo({}, []), id, position, ...more });
@@ -87,7 +87,7 @@ it('says the year only of days that are far off', () => {
 
 it('keeps what it can of damaged data, and tasks from before the board', () => {
   expect(sanitizeTodos([null, { title: 'no id' }, { id: 'x', title: 4, due: 'soon', doneAt: 'yes', color: 'beige', x: 7, y: -3 }])).toEqual([
-    { id: 'x', title: '', marks: [], due: null, repeat: null, nextId: null, doneAt: null, position: 0, color: 'yellow', files: [], asNote: false, links: [], boardId: 'board', width: null, x: 2, y: 0, z: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },
+    { id: 'x', title: '', marks: [], due: null, repeat: null, nextId: null, doneAt: null, position: 0, color: 'yellow', files: [], asNote: false, links: [], boardId: 'board', width: null, height: null, x: 2, y: 0, z: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },
   ]);
   expect(sanitizeTodos([{ id: 'old', title: 'Old' }])[0]).toMatchObject({ x: null, y: null });
   expect(sanitizeTodos([{ id: 'x', due: '2026-02-31' }])[0].due).toBeNull();
@@ -141,10 +141,25 @@ describe('a note that was resized', () => {
     expect(noteWidth({ ...image(400), files: [{ ...file, picture: null }] }, 1000)).toBe(190);
   });
 
+  it('is as large as you made it without a picture too', () => {
+    const plain = (width: number | null, height: number | null) => createTodo({ title: 'Call', width, height }, []);
+    const size = (todo: Todo) => [noteWidth(todo, 1000), noteHeight(todo)];
+    expect(size(plain(null, null))).toEqual([190, null]);
+    expect(size(plain(400, 300))).toEqual([400, 300]);
+    expect(size(plain(5000, 5000))).toEqual([640, 640]);
+    expect(size(plain(10, 10))).toEqual([150, 90]);
+    // As high as its picture makes it.
+    expect(size({ ...image(400, { asNote: true }), height: 300 })).toEqual([400, null]);
+    // From when it had a picture.
+    expect(size(plain(400, null))).toEqual([190, null]);
+  });
+
   it('keeps a width from storage, unless it is no width', () => {
     expect(sanitizeTodos([{ id: 'a', width: 300 }])[0].width).toBe(300);
     expect(sanitizeTodos([{ id: 'a', width: -3 }])[0].width).toBeNull();
     expect(sanitizeTodos([{ id: 'a', width: 'wide' }])[0].width).toBeNull();
+    expect(sanitizeTodos([{ id: 'a', height: 300 }])[0].height).toBe(300);
+    expect(sanitizeTodos([{ id: 'a', height: -3 }])[0].height).toBeNull();
   });
 
   it('gets the room it needs in rows', () => {

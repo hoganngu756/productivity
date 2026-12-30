@@ -1,10 +1,11 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { Toggle } from '../../../components/Toggle';
 import { PHASE_LABELS, PHASES } from '../logic/phases';
 import { DURATION_LIMITS, INTERVAL_LIMITS, type TimerSettings } from '../logic/settings';
 import { notificationPermission, requestNotificationPermission, type PermissionState } from '../services/notify';
 import { TabPreview } from './TabPreview';
 
-interface Props {
+export interface TimerSettingsProps {
   settings: TimerSettings;
   title: string;
   /** A session is running or paused. */
@@ -12,7 +13,8 @@ interface Props {
   onChange: (patch: Partial<TimerSettings>) => void;
 }
 
-export function SettingsPanel({ settings, title, inSession, onChange }: Props) {
+/** The timer's part of the settings window. */
+export function SettingsPanel({ settings, title, inSession, onChange }: TimerSettingsProps) {
   const [permission, setPermission] = useState<PermissionState>(notificationPermission);
 
   const setNotifications = async (on: boolean) => {
@@ -23,11 +25,7 @@ export function SettingsPanel({ settings, title, inSession, onChange }: Props) {
   };
 
   return (
-    <section className="settings" aria-labelledby="settings-heading">
-      <h2 id="settings-heading" className="settings__heading">
-        Timer settings
-      </h2>
-
+    <>
       <fieldset className="settings__group">
         <legend>Durations (minutes)</legend>
         <div className="settings__grid">
@@ -75,15 +73,6 @@ export function SettingsPanel({ settings, title, inSession, onChange }: Props) {
       </fieldset>
 
       <fieldset className="settings__group">
-        <legend>Sounds</legend>
-        <Toggle
-          checked={settings.buttonSounds}
-          onChange={(v) => onChange({ buttonSounds: v })}
-          label="Click sound on buttons"
-        />
-      </fieldset>
-
-      <fieldset className="settings__group">
         <legend>Small timer</legend>
         <Toggle
           checked={settings.showSmallTimer}
@@ -103,39 +92,7 @@ export function SettingsPanel({ settings, title, inSession, onChange }: Props) {
         />
         <TabPreview title={title} />
       </fieldset>
-    </section>
-  );
-}
-
-function Toggle(props: {
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  label: string;
-  hint?: ReactNode;
-  disabled?: boolean;
-}) {
-  const id = useId();
-  return (
-    <div className="toggle">
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        className="toggle__input"
-        checked={props.checked}
-        disabled={props.disabled}
-        onChange={(e) => props.onChange(e.target.checked)}
-        aria-describedby={props.hint ? `${id}-hint` : undefined}
-      />
-      <label htmlFor={id} className="toggle__label">
-        {props.label}
-      </label>
-      {props.hint && (
-        <p id={`${id}-hint`} className="toggle__hint">
-          {props.hint}
-        </p>
-      )}
-    </div>
+    </>
   );
 }
 

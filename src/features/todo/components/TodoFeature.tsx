@@ -750,6 +750,9 @@ export function TodoFeature({ data: source, events: eventSource, googleEvents = 
               const covered = note.z < top || open.some((n) => n.id !== id && n.z === top);
               if (!change && !covered) return;
               actions.update(id, { ...change, ...(covered && { z: top + 1 }) });
+              // You see that it was, so only undoing it says so.
+              const step = history.last();
+              if (step && change && 'width' in change) step.text = `Resized “${todoName(note)}”.`;
             }}
           />
           {open.length === 0 && <p className="board__empty">Double-click anywhere to stick a note here.</p>}

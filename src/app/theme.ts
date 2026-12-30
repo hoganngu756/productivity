@@ -15,7 +15,6 @@ export async function loadTheme(): Promise<ThemePreference> {
 export function applyTheme(theme: ThemePreference) {
   if (theme === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
-  colorTitleBar();
 }
 
 /** The installed app's title bar goes with the page. */
@@ -28,6 +27,7 @@ export function useTheme(initial: ThemePreference) {
   const [theme, setTheme] = useState(initial);
   useEffect(() => {
     applyTheme(theme);
+    colorTitleBar();
     void storage.set(KEY, theme);
     if (theme !== 'system') return;
     const dark = window.matchMedia?.('(prefers-color-scheme: dark)');
