@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { Attachment } from '../../../lib/attachments';
 import { Menu, type MenuItem } from '../../../components/Menu';
 import { useTabbed } from '../hooks/useTabbed';
+import { withMod } from '../../../lib/keys';
 import type { TodoPatch } from '../hooks/useTodos';
 import { editMarks, kindsAt, segments, toggleMark, type MarkKind } from '../logic/marks';
 import { repeatLabel } from '../logic/repeat';
@@ -92,7 +93,6 @@ export function TaskRepeat({ todo: { repeat, doneAt } }: TaskProps) {
   );
 }
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const KEYS: Partial<Record<string, MarkKind>> = { b: 'bold', i: 'italic', u: 'underline' };
 
 /** The text, changed where it is shown. ⌘B, ⌘I and ⌘U (Ctrl elsewhere) format it. */
@@ -138,7 +138,7 @@ export function TaskText({ todo, onChange, onKeyDown }: TaskProps & { onKeyDown?
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;
           const kind = KEYS[e.key.toLowerCase()];
-          if (kind && (isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.shiftKey && !e.altKey) {
+          if (kind && withMod(e) && !e.shiftKey && !e.altKey) {
             // The browser has other uses for some of them.
             e.preventDefault();
             format(kind, e.currentTarget);

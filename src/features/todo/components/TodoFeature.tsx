@@ -17,10 +17,14 @@ import { GoogleEventWindow } from '../../googleCalendar';
 import { useAttachments } from '../hooks/useAttachments';
 import { useFound } from '../hooks/useFound';
 import { useHeld } from '../hooks/useHeld';
+import { useHistory, type Step } from '../hooks/useHistory';
 import { DELETED_HREF, useOnDeleted } from '../hooks/useOnDeleted';
+import { useShortcuts } from '../hooks/useShortcuts';
+import { isLive } from '../../../lib/trash';
 import { useMedia } from '../../../lib/useMedia';
 import type { NotePlace, TodosState } from '../hooks/useTodos';
-import { deletedWith, FIRST_BOARD, homeOf, type Board as TaskBoard } from '../logic/board';
+import { deletedWith, FIRST_BOARD, homeOf, larger, smaller, type Board as TaskBoard } from '../logic/board';
+import type { Change } from '../logic/history';
 import { linkedTo, linksOn } from '../logic/links';
 import { firstOn, repeatLabel, type Repeat } from '../logic/repeat';
 import { byDate, dayName, doneTodos, dueLabel, isBlank, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
@@ -31,6 +35,7 @@ import { Calendar } from './Calendar';
 import { ConnectDialog } from './ConnectDialog';
 import { MoveDialog } from './MoveDialog';
 import { RepeatDialog } from './RepeatDialog';
+import { ShortcutsWindow } from './ShortcutsWindow';
 import { TaskLine } from './TaskLine';
 import { TaskList } from './TaskList';
 import type { TaskProps } from './TaskParts';
@@ -80,7 +85,10 @@ interface Props {
 }
 
 /** The tasks, as sticky notes on a board, as a list or on a calendar, which has the events too. */
-export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stored }: Props) {
+export function TodoFeature({ data: source, events: eventSource, googleEvents = NO_EVENTS, view: stored }: Props) {
+  const history = useHistory(source, eventSource);
+  const data = { ...source, actions: history.todos };
+  const events = { ...eventSource, actions: history.events };
   const { todos, deleted, boards, deletedBoards, actions, saveFailed, retrySave } = data;
   const [view, setView] = useState(stored.initial);
   const [sort, setSort] = useState<TodoSort>(stored.sort ?? 'mine');
@@ -118,6 +126,26 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   const now = Math.max(useNow(), Date.now());
   const today = dayStamp(now);
   const found = useFound();
+  const [showKeys, setShowKeys] = useState(false);
+  /** After something was undone or done again: goes to the board where that shows. */
+  const reveal = (changes: readonly Change[]) => {
+    const isBack = (c: Change) => c.after !== undefined && isLive(c.after);
+    const board = changes.find((c) => c.list === 'boards' && isBack(c) && !(c.before && isLive(c.before)));
+    if (board) return pickBoard(board.id);
+    const task = changes.find((c) => c.list === 'todos' && isBack(c) && !isBlank(c.after as Todo));
+    if (!task || showsAll) return;
+    const { id } = homeOf(task.after as Todo, source.latestBoards());
+    if (id !== here.id) pickBoard(id);
+  };
+  /** Says what the last action did, with a way to undo that. */
+  const sayDone = (text: string, also?: Step['also']) => {
+    const step = history.last();
+    if (step) Object.assign(step, { text, also });
+    setNotice(text, screen, () => {
+      const undone = step && history.undo(step);
+      if (undone) reveal(undone.changes);
+    });
+  };
   const { exportBackup } = useBackup((text) => setNotice(text, screen));
 
   /** Undoing it would move notes you don't see. */
@@ -202,6 +230,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   };
   /** A task left empty goes, but not while you use its menu, choose how often it repeats, or go to another window. */
   const onBlur = (e: FocusEvent) => {
+    if (e.target instanceof HTMLTextAreaElement) history.seal();
     const empty = emptyRow(e.target);
     const to = e.relatedTarget as Element | null;
     const row = e.target.closest<HTMLElement>('[data-id]');
@@ -229,7 +258,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     const ids = gone.map((t) => t.id);
     focusAfter(ids);
     actions.remove(ids);
-    setNotice(`Deleted ${what}.`, null, () => actions.restore(ids));
+    sayDone(`Deleted ${what}.`);
   };
   /** For when the button that was pressed is gone. */
   const focusHeading = () => root.current?.querySelector('h1')?.focus({ preventScroll: true });
@@ -249,9 +278,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     writeOn(todo);
     actions.update(todo.id, due ? { due } : { due, repeat: null });
     const name = `“${todoName(todo)}”`;
-    setNotice(due ? `Moved ${name} to ${dayName(due)}.` : `Took the date off ${name}.`, null, () =>
-      actions.update(todo.id, { due: todo.due, repeat: todo.repeat }),
-    );
+    sayDone(due ? `Moved ${name} to ${dayName(due)}.` : `Took the date off ${name}.`);
   };
 
   /** The task you're choosing how often to repeat. */
@@ -271,9 +298,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     if (!repeat && !todo.repeat) return;
     actions.update(todo.id, { repeat, ...(repeat && { due: firstOn(repeat, todo.due ?? today) }) });
     const name = `“${todoName(todo)}”`;
-    setNotice(repeat ? `${name} now repeats ${repeatLabel(repeat)}.` : `${name} no longer repeats.`, null, () =>
-      actions.update(todo.id, { repeat: todo.repeat, due: todo.due }),
-    );
+    sayDone(repeat ? `${name} now repeats ${repeatLabel(repeat)}.` : `${name} no longer repeats.`);
   };
 
   /** The board you're giving a name: the open one, or a new one. */
@@ -289,10 +314,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     const { id, name } = here;
     actions.removeBoard(id);
     pickBoard(boards.find((b) => b.id !== id)!.id);
-    setNotice(`Deleted “${name}” and its tasks.`, null, () => {
-      actions.restoreBoard(id);
-      pickBoard(id);
-    });
+    sayDone(`Deleted “${name}” and its tasks.`);
   };
   /** The task you're choosing another board for. */
   const [moving, setMoving] = useState<string | null>(null);
@@ -311,7 +333,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     else if (row) focusOn.current = nextTo(row, [todo.id]) ?? null;
     // It gets a free place there.
     actions.update(todo.id, { boardId: to.id, x: null, y: null });
-    setNotice(`Moved “${todoName(todo)}” to ${to.name}.`, null, () => actions.update(todo.id, { boardId: todo.boardId, x: todo.x, y: todo.y }));
+    sayDone(`Moved “${todoName(todo)}” to ${to.name}.`);
   };
 
   /** The note you're choosing others for, to connect it to. */
@@ -324,12 +346,12 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   const bothNames = (...ids: string[]) => ids.map((id) => `“${todoName(open.find((t) => t.id === id)!)}”`).join(' and ');
   const disconnect = (a: string, b: string) => {
     actions.disconnect(a, b);
-    setNotice(`Disconnected ${bothNames(a, b)}.`, null, () => actions.connect(a, b));
+    sayDone(`Disconnected ${bothNames(a, b)}.`);
   };
   const connect = (a: string, b: string) => {
     if (linkedTo(open, a).includes(b)) return;
     actions.connect(a, b);
-    setNotice(`Connected ${bothNames(a, b)}.`, null, () => actions.disconnect(a, b));
+    sayDone(`Connected ${bothNames(a, b)}.`);
   };
   /** Gives a note strings to these, and to no others. */
   const reconnect = (todo: Todo, next: readonly string[]) => {
@@ -337,17 +359,18 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     const gone = before.filter((id) => !next.includes(id));
     const added = next.filter((id) => !before.includes(id));
     if (gone.length + added.length === 1) return gone.length ? disconnect(todo.id, gone[0]) : connect(todo.id, added[0]);
-    const change = (off: readonly string[], on: readonly string[]) => {
-      for (const id of off) actions.disconnect(todo.id, id);
-      for (const id of on) actions.connect(todo.id, id);
-    };
-    change(gone, added);
-    setNotice(`Changed what “${todoName(todo)}” is connected to.`, null, () => change(added, gone));
+    for (const [ids, act] of [[gone, actions.disconnect], [added, actions.connect]] as const) {
+      for (const id of ids) {
+        act(todo.id, id);
+        history.joinRest();
+      }
+    }
+    sayDone(`Changed what “${todoName(todo)}” is connected to.`);
   };
 
   const attachments = useAttachments({
     data,
-    say: (text, undo) => setNotice(text, screen, undo),
+    say: (text, undoable) => (undoable ? sayDone(text) : setNotice(text, screen)),
     fieldsAt: (e) => ({
       color,
       boardId: target.id,
@@ -384,35 +407,33 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     }
     const added = events.actions.add(fields);
     setGoTo({ day: fields.day });
-    setNotice(`Added “${eventName(added)}” on ${dayName(added.day)}.`, null, () => events.actions.remove(added.id));
+    sayDone(`Added “${eventName(added)}” on ${dayName(added.day)}.`);
   };
   const removeEvent = (event: CalendarEvent) => {
     setEditing(null);
     events.actions.remove(event.id);
-    setNotice(`Deleted “${eventName(event)}”.`, null, () => events.actions.restore(event.id));
+    sayDone(`Deleted “${eventName(event)}”.`);
   };
   const moveEvent = (event: CalendarEvent, day: string) => {
     events.actions.update(event.id, { day });
-    setNotice(`Moved “${eventName(event)}” to ${dayName(day)}.`, null, () => events.actions.update(event.id, { day: event.day }));
+    sayDone(`Moved “${eventName(event)}” to ${dayName(day)}.`);
   };
 
+  const latestWidths = useRef(widths);
   const arrange = (width: number) => {
-    if (width === arranged) return;
-    const next = { ...widths, [here.id]: width };
-    setWidths(next);
-    stored.saveWidths?.(next);
+    if (width === latestWidths.current[here.id]) return;
+    latestWidths.current = { ...latestWidths.current, [here.id]: width };
+    setWidths(latestWidths.current);
+    stored.saveWidths?.(latestWidths.current);
   };
   /** Moves notes on the board, with a way back to how they were. */
   const relayout = (text: string, places: NotePlace[], width?: number) => {
-    const before = open.map(({ id, x, y }) => ({ id, x, y }));
     actions.place(places);
     if (width) arrange(width);
-    setNotice(text, null, () => {
-      actions.place(before);
-      if (arranged === null) return;
-      setWidths(widths);
-      stored.saveWidths?.(widths);
-    });
+    const now = latestWidths.current[here.id];
+    sayDone(text, { undo: () => arranged !== null && arrange(arranged), redo: () => now && arrange(now) });
+    // Such as moving the note that this makes room for.
+    if (text === REFITTED) history.joinRest();
   };
 
   const links = view === 'board' && !narrow ? linksOn(open) : [];
@@ -438,7 +459,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
       held.hold(todo.id);
       const next = actions.finish(todo.id, today);
       const text = finishedText(todo) + (next?.due ? ` Next: ${dueLabel(next.due, today)}.` : '');
-      setNotice(text, null, () => actions.reopen(todo.id));
+      sayDone(text);
     },
     onRepeat: () => setRepeating(todo.id),
     board: showsAll ? homeOf(todo, boards).name : undefined,
@@ -468,6 +489,48 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
       writeIn.current = todo.id;
     },
     onShowFiles: () => attachments.list(todo.id),
+  });
+
+  const undoOrRedo = (way: 'undo' | 'redo', field: HTMLElement | null) => {
+    if (onDeleted) return false;
+    if (field) {
+      const id = field instanceof HTMLTextAreaElement ? field.closest<HTMLElement>('[data-id]')?.dataset.id : undefined;
+      if (id === undefined && (field as HTMLInputElement).value !== '') return false;
+      // What you're typing is up to the browser, which goes back word by word.
+      if (id !== undefined && history.isTyping(id)) return false;
+      if (way === 'undo' && emptyRow(field)) {
+        field.blur();
+        return true;
+      }
+    }
+    const done = history[way]();
+    if (!done) return false;
+    reveal(done.changes);
+    const { text } = done.step;
+    if (way === 'undo') setNotice(text ? `Undone: ${text}` : 'Undid the last change.', null, undefined, true);
+    else setNotice(text ?? 'Did that again.', null, undefined, true);
+    return true;
+  };
+  const zoom = zooms[here.id] ?? 1;
+  const zoomKey = (to: number | undefined) => (view === 'board' && !narrow ? () => to !== undefined && zoomTo(to) : undefined);
+  useShortcuts({
+    root,
+    onUndo: undoOrRedo,
+    keys: onDeleted
+      ? {}
+      : {
+          n: () => (view === 'board' ? addNote(board.current!.free()) : view === 'list' ? addField.current?.focus() : addOn(null)),
+          e: newEvent,
+          b: () => show('board'),
+          l: () => show('list'),
+          c: () => show('calendar'),
+          '-': zoomKey(smaller(zoom)),
+          '+': zoomKey(larger(zoom)),
+          // The same key, without Shift.
+          '=': zoomKey(larger(zoom)),
+          '0': zoomKey(1),
+          '?': () => setShowKeys(true),
+        },
   });
 
   const newTask = (
@@ -506,7 +569,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
           <div className="page-head__actions todos__actions">
             {view === 'board' && (
               <>
-                {!narrow && <ZoomControl zoom={zooms[here.id] ?? 1} onZoom={zoomTo} />}
+                {!narrow && <ZoomControl zoom={zoom} onZoom={zoomTo} />}
                 <button
                   type="button"
                   className="button todos__tidy"
@@ -545,6 +608,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
                 // Beside the others, they would leave no room for the name of the board.
                 ...(tight && view === 'board' ? [{ label: 'New event', onSelect: newEvent }] : []),
                 ...(narrow && view === 'calendar' ? [{ label: 'New task', onSelect: () => addOn(null) }] : []),
+                ...(narrow ? [] : [{ label: 'Keyboard shortcuts', onSelect: () => setShowKeys(true) }]),
                 { label: 'Recently deleted', onSelect: () => (window.location.hash = DELETED_HREF) },
               ]}
             />
@@ -554,6 +618,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
 
       <Notice notice={notice} onClose={() => setNotice('')} />
       {attachments.windows}
+      {showKeys && <ShortcutsWindow onClose={() => setShowKeys(false)} />}
       {asked && (
         <RepeatDialog
           todo={asked}
@@ -668,13 +733,14 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
             key={here.id}
             todos={open}
             taskProps={taskProps}
-            zoom={zooms[here.id] ?? 1}
+            zoom={zoom}
             handle={board}
             arranged={arranged}
             onArrange={arrange}
             onRefit={(places, width) => relayout(REFITTED, places, width)}
             onAdd={addNote}
-            onPlace={actions.place}
+            // By itself, so there is nothing to undo.
+            onPlace={source.actions.place}
             links={links}
             onConnect={connect}
             onDisconnect={disconnect}

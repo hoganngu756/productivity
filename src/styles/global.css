@@ -4740,6 +4740,50 @@ button.pin {
   overflow-wrap: anywhere;
 }
 
+.shortcuts {
+  width: min(680px, 100vw - 80px);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px 40px;
+}
+
+.shortcuts section:first-child {
+  grid-row: span 2;
+}
+
+.shortcuts h3 {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+}
+
+.shortcuts dl {
+  margin: 0;
+}
+
+.shortcuts dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 34px;
+}
+
+.shortcuts dd {
+  flex: none;
+  margin: 0;
+}
+
+.shortcuts kbd {
+  display: inline-block;
+  min-width: 28px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 .files-dialog .note-files {
   gap: 4px;
   margin: 0 -8px;

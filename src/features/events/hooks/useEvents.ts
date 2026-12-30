@@ -43,8 +43,8 @@ export function useEvents({ initial, store }: EventData) {
   const events = useMemo(() => items.filter(isLive), [items]);
   const deleted = useMemo(() => items.filter((e) => !isLive(e)), [items]);
   return useMemo(
-    () => ({ events, deleted, all: items, latest, actions, saveFailed, retrySave }),
-    [events, deleted, items, latest, actions, saveFailed, retrySave],
+    () => ({ events, deleted, all: items, latest, newest: latestAll, rewrite: change, actions, saveFailed, retrySave }),
+    [events, deleted, items, latest, latestAll, change, actions, saveFailed, retrySave],
   );
 }
 

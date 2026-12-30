@@ -314,7 +314,7 @@ export function TaskFiles({ todo, onShowFiles }: TaskProps) {
   );
 }
 
-function Window({ title, wide, onClose, actions, children }: { title: string; wide?: boolean; onClose: () => void; actions: ReactNode; children: ReactNode }) {
+export function Window({ title, wide, onClose, actions, children }: { title: string; wide?: boolean; onClose: () => void; actions: ReactNode; children: ReactNode }) {
   return (
     <dialog
       {...useModal(onClose)}

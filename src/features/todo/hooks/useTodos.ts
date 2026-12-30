@@ -123,6 +123,16 @@ export function useTodos({ initial, store, boards: boardData = ONE_BOARD }: Todo
     if (dropExpired(latestBoards()) !== latestBoards()) changeBoards((all) => dropExpired(all));
   }, [latestAll, change, latestBoards, changeBoards]);
 
+  /** All there is, with what was deleted. */
+  const newest = useCallback(() => ({ todos: latestAll(), boards: latestBoards() }), [latestAll, latestBoards]);
+  /** Changes a whole list. Null leaves it alone. */
+  const rewrite = useCallback(
+    (tasks: ((all: Todo[]) => Todo[]) | null, boards: ((all: Board[]) => Board[]) | null) => {
+      if (boards) changeBoards(boards);
+      if (tasks) change(tasks);
+    },
+    [change, changeBoards],
+  );
   /** Without what was deleted. */
   const latest = useCallback(() => latestAll().filter(isLive), [latestAll]);
   const todos = useMemo(() => items.filter(isLive), [items]);
@@ -134,8 +144,8 @@ export function useTodos({ initial, store, boards: boardData = ONE_BOARD }: Todo
   const saveFailed = tasksFailed || boardsFailed;
   const retrySave = useCallback(() => Promise.all([retryTasks(), retryBoards()]), [retryTasks, retryBoards]);
   return useMemo(
-    () => ({ todos, deleted, all: items, latest, boards, deletedBoards, latestBoards: currentBoards, actions, saveFailed, retrySave }),
-    [todos, deleted, items, latest, boards, deletedBoards, currentBoards, actions, saveFailed, retrySave],
+    () => ({ todos, deleted, all: items, latest, boards, deletedBoards, latestBoards: currentBoards, actions, newest, rewrite, saveFailed, retrySave }),
+    [todos, deleted, items, latest, boards, deletedBoards, currentBoards, actions, newest, rewrite, saveFailed, retrySave],
   );
 }
 

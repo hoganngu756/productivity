@@ -58,3 +58,6 @@ export const sanitizeBoards = (raw: unknown): Board[] =>
 
 /** How small a board can be shown. */
 export const ZOOMS: readonly number[] = [0.5, 0.6, 0.75, 0.9, 1];
+/** Undefined at the last one. */
+export const smaller = (zoom: number) => ZOOMS.filter((z) => z < zoom).at(-1);
+export const larger = (zoom: number) => ZOOMS.find((z) => z > zoom);

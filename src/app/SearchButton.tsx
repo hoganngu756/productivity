@@ -4,8 +4,8 @@ import { problemEntries, type Problem } from '../features/leetcode';
 import { noteEntries, type Note, type Topic } from '../features/notes';
 import { todoEntries, type Board, type Todo } from '../features/todo';
 import { SearchDialog } from './SearchDialog';
+import { isMac, withMod } from '../lib/keys';
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 interface Props {
   topics: Topic[];
@@ -22,7 +22,7 @@ export function SearchButton(props: Props) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      const mod = withMod(e);
       if (!mod || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return;
       // Browsers use it for their address bar.
       e.preventDefault();

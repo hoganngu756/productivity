@@ -4,7 +4,7 @@ import type { NoticeState } from '../lib/useNotice';
 /** How long there is to undo something from here, in ms. */
 const UNDO_MS = 10_000;
 
-/** Says what just happened, over the bottom of the page so that nothing moves. With something to undo, it goes away by itself. */
+/** Says what just happened, over the bottom of the page so that nothing moves. With something to undo, or when it's brief, it goes away by itself. */
 export function Notice({ notice, onClose }: { notice: NoticeState | null; onClose: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
@@ -13,7 +13,7 @@ export function Notice({ notice, onClose }: { notice: NoticeState | null; onClos
   useEffect(() => {
     // The button you were on is gone, without telling.
     if (!notice) return setBusy(false);
-    if (!notice.undo || busy) return;
+    if (!(notice.undo || notice.brief) || busy) return;
     const timer = setTimeout(() => close.current(), UNDO_MS);
     return () => clearTimeout(timer);
   }, [notice, busy]);

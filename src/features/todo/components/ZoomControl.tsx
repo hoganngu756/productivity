@@ -1,4 +1,4 @@
-import { ZOOMS } from '../logic/board';
+import { larger, smaller } from '../logic/board';
 
 interface Props {
   zoom: number;
@@ -25,11 +25,11 @@ export function ZoomControl({ zoom, onZoom }: Props) {
   );
   return (
     <div className="zoom" role="group" aria-label="Zoom">
-      {step('Zoom out', ZOOMS.filter((z) => z < zoom).at(-1), 'M3 8h10')}
+      {step('Zoom out', smaller(zoom), 'M3 8h10')}
       <button type="button" aria-label={`Zoom is ${percent(zoom)}. Back to 100%`} title="Back to 100%" onClick={() => onZoom(1)}>
         {percent(zoom)}
       </button>
-      {step('Zoom in', ZOOMS.find((z) => z > zoom), 'M3 8h10M8 3v10')}
+      {step('Zoom in', larger(zoom), 'M3 8h10M8 3v10')}
       <span className="visually-hidden" aria-live="polite">
         {zoom < 1 && percent(zoom)}
       </span>

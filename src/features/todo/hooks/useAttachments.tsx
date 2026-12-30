@@ -11,8 +11,8 @@ const opened = new Map<string, string>();
 
 interface Options {
   data: Pick<TodosState, 'latest' | 'actions'>;
-  /** Says something, with a way to undo it. An empty text takes it away. */
-  say: (text: string, undo?: () => void) => void;
+  /** Says something, with a way to undo the last action if `undoable`. An empty text takes it away. */
+  say: (text: string, undoable?: boolean) => void;
   /** For a new task: the fields it gets for being dropped here. */
   fieldsAt: (e: DragEvent) => Partial<Pick<Todo, 'x' | 'y' | 'color' | 'boardId' | 'due'>>;
   /** Called with the task that one was removed from. */
@@ -61,10 +61,9 @@ export function useAttachments({ data, say, fieldsAt, onRemoved }: Options) {
     });
   };
   const remove = (todo: Todo, file: Attachment) => {
-    const at = todo.files.indexOf(file);
     actions.detach(todo.id, file.id);
     if (todo.files.length === 1) setListing(null);
-    say(`Removed “${file.name}”.`, () => actions.attach(todo.id, [file], at));
+    say(`Removed “${file.name}”.`, true);
     onRemoved(todo.id);
   };
   const pick = (id: string) => {
