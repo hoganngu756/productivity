@@ -695,7 +695,7 @@ textarea {
 }
 
 /* These show it already. */
-.app[data-view='todo']:has(.todos:is([data-view='board'], [data-view='calendar'])) .event-line {
+.app[data-view='todo']:has(.todos:not([data-view='deleted'])) .event-line {
   display: none;
 }
 
@@ -3648,7 +3648,7 @@ textarea {
 }
 
 .todos[data-view='deleted'],
-.todos[data-view='list'] > :not(.page-head, .notice) {
+.todos[data-view='list'] > :not(.page-head, .notice, .event-row) {
   width: 100%;
   max-width: 680px;
   margin-inline: auto;
@@ -4932,6 +4932,11 @@ button.task-due[data-overdue]:hover {
   left: 4px;
 }
 
+.cal-task span.task-due {
+  display: block;
+  margin: 0;
+}
+
 .cal-task button.task-due {
   margin: 0 0 0 -4px;
 }
@@ -5297,6 +5302,10 @@ button.task-due[data-overdue]:hover {
     background: currentColor;
   }
 
+  .cal__dots i[data-overdue] {
+    background: var(--overdue);
+  }
+
   .cal__side section {
     min-height: 0;
     padding: 0;
@@ -5487,6 +5496,32 @@ button.task-due[data-overdue]:hover {
   .note .title-field textarea,
   .note .title-field::after {
     font-size: 1.75rem;
+  }
+}
+
+/* With someone's own background, the text is on a sheet that lies on it. Where there is no room beside it, the window is the sheet. */
+@media (min-width: 900px) {
+  html[data-own-background]:has(.app[data-view='notes'] .note),
+  html[data-own-background]:has(.app[data-view='leetcode'] .problem),
+  html[data-own-background]:has(.app[data-view='notes'] .note) body,
+  html[data-own-background]:has(.app[data-view='leetcode'] .problem) body {
+    background: var(--bg);
+  }
+
+  [data-own-background] .note {
+    /* From behind the toolbar, which is as wide as the window, to the end. */
+    background: linear-gradient(var(--surface), var(--surface)) center 64px / calc(2 * (var(--half) + 48px)) calc(100% - 64px) no-repeat;
+  }
+
+  [data-own-background] .note .outline--beside {
+    left: calc(50% + var(--half) + 64px);
+  }
+
+  [data-own-background] .problem {
+    padding: 24px 0 16px;
+    background: var(--surface);
+    /* Wider than the text without moving it. */
+    box-shadow: -48px 0 var(--surface), 48px 0 var(--surface);
   }
 }
 

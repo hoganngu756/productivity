@@ -393,6 +393,19 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
 
       {reading?.google && <GoogleEventWindow event={{ ...reading, google: reading.google }} onClose={() => setReading(null)} />}
 
+      {/* The calendar has its own list of them. In the same place in both of these, so that switching moves nothing. */}
+      {!onDeleted && view !== 'calendar' && (
+        <EventRow
+          events={upcoming(allEvents, now)}
+          today={today}
+          onOpen={openEvent}
+          onMore={() => {
+            show('calendar');
+            setGoTo({ day: today });
+            focusHeading();
+          }}
+        />
+      )}
       {onDeleted ? (
         <DeletedList
           what="Tasks and events"
@@ -425,38 +438,26 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
           }}
         />
       ) : view === 'board' ? (
-        <>
-          <EventRow
-            events={upcoming(allEvents, now)}
-            today={today}
-            onOpen={openEvent}
-            onMore={() => {
-              show('calendar');
-              setGoTo({ day: today });
-              focusHeading();
+        <div className="board-frame">
+          <Board
+            todos={open}
+            taskProps={taskProps}
+            handle={board}
+            arranged={arranged}
+            onArrange={arrange}
+            onRefit={(places, width) => relayout(REFITTED, places, width)}
+            onAdd={addNote}
+            onPlace={actions.place}
+            onRaise={(id, at) => {
+              const top = Math.max(0, ...open.map((n) => n.z));
+              const note = open.find((n) => n.id === id)!;
+              const covered = note.z < top || open.some((n) => n.id !== id && n.z === top);
+              if (!at && !covered) return;
+              actions.update(id, { ...at, ...(covered && { z: top + 1 }) });
             }}
           />
-          <div className="board-frame">
-            <Board
-              todos={open}
-              taskProps={taskProps}
-              handle={board}
-              arranged={arranged}
-              onArrange={arrange}
-              onRefit={(places, width) => relayout(REFITTED, places, width)}
-              onAdd={addNote}
-              onPlace={actions.place}
-              onRaise={(id, at) => {
-                const top = Math.max(0, ...open.map((n) => n.z));
-                const note = open.find((n) => n.id === id)!;
-                const covered = note.z < top || open.some((n) => n.id !== id && n.z === top);
-                if (!at && !covered) return;
-                actions.update(id, { ...at, ...(covered && { z: top + 1 }) });
-              }}
-            />
-            {open.length === 0 && <p className="board__empty">Double-click anywhere to stick a note here.</p>}
-          </div>
-        </>
+          {open.length === 0 && <p className="board__empty">Double-click anywhere to stick a note here.</p>}
+        </div>
       ) : view === 'calendar' ? (
         <Calendar
           todos={open}

@@ -45,6 +45,16 @@ const row = () => screen.queryByRole('region', { name: 'Coming up' });
 const shown = () => within(row()!).getAllByRole('listitem').map((el) => el.textContent!.replace(/\s/g, ' '));
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
+it('keeps the next events in place when you switch to the list', async () => {
+  await start([event('Interview', '2026-12-17', { start: '14:00' })]);
+  const before = row();
+  fireEvent.click(screen.getByRole('radio', { name: 'List' }));
+  expect(row()).toBe(before);
+  expect(shown()).toEqual(['Tomorrow, 2:00 PMInterview']);
+  press(/Interview$/);
+  expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Interview');
+});
+
 it('shows the next events above the board in order of time, until they are over', async () => {
   await start([
     event('Trip', '2027-03-02', { place: 'Oslo' }),

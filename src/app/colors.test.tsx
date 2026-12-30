@@ -77,6 +77,16 @@ describe('saving', () => {
     expect(style()).toContain(shades({ main: 'blue', background: 'warm' }).dark['--focus']);
   });
 
+  it('tells the styles when the background is another one', async () => {
+    const own = () => document.documentElement.hasAttribute('data-own-background');
+    await setColors({ main: 'blue' });
+    expect(own()).toBe(false);
+    await setColors({ background: 'pink' });
+    expect(own()).toBe(true);
+    await setColors({ background: 'warm' });
+    expect(own()).toBe(false);
+  });
+
   it('brings back what was picked', async () => {
     await storage.set('app.colors', { main: '#123456', background: 'pink' });
     await loadColors();

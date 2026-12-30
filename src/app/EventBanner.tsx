@@ -12,7 +12,7 @@ interface Dismissed {
   ids: string[];
 }
 
-/** A line under the header when an event is today or tomorrow. The board and the calendar show it themselves. */
+/** A line under the header when an event is today or tomorrow. The to-do views show it themselves. */
 export function EventBanner({ events }: { events: CalendarEvent[] }) {
   const now = Math.max(useNow(), Date.now());
   const today = dayStamp(now);

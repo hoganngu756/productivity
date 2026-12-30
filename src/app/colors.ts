@@ -212,6 +212,8 @@ const listeners = new Set<() => void>();
 function show(colors: Colors) {
   current = colors;
   document.getElementById(STYLE_ID)?.remove();
+  // Open notes and problems are then a sheet on it.
+  document.documentElement.toggleAttribute('data-own-background', colors.background !== DEFAULT_COLORS.background);
   const made = shades(colors);
   if (Object.keys(made.light).length > 0) {
     const [light, dark] = MODES.map((mode) =>

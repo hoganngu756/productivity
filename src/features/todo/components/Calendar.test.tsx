@@ -142,6 +142,21 @@ it('lists what is overdue from before the days you see', async () => {
   expect(inList('Overdue')).toEqual(['Old', 'Recent']);
 });
 
+it('marks what is overdue on its own day', async () => {
+  await start([task('a', 'Late', '2026-12-14'), task('b', 'Now', '2026-12-16'), task('c', 'Did it', '2026-12-14', { doneAt: 5 })]);
+  expect(row('Late').textContent).toContain('Overdue');
+  expect(row('Now').textContent).not.toContain('Overdue');
+  expect(screen.getAllByText('Overdue')).toHaveLength(1);
+});
+
+it('says on a phone which days have something overdue', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 640px)', addEventListener: () => {}, removeEventListener: () => {} }));
+  await start([task('a', 'Late', '2026-12-14'), task('b', 'Now', '2026-12-16')]);
+  expect(within(cell('2026-12-14')).getByRole('button', { name: 'Mon, Dec 14, 1 task, 1 overdue' })).toBeTruthy();
+  expect(cell('2026-12-14').querySelectorAll('[data-overdue]')).toHaveLength(1);
+  expect(within(cell('2026-12-16')).getByRole('button', { name: 'Wed, Dec 16, 1 task' })).toBeTruthy();
+});
+
 it('goes from day to day with the arrow keys, also into the next month', async () => {
   await start();
   const day = () => document.activeElement!.closest('td')!.dataset.day;

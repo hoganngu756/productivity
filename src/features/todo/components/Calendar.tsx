@@ -40,7 +40,8 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
   const days = monthDays(month);
   const on = (day: string) => todos.filter((t) => t.due === day);
   const undated = todos.filter((t) => t.due === null);
-  const missed = todos.filter((t) => t.due !== null && t.due < today && t.doneAt === null && !days.includes(t.due));
+  const isMissed = (t: Todo) => t.due !== null && t.due < today && t.doneAt === null;
+  const missed = todos.filter((t) => isMissed(t) && !days.includes(t.due!));
   const show = (next: string) => {
     setMonth(next);
     setPicked(next === monthOf(today) ? today : `${next}-01`);
@@ -124,6 +125,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
               key={todo.id}
               {...props}
               dates={dates}
+              overdue={isMissed(todo)}
               fixed={narrow}
               dragging={!!dragged && 'todo' in dragged && dragged.todo.id === todo.id}
               onDrag={(drag) => {
@@ -208,6 +210,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
                 {days.slice(week * 7, week * 7 + 7).map((day) => {
                   const tasks = on(day);
                   const happens = events.filter((e) => e.day === day);
+                  const late = tasks.filter(isMissed).length;
                   const counted = (n: number, what: string) => (n === 0 ? '' : `, ${n} ${what}${n === 1 ? '' : 's'}`);
                   return (
                     <td
@@ -228,7 +231,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
                         <button
                           type="button"
                           className="cal__day"
-                          aria-label={`${dayName(day)}${counted(happens.length, 'event')}${counted(tasks.length, 'task')}`}
+                          aria-label={`${dayName(day)}${counted(happens.length, 'event')}${counted(tasks.length, 'task')}${late ? `, ${late} overdue` : ''}`}
                           aria-pressed={day === focusable}
                           onClick={() => setPicked(day)}
                           {...dayButton(day)}
@@ -236,7 +239,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
                           <span>{Number(day.slice(8))}</span>
                           <span className="cal__dots" aria-hidden="true">
                             {[...happens, ...tasks].slice(0, 3).map((item) => (
-                              <i key={item.id} data-event={'day' in item || undefined} />
+                              <i key={item.id} data-overdue={(!('day' in item) && isMissed(item)) || undefined} />
                             ))}
                           </span>
                         </button>
@@ -306,6 +309,8 @@ const Step = ({ label, path, onClick }: { label: string; path: string; onClick: 
 interface TaskItemProps extends TaskProps {
   /** Says its date, where that isn't clear from its place. */
   dates: boolean;
+  /** Said without the date, where its place shows that. */
+  overdue: boolean;
   /** Can't be dragged. */
   fixed: boolean;
   dragging: boolean;
@@ -313,7 +318,7 @@ interface TaskItemProps extends TaskProps {
 }
 
 /** Click it to write, or drag it to another day. */
-function CalendarTask({ dates, fixed, dragging, onDrag, ...task }: TaskItemProps) {
+function CalendarTask({ dates, overdue, fixed, dragging, onDrag, ...task }: TaskItemProps) {
   const [writing, setWriting] = useState(false);
   const row: RefObject<HTMLLIElement> = useRef(null);
   const { className, ...state } = taskState(task);
@@ -344,7 +349,15 @@ function CalendarTask({ dates, fixed, dragging, onDrag, ...task }: TaskItemProps
       <TaskCheck {...task} />
       <div className="cal-task__text">
         <TaskText {...task} />
-        {dates && <TaskDue {...task} />}
+        {dates ? (
+          <TaskDue {...task} />
+        ) : (
+          overdue && (
+            <span className="task-due" data-overdue>
+              Overdue
+            </span>
+          )
+        )}
       </div>
       <TaskFiles {...task} />
       <TaskRepeat {...task} />
