@@ -1,7 +1,7 @@
 import { Extension, type Editor } from '@tiptap/core';
 import { NodeSelection, Plugin, type EditorState } from '@tiptap/pm/state';
 import { ITEMS, nextItem } from './listCode';
-import { shiftList } from './listIndent';
+import { shiftItem } from './listIndent';
 
 const LISTS = ['bulletList', 'orderedList', 'taskList'];
 
@@ -29,7 +29,7 @@ function indent(editor: Editor, block: NodeSelection) {
   if (before && LISTS.includes(before.type.name)) return move(editor, block, block.from - 2);
   // It is a bullet itself.
   const item = block.$from.parent.type.name;
-  if (ITEMS.includes(item) && block.$from.index() === 0 && !editor.commands.sinkListItem(item)) shiftList(editor, 1);
+  if (ITEMS.includes(item) && block.$from.index() === 0 && !editor.commands.sinkListItem(item)) shiftItem(editor, 1);
 }
 
 /** Out to after the list it is under, taking along what follows it in its item, as that can't go before it. */
@@ -37,7 +37,7 @@ function outdent(editor: Editor, block: NodeSelection) {
   const { $from } = block;
   if (!ITEMS.includes($from.parent.type.name)) return;
   if ($from.index() === 0) {
-    if (!shiftList(editor, -1)) editor.commands.liftListItem($from.parent.type.name);
+    if (!shiftItem(editor, -1)) editor.commands.liftListItem($from.parent.type.name);
     return;
   }
   const list = $from.depth - 1;

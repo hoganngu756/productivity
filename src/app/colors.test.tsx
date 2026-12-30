@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it } from 'vitest';
 import { storage } from '../lib/storage';
 import { ColorSettings } from './ColorSettings';
-import { BACKGROUNDS, MAIN_COLORS, NEUTRALS, contrast, loadColors, setColors, shades, type Mode } from './colors';
+import { BACKGROUNDS, BREAKS, MAIN_COLORS, NEUTRALS, contrast, difference, loadColors, setColors, shades, type Mode } from './colors';
 
 afterEach(async () => {
   cleanup();
@@ -31,6 +31,13 @@ describe('shades', () => {
     for (const mode of MODES) expect(tokens(mode)).toMatchObject(NEUTRALS[mode]);
   });
 
+  it('knows the main and break colors of tokens.css', () => {
+    for (const mode of MODES) {
+      expect(tokens(mode)['--focus']).toBe(MAIN_COLORS[0][mode]);
+      expect([tokens(mode)['--short-break'], tokens(mode)['--long-break']]).toEqual(BREAKS[mode]);
+    }
+  });
+
   it('changes nothing for the colors the app comes with', () => {
     expect(shades({ main: 'clay', background: 'warm' })).toEqual({ light: {}, dark: {} });
   });
@@ -52,6 +59,26 @@ describe('shades', () => {
         for (const page of PAGES) expect(contrast(c[text], c[page]), `${text} on ${background} ${page}`).toBeGreaterThanOrEqual(4.5);
       for (const page of ['--bg', '--surface']) expect(contrast(c['--field-border'], c[page])).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it.each(MODES)('keeps the three timer colors apart, %s', (mode) => {
+    for (const main of mains)
+      for (const background of ['warm', 'pink', '#ffffff', '#000000']) {
+        const c = { ...tokens(mode), ...shades({ main, background })[mode] };
+        const [focus, short, long] = [c['--focus'], c['--short-break'], c['--long-break']];
+        for (const [a, b] of [[focus, short], [focus, long], [short, long]]) expect(difference(a, b), `${main}: ${a} and ${b}`).toBeGreaterThanOrEqual(0.1);
+        for (const color of [short, long]) {
+          for (const page of PAGES) expect(contrast(color, c[page]), `${color} on ${page}`).toBeGreaterThanOrEqual(3);
+          expect(contrast(darker(color, 0.92), c['--on-break'])).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+  });
+
+  it('only changes the break that looks like the main color', () => {
+    const breaks = (main: string) => Object.keys(shades({ main, background: 'warm' }).light).filter((name) => name.endsWith('-break'));
+    expect(breaks('teal')).toEqual(['--short-break']);
+    expect(breaks('blue')).toEqual(['--long-break']);
+    expect(breaks('rose')).toEqual([]);
   });
 
   it('uses ready-made and readable colors as they are', () => {
@@ -116,6 +143,17 @@ describe('settings', () => {
     expect(main.getByRole('radio', { name: 'Clay' })).toHaveProperty('checked', true);
     expect(document.activeElement).toBe(main.getByRole('radio', { name: 'Clay' }));
     expect(document.getElementById('own-colors')).toBeNull();
+  });
+
+  it('shows each color as it is in light and in dark', () => {
+    render(<ColorSettings />);
+    const swatch = (name: string, group: RegExp) => {
+      const { style } = within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name });
+      return [style.getPropertyValue('--light'), style.getPropertyValue('--dark')];
+    };
+    expect(swatch('Blue', /^Main color/)).toEqual(['#2f6bc4', '#76a3ec']);
+    expect(swatch('Warm', /^Background/)).toEqual(['#f6f3ee', NEUTRALS.dark['--thumb']]);
+    expect(swatch('Pink', /^Background/)).toEqual(['#fdeaf0', shades({ main: 'clay', background: 'pink' }).dark['--thumb']]);
   });
 
   it('takes any color', async () => {

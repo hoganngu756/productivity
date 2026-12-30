@@ -298,3 +298,10 @@ it('has the theme and the subjects in Settings', async () => {
   await press('Close');
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('closes Settings from the top, where it is always in view', async () => {
+  await start({ 'leetcode.problems': [PROBLEM] });
+  openSettings();
+  fireEvent.click(screen.getByRole('button', { name: 'Close settings' }));
+  expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
+});

@@ -1,7 +1,7 @@
 /*
  * Design tokens: every color and font in the app comes from here.
  * To match another design (e.g. the original pomodoro.html), change only this file, and the copy of the
- * background's colors in src/app/colors.ts, which makes other shades of them for people's own colors.
+ * colors of the background, clay and the breaks in src/app/colors.ts, which makes other shades of them for people's own colors.
  */
 :root {
   color-scheme: light;

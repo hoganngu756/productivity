@@ -27,9 +27,16 @@ export function SettingsDialog({ theme, onTheme, setup, onLeetcode, onChangeSubj
   const subjects = SUBJECTS.filter((s) => setup.subjects.includes(s.id)).map((s) => s.name);
   return (
     <dialog {...useModal(onClose)} className="dialog app-settings" aria-labelledby={titleId}>
-      <h2 id={titleId} className="dialog__title">
-        Settings
-      </h2>
+      <div className="app-settings__head">
+        <h2 id={titleId} className="dialog__title">
+          Settings
+        </h2>
+        <button type="button" aria-label="Close settings" title="Close" onClick={onClose}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
       <fieldset className="settings__group">
         <legend>Theme</legend>
         <div>

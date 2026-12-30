@@ -878,7 +878,8 @@ textarea {
 .app[data-view='leetcode'] .app__main,
 .app[data-view='todo'] .app__main,
 .app[data-view='notes'] .app__main {
-  max-width: 1080px;
+  /* As wide as the header, so that every page title starts at the same place. */
+  max-width: 1600px;
 }
 
 /* ---------- LeetCode and Notes ---------- */
@@ -1310,8 +1311,55 @@ textarea {
   width: min(500px, calc(100vw - 32px));
 }
 
-.app-settings .dialog__title {
-  margin-bottom: 20px;
+/* Nothing over the page, so that you see the colors you pick as they are. */
+.dialog.app-settings::backdrop {
+  background: none;
+}
+
+/* Stays in view while the settings scroll under it. */
+.app-settings__head {
+  position: sticky;
+  z-index: 1;
+  /* At the edge of the window, past its padding. */
+  top: -24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -24px -24px 4px;
+  padding: 14px 14px 10px 24px;
+  background: var(--surface);
+}
+
+/* Nor does it cover what you get to with the keyboard. */
+.dialog.app-settings {
+  scroll-padding-top: 72px;
+}
+
+.app-settings__head button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.app-settings__head button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.app-settings__head svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .app-settings .settings__group + .settings__group {
@@ -1378,6 +1426,21 @@ textarea {
   border-radius: 50%;
   background: var(--swatch);
   cursor: pointer;
+}
+
+.colors__swatch {
+  --swatch: var(--light);
+}
+
+/* The same cases as in tokens.css. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .colors__swatch {
+    --swatch: var(--dark);
+  }
+}
+
+:root[data-theme='dark'] .colors__swatch {
+  --swatch: var(--dark);
 }
 
 .colors :is(input:checked, input[data-picked]) {
@@ -3069,7 +3132,15 @@ textarea {
   margin-bottom: 4px;
 }
 
-/* A list moved in as a whole gets the bullets of a list nested that deep: ○, then ▪. */
+/* A list some items of which were moved in is several, which look like one. */
+.rich-text ul[data-indent]:has(+ ul),
+.rich-text ul:has(+ ul[data-indent]),
+.rich-text ol[data-indent]:has(+ ol),
+.rich-text ol:has(+ ol[data-indent]) {
+  margin-bottom: 0;
+}
+
+/* A list moved in gets the bullets of a list nested that deep: ○, then ▪. */
 .rich-text ul[data-indent] {
   list-style-type: circle;
 }
@@ -3642,10 +3713,6 @@ textarea {
 }
 
 /* ----- To-do: a board, a list or a calendar ----- */
-
-.app[data-view='todo']:has(.todos:not([data-view='deleted'])) .app__main {
-  max-width: 1600px;
-}
 
 .todos[data-view='deleted'],
 .todos[data-view='list'] > :not(.page-head, .notice, .event-row) {
@@ -4696,6 +4763,18 @@ button.task-due[data-overdue]:hover {
   margin: -12px 0 4px;
 }
 
+.task-list .note-list-bar:has(.button) {
+  margin: 0 0 8px;
+}
+
+.task-list .note-list-bar:has(.button) label {
+  margin-left: 0;
+}
+
+.task-list .note-list-bar .button {
+  margin-left: auto;
+}
+
 .task-list__add {
   display: flex;
   align-items: center;
@@ -5018,6 +5097,11 @@ button.task-due[data-overdue]:hover {
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+/* The time often fills a line, which leaves two for the name, as a task has. */
+.cal-event button:has(> .cal-event__time) {
+  -webkit-line-clamp: 3;
 }
 
 .cal-event button:hover {
@@ -5497,6 +5581,16 @@ button.task-due[data-overdue]:hover {
   .note .title-field::after {
     font-size: 1.75rem;
   }
+}
+
+/* A board can then have the color of a note. An edge in a darker shade of its own keeps the note apart. */
+[data-own-background] .note-card:not(.note-card--file)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in oklab, var(--note) 84%, #000);
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 /* With someone's own background, the text is on a sheet that lies on it. Where there is no room beside it, the window is the sheet. */

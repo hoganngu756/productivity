@@ -120,3 +120,71 @@ describe('Tab with several list items selected', () => {
     expect(lines()).toEqual(['- x', '  - a', '  - b', '- c']);
   });
 });
+
+describe('Tab after unhighlighting', () => {
+  const click = (note: ReturnType<typeof open>, text: string) => note.select(text, text);
+
+  it('moves only the bullet with the cursor, also when it is the first of those that were highlighted', () => {
+    const note = open(ul(li('a'), li('b'), li('c'), li('d')));
+    note.select('b', 'c');
+    note.tab();
+    click(note, 'b');
+    note.tab();
+    expect(note.lines()).toEqual(['- a', '    - b', '  - c', '- d']);
+    note.back();
+    expect(note.lines()).toEqual(['- a', '  - b', '  - c', '- d']);
+    // One list again, so that the last can go under the one above it.
+    click(note, 'c');
+    note.tab();
+    expect(note.lines()).toEqual(['- a', '  - b', '    - c', '- d']);
+  });
+
+  it('does so for a whole list that was highlighted, in both directions', () => {
+    const note = open(ul(li('a'), li('b'), li('c')));
+    note.select('a', 'c');
+    note.tab();
+    click(note, 'b');
+    note.back();
+    expect(note.lines()).toEqual(['  - a', '- b', '  - c']);
+    note.tab();
+    expect(note.lines()).toEqual(['  - a', '  - b', '  - c']);
+    expect(note.editor.getJSON().content!.filter((node) => node.type === 'bulletList')).toHaveLength(1);
+    click(note, 'a');
+    note.tab();
+    expect(note.lines()).toEqual(['    - a', '  - b', '  - c']);
+  });
+
+  it('takes along what is under the bullet', () => {
+    const note = open(ul(li('a', ul(li('under'))), li('b')));
+    click(note, 'a');
+    note.tab();
+    expect(note.lines()).toEqual(['  - a', '    - under', '- b']);
+  });
+
+  it('works for checklists', () => {
+    const note = open(tasks(task('a'), task('b')));
+    click(note, 'a');
+    note.tab();
+    expect(note.lines()).toEqual(['  - a', '- b']);
+  });
+});
+
+describe('Tab with only some of a list highlighted', () => {
+  it('leaves the rest, also from the first bullet', () => {
+    const { select, tab, back, lines } = open(ul(li('a'), li('b'), li('c')));
+    select('a', 'b');
+    tab();
+    expect(lines()).toEqual(['  - a', '  - b', '- c']);
+    back();
+    expect(lines()).toEqual(['- a', '- b', '- c']);
+  });
+
+  it('moves all of them by one when they are not equally deep', () => {
+    const { select, tab, back, lines } = open(ul(li('x', ul(li('a'), li('b'))), li('c')));
+    select('a', 'c');
+    tab();
+    expect(lines()).toEqual(['- x', '    - a', '    - b', '  - c']);
+    back();
+    expect(lines()).toEqual(['- x', '  - a', '  - b', '- c']);
+  });
+});

@@ -3,10 +3,7 @@ import type { NodeType, ResolvedPos } from '@tiptap/pm/model';
 import { liftListItem, sinkListItem } from '@tiptap/pm/schema-list';
 import { EditorState, NodeSelection, TextSelection, type Command } from '@tiptap/pm/state';
 import { ITEMS } from './listCode';
-import { DEEPEST } from './listIndent';
-
-/** Selected items next to each other in the same list: where the list, the first and the last of them start. */
-type Run = { list: number; first: number; last: number };
+import { moveItems, type Run } from './listIndent';
 
 const inTable = ($pos: ResolvedPos) => Array.from({ length: $pos.depth }, (_, i) => $pos.node(i + 1)).some((node) => node.type.name === 'table');
 
@@ -53,12 +50,12 @@ function shiftItems({ state, view }: Editor, out: boolean) {
     const { indent } = tr.doc.nodeAt(items.list)!.attrs;
     const nested = ITEMS.includes(tr.doc.resolve(items.list).parent.type.name);
     if (out) {
-      if (indent > 0) tr.setNodeAttribute(items.list, 'indent', indent - 1);
+      if (indent > 0) moveItems(tr, items, -1);
       // Further out than this is out of the list. That would leave some with a bullet and others without.
       else if (nested || runs.length === 1) run(liftListItem, items);
-    } else if (!run(sinkListItem, items) && indent < DEEPEST && (!nested || runs.length === 1)) {
-      // With nothing above to go under, the list itself moves. Not when others are about to join it: they'd move twice.
-      tr.setNodeAttribute(items.list, 'indent', indent + 1);
+    } else if (!run(sinkListItem, items)) {
+      // Nothing above to go under.
+      moveItems(tr, items, 1);
     }
   }
   if (tr.docChanged) view.dispatch(tr.scrollIntoView());

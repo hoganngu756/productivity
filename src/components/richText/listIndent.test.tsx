@@ -34,7 +34,7 @@ function open(...content: object[]) {
 }
 
 describe('the first bullet of a list', () => {
-  it('indents with its whole list when it is a selected code block, and comes back', () => {
+  it('indents when it is a selected code block, and comes back', () => {
     const { box, selectBlock, tab, level } = open(p('text'), ul(li(pre), li(p('two'))));
     selectBlock();
     tab();

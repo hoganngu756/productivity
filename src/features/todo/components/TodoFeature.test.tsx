@@ -343,6 +343,17 @@ it('opens the calendar from a date', async () => {
   delete (HTMLInputElement.prototype as Partial<HTMLInputElement>).showPicker;
 });
 
+it('has New task beside the list, or in the header of a narrow window', async () => {
+  await start([task('a', 'One', 0)], 'list');
+  const button = () => screen.getByRole('button', { name: 'New task' });
+  expect(button().closest('.task-list')).toBeTruthy();
+  cleanup();
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('640px'), addEventListener() {}, removeEventListener() {} }));
+  await start([task('a', 'One', 0)], 'list');
+  expect(button().closest('header')).toBeTruthy();
+  vi.unstubAllGlobals();
+});
+
 it('goes to the end of the list to add a task', async () => {
   await start([task('a', 'One', 0)], 'list');
   fireEvent.click(screen.getByRole('button', { name: 'New task' }));

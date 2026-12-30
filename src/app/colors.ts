@@ -17,6 +17,12 @@ export const MAIN_COLORS = [
   { id: 'amber', name: 'Amber', light: '#a06000', dark: '#e0a94a' },
   { id: 'gray', name: 'Gray', light: '#5c5c5c', dark: '#b4b4b4' },
 ];
+/** The timer's colors for breaks in tokens.css. */
+export const BREAKS: Record<Mode, [short: string, long: string]> = { light: ['#2a8c7f', '#3b6db3'], dark: ['#4bb8a8', '#719be0'] };
+/** For a break that would look like the main color, which is that of focusing. */
+const OTHER_BREAKS = ['amber', 'rose', 'purple'];
+/** Closer than this, two colors are easily mixed up. */
+const LEAST_DIFFERENCE = 0.1;
 export const BACKGROUNDS = [
   { id: 'warm', name: 'Warm', light: '#f6f3ee' },
   { id: 'gray', name: 'Gray', light: '#f3f3f3' },
@@ -108,6 +114,11 @@ function toLch(hex: string): Lch {
   const y = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
   return { l: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, c: Math.hypot(x, y), h: Math.atan2(y, x) };
 }
+/** How far apart two colors look: about 0.02 can just be seen, and black and white are 1 apart. */
+export function difference(a: string, b: string) {
+  const [p, q] = [toLch(a), toLch(b)];
+  return Math.hypot(p.l - q.l, p.c * Math.cos(p.h) - q.c * Math.cos(q.h), p.c * Math.sin(p.h) - q.c * Math.sin(q.h));
+}
 function toRgb({ l, c, h }: Lch): Three {
   const [x, y] = [c * Math.cos(h), c * Math.sin(h)];
   const [L, M, S] = [
@@ -171,6 +182,23 @@ function mainShades(picked: string, pages: Shades, mode: Mode): Shades {
   return {};
 }
 
+/** Only those to change. */
+function breakShades(main: Record<Mode, string>, mode: Mode): Shades {
+  // The same in light and dark, so that a break doesn't turn from one color into another.
+  const close = [0, 1].map((i) => MODES.some((m) => difference(main[m], BREAKS[m][i]) < LEAST_DIFFERENCE));
+  const others = MAIN_COLORS.filter(({ id }) => OTHER_BREAKS.includes(id));
+  const taken = [main[mode], ...BREAKS[mode].filter((_, i) => !close[i])];
+  const made: Shades = {};
+  ['--short-break', '--long-break'].forEach((name, i) => {
+    if (!close[i]) return;
+    const apart = (color: string) => Math.min(...taken.map((other) => difference(color, other)));
+    const best = others.map((o) => o[mode]).reduce((a, b) => (apart(b) > apart(a) ? b : a));
+    taken.push(best);
+    made[name] = best;
+  });
+  return made;
+}
+
 function backgroundShades(picked: string, mode: Mode): Shades {
   const { c, h } = toLch(picked);
   // A gray's hue is only rounding.
@@ -191,12 +219,14 @@ function backgroundShades(picked: string, mode: Mode): Shades {
 export function shades({ main, background }: Colors): Record<Mode, Shades> {
   const ready = MAIN_COLORS.find(({ id }) => id === main);
   const page = BACKGROUNDS.find(({ id }) => id === background)?.light ?? background;
+  if (main === DEFAULT_COLORS.main && background === DEFAULT_COLORS.background) return { light: {}, dark: {} };
   const of = (mode: Mode): Shades => {
-    if (main === DEFAULT_COLORS.main && background === DEFAULT_COLORS.background) return {};
     const neutrals = background === DEFAULT_COLORS.background ? {} : backgroundShades(page, mode);
     return { ...neutrals, ...mainShades(ready?.[mode] ?? main, { ...NEUTRALS[mode], ...neutrals }, mode) };
   };
-  return { light: of('light'), dark: of('dark') };
+  const [light, dark] = [of('light'), of('dark')];
+  const focus = { light: light['--focus'], dark: dark['--focus'] };
+  return { light: { ...light, ...breakShades(focus, 'light') }, dark: { ...dark, ...breakShades(focus, 'dark') } };
 }
 
 // ----- The choice itself -----

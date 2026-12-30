@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useDragOrder } from '../../../components/useDragOrder';
 import { TODO_SORTS, todoName, type Todo, type TodoSort } from '../logic/todo';
 import { useTabbed } from '../hooks/useTabbed';
@@ -11,6 +11,8 @@ interface Props {
   todos: Todo[];
   /** Where new ones are typed. */
   field: RefObject<HTMLInputElement>;
+  /** The button that goes to the field, when it belongs beside the list. */
+  newTask: ReactNode;
   sort: TodoSort;
   onSort: (sort: TodoSort) => void;
   taskProps: (todo: Todo) => TaskProps;
@@ -22,8 +24,10 @@ interface Props {
 }
 
 /** The same tasks as a plain bulleted list, written like one: Enter starts the next. */
-export function TaskList({ todos, field, sort, onSort, taskProps, onAdd, onAddAfter, onErase, onMove }: Props) {
+export function TaskList({ todos, field, newTask, sort, onSort, taskProps, onAdd, onAddAfter, onErase, onMove }: Props) {
   const byHand = sort === 'mine';
+  /** There is nothing to sort by without dates. */
+  const sortable = !byHand || todos.some((t) => t.due);
   const [text, setText] = useState('');
   const [moved, setMoved] = useState('');
   const rows = useRef<HTMLUListElement>(null);
@@ -55,19 +59,22 @@ export function TaskList({ todos, field, sort, onSort, taskProps, onAdd, onAddAf
   const dragProps = useDragOrder({ type: 'application/x-todo', direction: 'vertical', count: todos.length, onMove: move });
   return (
     <div className="task-list">
-      {/* There is nothing to sort by without dates. */}
-      {(sort !== 'mine' || todos.some((t) => t.due)) && (
+      {/* An empty list is nothing but the field. */}
+      {(sortable || (newTask && todos.length > 0)) && (
         <div className="note-list-bar">
-          <label>
-            <span>Sort by</span>
-            <select value={sort} onChange={(e) => onSort(e.target.value as TodoSort)}>
-              {Object.entries(TODO_SORTS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {sortable && (
+            <label>
+              <span>Sort by</span>
+              <select value={sort} onChange={(e) => onSort(e.target.value as TodoSort)}>
+                {Object.entries(TODO_SORTS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {newTask}
         </div>
       )}
       {todos.length > 0 && (

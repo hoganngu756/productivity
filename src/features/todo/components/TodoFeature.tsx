@@ -17,6 +17,7 @@ import { useAttachments } from '../hooks/useAttachments';
 import { useFound } from '../hooks/useFound';
 import { useHeld } from '../hooks/useHeld';
 import { DELETED_HREF, useOnDeleted } from '../hooks/useOnDeleted';
+import { useMedia } from '../../../lib/useMedia';
 import type { NotePlace, TodosState } from '../hooks/useTodos';
 import { firstOn, repeatLabel, type Repeat } from '../logic/repeat';
 import { byDate, dayName, doneTodos, dueLabel, isBlank, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
@@ -68,6 +69,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   const [sort, setSort] = useState<TodoSort>(stored.sort ?? 'mine');
   const [picked, setPicked] = useState(stored.color ?? null);
   const addField = useRef<HTMLInputElement>(null);
+  const narrow = useMedia('(max-width: 640px)');
   const [arranged, setArranged] = useState(stored.width ?? null);
   const [showDone, setShowDone] = useState(false);
   const onDeleted = useOnDeleted();
@@ -303,6 +305,12 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     onShowFiles: () => attachments.list(todo.id),
   });
 
+  const newTask = (
+    <button type="button" className="button button--primary" onClick={() => addField.current?.focus()}>
+      New task
+    </button>
+  );
+
   return (
     <div ref={root} className="page todos" data-view={onDeleted ? 'deleted' : view} onBlur={onBlur} onMouseDown={onMouseDown} data-files-over={attachments.over === '' || undefined} {...(!onDeleted && attachments.dropProps)}>
       {(saveFailed || events.saveFailed) && (
@@ -343,11 +351,8 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
                 </button>
               </>
             )}
-            {view === 'list' && (
-              <button type="button" className="button button--primary" onClick={() => addField.current?.focus()}>
-                New task
-              </button>
-            )}
+            {/* In a wider window it is beside the list, which is far from here. */}
+            {view === 'list' && narrow && newTask}
             {view === 'calendar' && (
               <>
                 <button type="button" className="button" onClick={() => addOn(null)}>
@@ -476,6 +481,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
         <TaskList
           todos={listed}
           field={addField}
+          newTask={!narrow && newTask}
           sort={sort}
           onSort={(next) => {
             setSort(next);

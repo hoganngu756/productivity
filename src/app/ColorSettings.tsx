@@ -1,9 +1,15 @@
 import { useId, useRef, type CSSProperties } from 'react';
-import { BACKGROUNDS, DEFAULT_COLORS, MAIN_COLORS, setColors, useColors } from './colors';
+import { BACKGROUNDS, DEFAULT_COLORS, MAIN_COLORS, NEUTRALS, setColors, shades, useColors } from './colors';
+
+/** In the dark, the pages themselves are too close to black to tell apart. This is the lightest shade that goes with each. */
+const BACKGROUND_OPTIONS = BACKGROUNDS.map((option) => ({
+  ...option,
+  dark: { ...NEUTRALS.dark, ...shades({ ...DEFAULT_COLORS, background: option.id }).dark }['--thumb'],
+}));
 
 interface ChoiceProps {
   label: string;
-  options: readonly { id: string; name: string; light: string }[];
+  options: readonly { id: string; name: string; light: string; dark: string }[];
   value: string;
   onChange: (value: string) => void;
 }
@@ -25,7 +31,7 @@ function ColorChoice({ label, options, value, onChange }: ChoiceProps) {
             className="colors__swatch"
             aria-label={o.name}
             title={o.name}
-            style={{ '--swatch': o.light } as CSSProperties}
+            style={{ '--light': o.light, '--dark': o.dark } as CSSProperties}
             checked={o === picked}
             onChange={() => onChange(o.id)}
           />
@@ -55,7 +61,7 @@ export function ColorSettings() {
       <ColorChoice label="Main color" options={MAIN_COLORS} value={colors.main} onChange={(main) => void setColors({ main })} />
       <ColorChoice
         label="Background"
-        options={BACKGROUNDS}
+        options={BACKGROUND_OPTIONS}
         value={colors.background}
         onChange={(background) => void setColors({ background })}
       />
