@@ -1,6 +1,8 @@
 # Study Desk
 
-A to-do board, focus timer and notes for studying any subject, in one app that runs on your own computer. For coding interviews, it also has a LeetCode tracker. There are no accounts and no server: everything you write stays in your browser.
+A to-do board, focus timer and notes for studying any subject, in one app. For coding interviews, it also has a LeetCode tracker. There are no accounts, and everything you write stays in your own browser.
+
+**[Open Study Desk](https://study-desk-app.pages.dev/)**, or [install it as an app](#install-it-as-an-app).
 
 This is a personal project. I built it to have one hub for the things I use every day, instead of going to a different website for each.
 
@@ -21,27 +23,29 @@ The [guide](docs/guide.md) explains every feature and shortcut.
 
 ## Install it as an app
 
-You need [Google Chrome](https://www.google.com/chrome/) and [Node](https://nodejs.org) 22.13 or later in version 22, or version 24 or 26.
+On a computer, with [Google Chrome](https://www.google.com/chrome/):
 
-1. Download the project and start it:
+1. Open **[study-desk-app.pages.dev](https://study-desk-app.pages.dev/)**.
+2. Click the install icon at the right of the address bar. If you don't see it, open Chrome's ⋮ menu and choose **Cast, save, and share**, then **Install page as app**.
+3. Study Desk opens in its own window. To keep it in the Dock on a Mac, right-click its icon there and choose **Options**, then **Keep in Dock**.
 
-   ```sh
-   git clone https://github.com/hoganngu756/productivity.git
-   cd productivity
-   npm install
-   npm run app
-   ```
-
-2. On a Mac, Chrome opens Study Desk by itself. On Windows or Linux, open `http://localhost:4827` in Chrome.
-3. Click the install icon at the right of the address bar. Study Desk opens in its own window.
-4. Press Ctrl+C in the terminal. The installed app doesn't need it.
-
-From then on, open **Study Desk** like any other app, such as from Spotlight or the Dock on a Mac. It works without internet, because Chrome keeps a copy of the whole app.
-
-**To update it** after changing the code, run `npm run app` again and click **Update now** in the app when it appears. Your data stays.
+From then on, open **Study Desk** like any other app. It works without internet, because Chrome keeps a copy of the whole app. When there is a new version, click **Update now** in the app. Your data stays.
 
 > [!WARNING]
 > Your data is in the Chrome profile you installed the app from, and clearing Chrome's data for this site erases it. Turn on [automatic backups](docs/guide.md#backups).
+
+## Run your own copy
+
+To run Study Desk from the code instead, you need Chrome and [Node](https://nodejs.org) 22.13 or later in version 22, or version 24 or 26.
+
+```sh
+git clone https://github.com/hoganngu756/productivity.git
+cd productivity
+npm install
+npm run app
+```
+
+On a Mac, Chrome opens it by itself. On Windows or Linux, open `http://localhost:4827` in Chrome. Install it with the same icon in the address bar, then press Ctrl+C in the terminal: the installed app doesn't need it. To update it after changing the code, run `npm run app` again and click **Update now** in the app.
 
 ## Develop
 
@@ -54,9 +58,11 @@ npm run build    # type-check and build to dist/
 npm run preview  # serve the build at the installed app's address, without opening Chrome
 ```
 
-Browsers keep saved data separately for each address, so the development version has its own and can't harm what is in the installed app. To move data between them, use **Export backup** in one and **Import backup** in the other. The port is fixed for the same reason: if 5173 is in use, close the other copy of the app and run the command again.
+Browsers keep saved data separately for each address, so the website, your own copy and the development version each have their own, and developing can't harm what is in the installed app. To move data between them, use **Export backup** in the Settings of one and **Import backup** in the other. The port is fixed for the same reason: if 5173 is in use, close the other copy of the app and run the command again.
 
 It's built with React, TypeScript and Vite, with [Tiptap](https://tiptap.dev) for notes, [CodeMirror](https://codemirror.net) for code and [Excalidraw](https://excalidraw.com) for diagrams.
+
+Every push to `main` is built and put online by Cloudflare Pages.
 
 ### Project layout
 
