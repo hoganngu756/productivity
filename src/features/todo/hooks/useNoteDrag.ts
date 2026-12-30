@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { useDragScroll } from '../../../lib/useDragScroll';
 import type { Spot } from '../logic/todo';
 
 /** Less than this and it was a click. In pixels. */
@@ -17,6 +18,8 @@ const tilt = (id: string) => ([...id].reduce((sum, c) => (sum * 31 + c.charCodeA
 export interface NoteProps {
   /** The board, in pixels. Null where notes just follow each other, on phones. */
   size: { width: number; height: number } | null;
+  /** How large the board is shown: 0.5 is half as large. Everything here is in pixels of the board itself. */
+  zoom: number;
   /** Its own width, in pixels. */
   width: number;
   /** Where it is, in pixels. */
@@ -25,18 +28,40 @@ export interface NoteProps {
   onRaise: () => void;
   /** Null for the usual size. */
   onResize: (width: number | null) => void;
+  /** Where it is while it's dragged or resized. Null when that is over. */
+  onFollow: (at: { left: number; top: number; width: number } | null) => void;
+  /** Draws a string from it to the mouse. */
+  onDraw: (at: { clientX: number; clientY: number }) => void;
+  /** Connects it to what the mouse is over. Null when it was broken off. */
+  onDrawn: (at: { clientX: number; clientY: number } | null) => void;
+  /** A string that is being drawn would go to it. */
+  aimed: boolean;
+  /** The mouse came over it, or left it. */
+  onPoint: (on: boolean) => void;
+  /** It is connected to the note you point at. */
+  lit: boolean;
 }
-interface Options extends Omit<NoteProps, 'onRaise' | 'onResize'> {
+interface Options extends Omit<NoteProps, 'onRaise' | 'onResize' | 'onDraw' | 'onDrawn' | 'aimed' | 'onPoint' | 'lit'> {
   id: string;
   z: number;
   /** Pressed and let go in the same place, on `pressed`. */
   onClick: (e: PointerEvent<HTMLElement>, pressed: Element) => void;
 }
 
+interface Mouse {
+  board: HTMLElement;
+  clientX: number;
+  clientY: number;
+}
+
 /** What a note on the board needs to be dragged anywhere, or moved with the arrow keys from something in it. */
-export function useNoteDrag({ id, z, size, width, home, onMove, onClick }: Options) {
+export function useNoteDrag({ id, z, size, zoom, width, home, onMove, onFollow, onClick }: Options) {
   const start = useRef<{ x: number; y: number; pressed: Element } | null>(null);
-  const [drag, setDrag] = useState<Spot | null>(null);
+  const [drag, showDrag] = useState<Spot | null>(null);
+  const setDrag = (spot: Spot | null) => {
+    showDrag(spot);
+    onFollow(spot && { ...spot, width });
+  };
 
   const reach = size ? Math.max(0, size.width - width) : 0;
   const within = ({ left, top }: Spot): Spot => ({
@@ -45,10 +70,19 @@ export function useNoteDrag({ id, z, size, width, home, onMove, onClick }: Optio
   });
 
   /** Where the mouse is on the board, which may scroll under it. */
-  const onBoard = (e: PointerEvent<HTMLElement>) => {
-    const { left, top } = e.currentTarget.parentElement!.getBoundingClientRect();
-    return { x: e.clientX - left, y: e.clientY - top };
+  const onBoard = ({ board, clientX, clientY }: Mouse) => {
+    const { left, top } = board.getBoundingClientRect();
+    return { x: (clientX - left) / zoom, y: (clientY - top) / zoom };
   };
+  const mouseOf = (e: PointerEvent<HTMLElement>): Mouse => ({ board: e.currentTarget.parentElement!, clientX: e.clientX, clientY: e.clientY });
+  const mouse = useRef<Mouse | null>(null);
+  const follow = () => {
+    if (!start.current || !mouse.current) return;
+    const at = onBoard(mouse.current);
+    const [dx, dy] = [at.x - start.current.x, at.y - start.current.y];
+    if (drag || Math.hypot(dx, dy) * zoom > SLACK) setDrag(within({ left: home.left + dx, top: home.top + dy }));
+  };
+  const track = useDragScroll(drag !== null, follow);
   const drop = () => {
     start.current = null;
     if (drag) onMove(drag);
@@ -62,7 +96,7 @@ export function useNoteDrag({ id, z, size, width, home, onMove, onClick }: Optio
     const control = target.closest('a, button, input, textarea, .menu');
     // The picture on a note takes up most of it, so it's also there to drag it by.
     if (e.button !== 0 || e.ctrlKey || (control && !control.matches('.note-cover__open'))) return;
-    start.current = { ...onBoard(e), pressed: target };
+    start.current = { ...onBoard(mouseOf(e)), pressed: target };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
@@ -70,9 +104,9 @@ export function useNoteDrag({ id, z, size, width, home, onMove, onClick }: Optio
     // Released where the page didn't hear of it. Without this, the note would go on following the mouse.
     if (!(e.buttons & 1)) return drop();
     if (!size) return;
-    const at = onBoard(e);
-    const [dx, dy] = [at.x - start.current.x, at.y - start.current.y];
-    if (drag || Math.hypot(dx, dy) > SLACK) setDrag(within({ left: home.left + dx, top: home.top + dy }));
+    mouse.current = mouseOf(e);
+    track(e.clientY);
+    follow();
   };
   const onPointerUp = (e: PointerEvent<HTMLElement>) => {
     if (!start.current) return;

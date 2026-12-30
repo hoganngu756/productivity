@@ -55,3 +55,6 @@ export const sanitizeBoards = (raw: unknown): Board[] =>
       createdAt: time(v.createdAt, 0),
       updatedAt: time(v.updatedAt, 0),
     }));
+
+/** How small a board can be shown. */
+export const ZOOMS: readonly number[] = [0.5, 0.6, 0.75, 0.9, 1];

@@ -4075,11 +4075,12 @@ textarea {
   /* So that a note's menu goes over what is below the board. */
   z-index: 1;
   display: grid;
-  min-height: calc(100vh - 170px);
+  --fill: calc(100vh - 170px);
+  min-height: var(--fill);
 }
 
 .event-row + .board-frame {
-  min-height: calc(100vh - 242px);
+  --fill: calc(100vh - 242px);
 }
 
 .board {
@@ -4092,6 +4093,75 @@ textarea {
   border-radius: 14px;
   background: radial-gradient(circle, var(--border) 1px, transparent 1.5px) 0 0 / 24px 24px var(--board);
   list-style: none;
+}
+
+/* Shown smaller. It has the same width in itself, so the notes keep their places, and fills the window downwards. */
+.board[data-zoomed] {
+  --full: max(var(--height), calc(var(--fill) / var(--zoom)));
+  height: var(--full);
+  box-sizing: border-box;
+  /* What it doesn't take up on screen. */
+  margin-bottom: calc(var(--full) * (var(--zoom) - 1));
+  transform-origin: top center;
+}
+
+/* As large as anywhere else. */
+.board[data-zoomed] .menu__list {
+  scale: calc(1 / var(--zoom));
+  transform-origin: top right;
+}
+
+/* Large enough to read while you write on it. */
+.board[data-zoomed] .note-card {
+  transform-origin: 50% 0;
+  /* It stays that way for a moment, so that a button on it is still there to be let go of. */
+  transition-delay: 0s, 0.2s, 0s;
+}
+
+.board[data-zoomed] .note-card:is([data-writing], [data-dragging]) {
+  transition-delay: 0s;
+}
+
+.board[data-zoomed] .note-card[data-writing] {
+  scale: calc(1 / var(--zoom));
+}
+
+.board[data-zoomed] .note-card[data-writing] .menu__list {
+  scale: 1;
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+}
+
+.zoom button {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.zoom button:nth-child(2) {
+  min-width: 48px;
+}
+
+.zoom button:hover {
+  background: var(--surface-2);
+}
+
+.zoom button[aria-disabled='true'] {
+  background: none;
+  opacity: 0.4;
+  cursor: default;
 }
 
 .board__empty {
@@ -4193,7 +4263,154 @@ textarea {
   top: -15px;
   left: calc(50% - 15px);
   z-index: 1;
+  width: 30px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   pointer-events: none;
+}
+
+.pin svg {
+  display: block;
+}
+
+button.pin {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* One that holds nothing yet is there to start a string from. */
+.pin:not([data-holds]) {
+  opacity: 0;
+}
+
+.note-card:hover > .pin {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .pin:not([data-holds]) {
+    display: none;
+  }
+}
+
+.note-card[data-lit] {
+  outline: 2px solid var(--pin);
+  outline-offset: 2px;
+}
+
+.note-card[data-aimed] {
+  outline: 3px solid var(--pin);
+  outline-offset: 2px;
+}
+
+/* Behind the notes, whose pins are in front of it. */
+.strings {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Those of the note you point at go over the others, but not over one you're writing on or dragging. */
+.strings--front {
+  z-index: 99999;
+}
+
+/* The one you're drawing goes over them. */
+.strings--drawn {
+  z-index: 100002;
+}
+
+.strings svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.string__line {
+  fill: none;
+  stroke: var(--pin);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 0.25));
+}
+
+/* Easier to point at than the string itself. */
+.string__reach {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+}
+
+.string__remove {
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+}
+
+.string:hover .string__remove {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.string__remove circle {
+  fill: var(--pin-side);
+}
+
+.string__remove path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.connect {
+  align-content: start;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+/* The same height whatever it finds. */
+.connect-search + .connect {
+  height: 320px;
+}
+
+.dialog .connect-search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+/* A small picture of it, or its color. */
+.connect__look {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--note);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  color: var(--ink);
+  font-size: 0.6rem;
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.connect__look img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.connect__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pin__top {
@@ -4221,8 +4438,20 @@ textarea {
   stroke-width: 4;
 }
 
+/* It hangs from there, so a string always meets the pin. */
 .note-card:has(> .pin) {
+  transform-origin: 50% 0;
+}
+
+.note-card:has(> .pin[data-holds]) {
   padding-top: 22px;
+}
+
+/* Room for the pin on every note, so that nothing moves when it comes. On a phone there is none to start a string from. */
+@media (min-width: 641px) {
+  .note-card {
+    padding-top: 22px;
+  }
 }
 
 .note-cover {

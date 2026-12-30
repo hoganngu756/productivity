@@ -5,6 +5,7 @@ import { withEdit } from '../../../lib/sync';
 import { dropExpired, isLive, mergeLive } from '../../../lib/trash';
 import { useSyncedList } from '../../../lib/useSyncedList';
 import { FIRST_BOARD, createBoard, deletedWith, homeOf, moveBoard, sortBoards, type Board } from '../logic/board';
+import { connect, disconnect } from '../logic/links';
 import { createTodo, finishTodo, insertAfter, isBlank, moveTodo, reopenTodo, type Todo } from '../logic/todo';
 
 export interface TodoData {
@@ -74,6 +75,9 @@ export function useTodos({ initial, store, boards: boardData = ONE_BOARD }: Todo
       },
       /** Places count in the list of what is left to do on this board. */
       move: (boardId: string | null, from: number, to: number) => change((todos) => moveTodo(todos, from, to, on(boardId))),
+      /** With a string on the board. */
+      connect: (a: string, b: string) => change((todos) => connect(todos, a, b)),
+      disconnect: (a: string, b: string) => change((todos) => disconnect(todos, a, b)),
       remove: (ids: readonly string[]) => edit(ids, { deletedAt: Date.now() }),
       restore: (ids: readonly string[]) => edit(ids, { deletedAt: null }),
       /** Erases everything that was deleted. */

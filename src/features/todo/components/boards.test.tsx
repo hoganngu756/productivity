@@ -359,3 +359,85 @@ it('has no board to choose for a new task when the calendar shows one', async ()
   expect(document.activeElement?.tagName).toBe('TEXTAREA');
   expect(screen.queryByRole('button', { name: /^Board of the new task/ })).toBeNull();
 });
+
+const zoom = (way: 'in' | 'out') => fireEvent.click(screen.getByRole('button', { name: `Zoom ${way}` }));
+const scale = () => screen.getByRole('list', { name: 'Board' }).style.scale;
+
+it('zooms out of a board, which each board remembers', async () => {
+  const { saved, storage } = await start([task('One'), task('Two', 'work')], TWO);
+  expect(scale()).toBe('');
+  expect(screen.getByRole('button', { name: 'Zoom in' }).getAttribute('aria-disabled')).toBe('true');
+  zoom('in');
+  expect(scale()).toBe('');
+  zoom('out');
+  expect(scale()).toBe('0.9');
+  zoom('out');
+  expect(screen.getByRole('button', { name: 'Zoom is 75%. Back to 100%' }).textContent).toBe('75%');
+  pick('Work');
+  expect(scale()).toBe('');
+  await saved();
+  cleanup();
+  await start([], null, storage);
+  pick('My board');
+  expect(scale()).toBe('0.75');
+  zoom('out');
+  zoom('out');
+  zoom('out');
+  expect(scale()).toBe('0.5');
+  expect(screen.getByRole('button', { name: 'Zoom out' }).getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: /^Zoom is 50%/ }));
+  expect(scale()).toBe('');
+  choose('List');
+  expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull();
+});
+
+it('keeps notes under the mouse while zoomed out', async () => {
+  const { saved } = await start([task('One')]);
+  zoom('out');
+  zoom('out');
+  zoom('out');
+  zoom('out');
+  const note = screen.getByRole('checkbox', { name: 'One' }).closest('li')!;
+  const at = (type: string, x: number, y: number, buttons = 1) =>
+    fireEvent(note, new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons }));
+  at('pointerdown', 100, 50);
+  at('pointermove', 150, 80);
+  at('pointerup', 150, 80, 0);
+  // Twice as far on the board as on the screen. It is 1000 wide here, and a note 190.
+  const { x, y } = (await saved()).todos[0];
+  expect([Math.round(x! * 810), y]).toEqual([262, 70]);
+  fireEvent.doubleClick(screen.getByRole('list', { name: 'Board' }), { clientX: 212, clientY: 112 });
+  const added = (await saved()).todos[1];
+  expect([Math.round(added.x! * 810), added.y]).toEqual([400, 200]);
+});
+
+it('ignores a zoom that makes no sense', async () => {
+  const storage = createMemoryAdapter();
+  await storage.set('todo.boardZoom', { board: 0, work: 'big', c: 0.75, d: 7 });
+  expect((await loadTodoView(storage)).zooms).toEqual({ c: 0.75 });
+});
+
+it('shows a note at its full size while you write on it, zoomed out', async () => {
+  await start([task('One'), task('Two')]);
+  const card = (name: string) => screen.getByRole('checkbox', { name }).closest('li')!;
+  const write = (name: string) => act(() => card(name).querySelector('textarea')!.focus());
+  write('One');
+  expect(card('One').dataset.writing).toBeUndefined();
+  zoom('out');
+  write('Two');
+  expect([card('One').dataset.writing, card('Two').dataset.writing]).toEqual([undefined, 'true']);
+  // Pressing it to drag it doesn't end that, or it would shrink away from the mouse.
+  expect(fireEvent.mouseDown(card('Two'))).toBe(false);
+  expect(fireEvent.mouseDown(card('Two').querySelector('textarea')!)).toBe(true);
+  expect(fireEvent.mouseDown(card('One'))).toBe(true);
+  // Also while you use its buttons after that, but not for those alone.
+  act(() => screen.getByRole('button', { name: 'Two options' }).focus());
+  expect(card('Two').dataset.writing).toBe('true');
+  act(() => screen.getByRole('checkbox', { name: 'One' }).focus());
+  expect([card('One').dataset.writing, card('Two').dataset.writing]).toEqual([undefined, undefined]);
+});
+
+it('zooms from beside the other buttons, where it covers no notes', async () => {
+  await start([task('One')]);
+  expect(screen.getByRole('group', { name: 'Zoom' }).closest('header')).toBeTruthy();
+});

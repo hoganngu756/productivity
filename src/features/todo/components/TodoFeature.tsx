@@ -21,17 +21,20 @@ import { DELETED_HREF, useOnDeleted } from '../hooks/useOnDeleted';
 import { useMedia } from '../../../lib/useMedia';
 import type { NotePlace, TodosState } from '../hooks/useTodos';
 import { deletedWith, FIRST_BOARD, homeOf, type Board as TaskBoard } from '../logic/board';
+import { linkedTo, linksOn } from '../logic/links';
 import { firstOn, repeatLabel, type Repeat } from '../logic/repeat';
 import { byDate, dayName, doneTodos, dueLabel, isBlank, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
 import { Board, type BoardHandle } from './Board';
 import { BoardOrderDialog } from './BoardOrderDialog';
 import { BoardPicker } from './BoardPicker';
 import { Calendar } from './Calendar';
+import { ConnectDialog } from './ConnectDialog';
 import { MoveDialog } from './MoveDialog';
 import { RepeatDialog } from './RepeatDialog';
 import { TaskLine } from './TaskLine';
 import { TaskList } from './TaskList';
 import type { TaskProps } from './TaskParts';
+import { ZoomControl } from './ZoomControl';
 
 export type TodoView = 'board' | 'list' | 'calendar';
 export interface TodoViewStore {
@@ -46,6 +49,9 @@ export interface TodoViewStore {
   /** How wide each board was when its notes were last put in their places, by its id. */
   widths?: Record<string, number>;
   saveWidths?: (widths: Record<string, number>) => void;
+  /** How large each board is shown, by its id. 1 unless given. */
+  zooms?: Record<string, number>;
+  saveZooms?: (zooms: Record<string, number>) => void;
   /** Of the list. */
   sort?: TodoSort;
   saveSort?: (sort: TodoSort) => void;
@@ -81,6 +87,8 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   const [picked, setPicked] = useState(stored.color ?? null);
   const addField = useRef<HTMLInputElement>(null);
   const narrow = useMedia('(max-width: 640px)');
+  /** The zoom takes the place of a button on the board. */
+  const tight = useMedia('(max-width: 1000px)') || narrow;
   const [boardId, setBoardId] = useState(stored.board ?? null);
   /** The one that is open. Another tab may have deleted it. */
   const here = homeOf({ boardId: boardId ?? FIRST_BOARD.id }, boards);
@@ -95,6 +103,12 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   const [adding, setAdding] = useState<string | null>(null);
   const [widths, setWidths] = useState(stored.widths ?? {});
   const arranged = widths[here.id] ?? null;
+  const [zooms, setZooms] = useState(stored.zooms ?? {});
+  const zoomTo = (zoom: number) => {
+    const next = { ...zooms, [here.id]: zoom };
+    setZooms(next);
+    stored.saveZooms?.(next);
+  };
   const [showDone, setShowDone] = useState(false);
   const onDeleted = useOnDeleted();
   const screen = onDeleted ? 'deleted' : null;
@@ -140,7 +154,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     [...(root.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === id);
   /** What gets the focus once `gone` are, of which `row` is one. */
   const nextTo = (row: HTMLElement, gone: readonly string[]) => {
-    const rows = [...row.parentElement!.children] as HTMLElement[];
+    const rows = ([...row.parentElement!.children] as HTMLElement[]).filter((el) => el.dataset.id);
     const stays = (el: HTMLElement) => !gone.includes(el.dataset.id!);
     const at = rows.indexOf(row);
     const next = rows.slice(at).find(stays) ?? rows.slice(0, at).reverse().find(stays);
@@ -300,6 +314,37 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     setNotice(`Moved “${todoName(todo)}” to ${to.name}.`, null, () => actions.update(todo.id, { boardId: todo.boardId, x: todo.x, y: todo.y }));
   };
 
+  /** The note you're choosing others for, to connect it to. */
+  const [connecting, setConnecting] = useState<string | null>(null);
+  const connectingNote = open.find((t) => t.id === connecting);
+  const closeConnect = () => {
+    setConnecting(null);
+    if (connectingNote) writeOn(connectingNote);
+  };
+  const bothNames = (...ids: string[]) => ids.map((id) => `“${todoName(open.find((t) => t.id === id)!)}”`).join(' and ');
+  const disconnect = (a: string, b: string) => {
+    actions.disconnect(a, b);
+    setNotice(`Disconnected ${bothNames(a, b)}.`, null, () => actions.connect(a, b));
+  };
+  const connect = (a: string, b: string) => {
+    if (linkedTo(open, a).includes(b)) return;
+    actions.connect(a, b);
+    setNotice(`Connected ${bothNames(a, b)}.`, null, () => actions.disconnect(a, b));
+  };
+  /** Gives a note strings to these, and to no others. */
+  const reconnect = (todo: Todo, next: readonly string[]) => {
+    const before = linkedTo(open, todo.id);
+    const gone = before.filter((id) => !next.includes(id));
+    const added = next.filter((id) => !before.includes(id));
+    if (gone.length + added.length === 1) return gone.length ? disconnect(todo.id, gone[0]) : connect(todo.id, added[0]);
+    const change = (off: readonly string[], on: readonly string[]) => {
+      for (const id of off) actions.disconnect(todo.id, id);
+      for (const id of on) actions.connect(todo.id, id);
+    };
+    change(gone, added);
+    setNotice(`Changed what “${todoName(todo)}” is connected to.`, null, () => change(added, gone));
+  };
+
   const attachments = useAttachments({
     data,
     say: (text, undo) => setNotice(text, screen, undo),
@@ -370,6 +415,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     });
   };
 
+  const links = view === 'board' && !narrow ? linksOn(open) : [];
   const taskProps = (todo: Todo): TaskProps => ({
     todo,
     today,
@@ -408,6 +454,8 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
             },
           }))
         : undefined,
+    onConnect: view === 'board' && !narrow && todo.doneAt === null && open.some((t) => t !== todo && !isBlank(t)) ? () => setConnecting(todo.id) : undefined,
+    connected: links.flatMap(([a, b]) => (a === todo.id ? [b] : b === todo.id ? [a] : [])).map((id) => todoName(open.find((t) => t.id === id)!)),
     onMoveTo: boards.length > 1 ? () => setMoving(todo.id) : undefined,
     onDelete: () => remove([todo], `“${todoName(todo)}”`),
     filesOver: attachments.over === todo.id,
@@ -458,6 +506,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
           <div className="page-head__actions todos__actions">
             {view === 'board' && (
               <>
+                {!narrow && <ZoomControl zoom={zooms[here.id] ?? 1} onZoom={zoomTo} />}
                 <button
                   type="button"
                   className="button todos__tidy"
@@ -466,7 +515,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
                 >
                   Tidy up
                 </button>
-                {!narrow && (
+                {!tight && (
                   <button type="button" className="button" onClick={newEvent}>
                     New event
                   </button>
@@ -494,7 +543,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
               label="To-do options"
               items={[
                 // Beside the others, they would leave no room for the name of the board.
-                ...(narrow && view === 'board' ? [{ label: 'New event', onSelect: newEvent }] : []),
+                ...(tight && view === 'board' ? [{ label: 'New event', onSelect: newEvent }] : []),
                 ...(narrow && view === 'calendar' ? [{ label: 'New task', onSelect: () => addOn(null) }] : []),
                 { label: 'Recently deleted', onSelect: () => (window.location.hash = DELETED_HREF) },
               ]}
@@ -528,6 +577,18 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
         />
       )}
       {ordering && <BoardOrderDialog boards={boards} onMove={actions.moveBoard} onClose={() => setOrdering(false)} />}
+      {connectingNote && (
+        <ConnectDialog
+          todo={connectingNote}
+          others={open.filter((t) => t !== connectingNote && !isBlank(t))}
+          linked={linkedTo(open, connectingNote.id)}
+          onSubmit={(next) => {
+            reconnect(connectingNote, next);
+            closeConnect();
+          }}
+          onCancel={closeConnect}
+        />
+      )}
       {movingTask && (
         <MoveDialog boards={boards} from={homeOf(movingTask, boards)} onSubmit={(to) => moveTo(movingTask, to)} onCancel={() => setMoving(null)} />
       )}
@@ -607,12 +668,16 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
             key={here.id}
             todos={open}
             taskProps={taskProps}
+            zoom={zooms[here.id] ?? 1}
             handle={board}
             arranged={arranged}
             onArrange={arrange}
             onRefit={(places, width) => relayout(REFITTED, places, width)}
             onAdd={addNote}
             onPlace={actions.place}
+            links={links}
+            onConnect={connect}
+            onDisconnect={disconnect}
             onRaise={(id, change) => {
               const top = Math.max(0, ...open.map((n) => n.z));
               const note = open.find((n) => n.id === id)!;

@@ -60,7 +60,7 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
     // Above the button when it would run off the bottom of the window, if it fits there.
     const up = bottom + GAP + offsetHeight > window.innerHeight - EDGE && above >= EDGE;
     if (!floating) {
-      if (up) Object.assign(style, { top: 'auto', bottom: `calc(100% + ${GAP}px)` });
+      if (up) Object.assign(style, { top: 'auto', bottom: `calc(100% + ${GAP}px)`, transformOrigin: 'bottom right' });
       return;
     }
     const left = Math.min(fromStart ? start : right - offsetWidth, document.documentElement.clientWidth - offsetWidth - EDGE);

@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useMedia } from '../../../lib/useMedia';
 import type { NotePlace } from '../hooks/useTodos';
 import type { NoteProps } from '../hooks/useNoteDrag';
 import { NOTE, freeSpot, noteWidth, squeezed, tidy, type Spot, type Todo } from '../logic/todo';
 import { StickyNote } from './StickyNote';
+import { Strings, type StringsHandle } from './Strings';
 import type { TaskProps } from './TaskParts';
 
 /** Where nothing has a size, as in tests. */
@@ -22,6 +23,8 @@ export interface BoardHandle {
 interface Props {
   todos: Todo[];
   taskProps: (todo: Todo) => TaskProps;
+  /** How large it is shown. Smaller shows more of it, and changes nothing about where the notes are. */
+  zoom: number;
   handle: React.MutableRefObject<BoardHandle | null>;
   /** How wide the board was when the notes were last put in their places. Null until known. */
   arranged: number | null;
@@ -30,6 +33,10 @@ interface Props {
   onRefit: (places: NotePlace[], width: number) => void;
   onAdd: (at: Pick<Todo, 'x' | 'y'>) => void;
   onPlace: (places: NotePlace[]) => void;
+  /** The strings between them. */
+  links: [from: string, to: string][];
+  onConnect: (from: string, to: string) => void;
+  onDisconnect: (from: string, to: string) => void;
   /** Puts it on top, along with another change. */
   onRaise: (id: string, change?: Partial<Pick<Todo, 'x' | 'y' | 'width'>>) => void;
 }
@@ -38,9 +45,11 @@ interface Props {
  * Sticky notes, each where you put it. In a narrower window than that was in, they go in rows if they would cover
  * each other. That is only for show, until you move one: then what you see becomes the layout.
  */
-export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, onAdd, onPlace, onRaise }: Props) {
+export function Board({ todos, taskProps, zoom: wanted, handle, arranged, onArrange, onRefit, onAdd, onPlace, links, onConnect, onDisconnect, onRaise }: Props) {
   const root = useRef<HTMLUListElement>(null);
   const narrow = useMedia('(max-width: 640px)');
+  // There, the notes just follow each other.
+  const zoom = narrow ? 1 : wanted;
   const [width, setWidth] = useState(WIDTH);
   const [bottom, setBottom] = useState(0);
   const reach = Math.max(1, width - NOTE.width);
@@ -131,16 +140,45 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
     else onArrange(width);
   };
 
+  const strings = useRef<StringsHandle | null>(null);
+  /** The note that a string would go to. */
+  const [aimed, setAimed] = useState<string | null>(null);
+  /** The note you point at, if it has strings. */
+  const [pointed, setPointed] = useState<string | null>(null);
+  const lit = new Set(links.flatMap(([a, b]) => (a === pointed ? [b] : b === pointed ? [a] : [])));
+  const pinOf = ({ left, top, width: own }: Spot & { width: number }): Spot => ({ left: Math.round(left + own / 2), top: Math.round(top) });
+  const pins = new Map(todos.flatMap((t) => (t.x === null && !fitted?.[t.id] ? [] : [[t.id, pinOf({ ...homeOf(t), width: noteWidth(t, width) })]])));
+  /** The note under the mouse, other than this one. */
+  const noteAt = ({ clientX, clientY }: { clientX: number; clientY: number }, from: string) => {
+    const under = (document.elementsFromPoint?.(clientX, clientY) ?? []).map((el) => el.closest<HTMLElement>('[data-id]'));
+    const note = under.find((el) => el?.parentElement === root.current);
+    return note && note.dataset.id !== from ? note.dataset.id! : null;
+  };
+  const draw = (from: string, at: { clientX: number; clientY: number }) => {
+    const box = root.current!.getBoundingClientRect();
+    const to = noteAt(at, from);
+    setAimed(to);
+    setPointed(null);
+    strings.current!.draw({ from, to: to ?? { left: (at.clientX - box.left) / zoom, top: (at.clientY - box.top) / zoom } });
+  };
+  const drawn = (from: string, at: { clientX: number; clientY: number } | null) => {
+    setAimed(null);
+    strings.current!.draw(null);
+    const to = at && noteAt(at, from);
+    if (to) onConnect(from, to);
+  };
+
   /** On the board: the place `dx` and `dy` pixels to the left of the mouse and above it. */
   const spotAt = ({ clientX, clientY }: { clientX: number; clientY: number }, dx: number, dy: number) => {
     if (narrow) return { x: null, y: null };
     const box = root.current!.getBoundingClientRect();
     settle();
-    return share({ left: Math.min(reach, Math.max(0, clientX - box.left - dx)), top: Math.max(0, clientY - box.top - dy) });
+    return share({ left: Math.min(reach, Math.max(0, (clientX - box.left) / zoom - dx)), top: Math.max(0, (clientY - box.top) / zoom - dy) });
   };
   const height = Math.max(MIN_HEIGHT, bottom);
   const noteProps = (item: Todo): NoteProps => ({
     size: narrow ? null : { width, height: Math.max(height, root.current?.clientHeight ?? 0) },
+    zoom,
     width: noteWidth(item, width),
     home: homeOf(item),
     onMove: (spot) => {
@@ -152,13 +190,20 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
       settle();
       onRaise(item.id, { width: to });
     },
+    onFollow: (at) => strings.current?.follow(item.id, at && pinOf(at)),
+    onDraw: (at) => draw(item.id, at),
+    onDrawn: (at) => drawn(item.id, at),
+    aimed: aimed === item.id,
+    onPoint: (on) => setPointed(on && links.some((link) => link.includes(item.id)) ? item.id : null),
+    lit: lit.has(item.id),
   });
   return (
     <ul
       ref={root}
       className="board"
       aria-label="Board"
-      style={narrow ? undefined : { minHeight: height }}
+      data-zoomed={zoom < 1 || undefined}
+      style={narrow ? undefined : zoom < 1 ? ({ scale: String(zoom), '--zoom': zoom, '--height': `${height}px` } as CSSProperties) : { minHeight: height }}
       onDoubleClick={(e) => {
         if (e.target !== e.currentTarget) return;
         // With the mouse where the text starts.
@@ -168,6 +213,7 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
       {todos.map((todo) => (
         <StickyNote key={todo.id} {...taskProps(todo)} {...noteProps(todo)} />
       ))}
+      {!narrow && <Strings links={links} pins={pins} front={pointed} handle={strings} onRemove={onDisconnect} />}
     </ul>
   );
 }

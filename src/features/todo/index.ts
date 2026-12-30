@@ -1,7 +1,7 @@
 import { createListStore } from '../../lib/listStore';
 import type { StorageAdapter } from '../../lib/storage';
 import type { TodoViewStore } from './components/TodoFeature';
-import { FIRST_BOARD, sanitizeBoards } from './logic/board';
+import { FIRST_BOARD, ZOOMS, sanitizeBoards } from './logic/board';
 import { COLORS, sanitizeTodos } from './logic/todo';
 
 // Public surface of the to-do list. Other parts of the app import from here only.
@@ -17,11 +17,12 @@ const WIDTHS_KEY = 'todo.boardWidths';
 const BOARD_KEY = 'todo.board';
 const ALL_KEY = 'todo.allBoards';
 const isWidth = (v: unknown): v is number => typeof v === 'number' && v > 0;
+const ZOOM_KEY = 'todo.boardZoom';
 const SORT_KEY = 'todo.sort';
 const COLOR_KEY = 'todo.color';
 /** How each view was left. */
 export const loadTodoView = async (storage: StorageAdapter): Promise<TodoViewStore> => {
-  const [view, width, widths, board, all, sort, color] = await Promise.all([VIEW_KEY, WIDTH_KEY, WIDTHS_KEY, BOARD_KEY, ALL_KEY, SORT_KEY, COLOR_KEY].map((key) => storage.get<unknown>(key)));
+  const [view, width, widths, board, all, zooms, sort, color] = await Promise.all([VIEW_KEY, WIDTH_KEY, WIDTHS_KEY, BOARD_KEY, ALL_KEY, ZOOM_KEY, SORT_KEY, COLOR_KEY].map((key) => storage.get<unknown>(key)));
   return {
     initial: view === 'list' || view === 'calendar' ? view : 'board',
     save: (next) => void storage.set(VIEW_KEY, next),
@@ -34,6 +35,8 @@ export const loadTodoView = async (storage: StorageAdapter): Promise<TodoViewSto
     saveWidths: (next) => void storage.set(WIDTHS_KEY, next),
     board: typeof board === 'string' ? board : null,
     saveBoard: (next) => void storage.set(BOARD_KEY, next),
+    zooms: Object.fromEntries(Object.entries(zooms ?? {}).filter((entry): entry is [string, number] => ZOOMS.includes(entry[1] as number))),
+    saveZooms: (next) => void storage.set(ZOOM_KEY, next),
     all: all !== false,
     saveAll: (next) => void storage.set(ALL_KEY, next),
     sort: sort === 'date' ? 'date' : 'mine',

@@ -6,6 +6,7 @@ import { withEdit } from '../../../lib/sync';
 import { isLive, type Deletable } from '../../../lib/trash';
 import { addDays, dateOf, isDay, monthOf } from '../../../lib/day';
 import { FIRST_BOARD, homeOf, type Board } from './board';
+import { handOver } from './links';
 import { sanitizeMarks, type TextMark } from './marks';
 import { nextAfter, sanitizeRepeat, type Repeat } from './repeat';
 
@@ -36,6 +37,8 @@ export interface Todo extends Deletable {
   files: Attachment[];
   /** On the board, a note even when it is no more than a file: see `isPinnedFile`. */
   asNote: boolean;
+  /** The ids of notes that a string goes to. It is kept on the one it was started from, also while the other is gone: see `linksOn`. */
+  links: string[];
   /** How wide you made it on the board, in pixels, for one that shows a picture. Null means the usual size. */
   width: number | null;
   /** From 0, at the left of the board, to 1, where a note of the usual size is at the right, so that it's in view in any window. Null until it has a place. */
@@ -65,6 +68,7 @@ export function createTodo(fields: Partial<Todo>, todos: readonly Todo[], now = 
     color: 'yellow',
     files: [],
     asNote: false,
+    links: [],
     boardId: FIRST_BOARD.id,
     width: null,
     x: null,
@@ -122,7 +126,7 @@ export function finishTodo(todos: readonly Todo[], id: string, today: string, no
     updatedAt: now,
   };
   const done = todos.map((t) => (t === todo ? withEdit(t, { doneAt: now, nextId: next?.id ?? null }, now) : t));
-  return next ? [...done, next] : done;
+  return next ? [...handOver(done, id, next.id), next] : done;
 }
 /** Takes that back, along with the next one. If you've finished or changed that already, it stays, and this one no longer repeats. */
 export function reopenTodo(todos: readonly Todo[], id: string): Todo[] {
@@ -130,9 +134,10 @@ export function reopenTodo(todos: readonly Todo[], id: string): Todo[] {
   if (!todo) return [...todos];
   const next = todos.find((t) => t.id === todo.nextId);
   const untouched = !next || (isLive(next) && next.doneAt === null && next.title === todo.title);
-  return todos
-    .filter((t) => t !== next || !untouched)
-    .map((t) => (t === todo ? withEdit(t, { doneAt: null, nextId: null, ...(!untouched && { repeat: null }) }) : t));
+  const back = next && untouched ? handOver(todos, next.id, id) : todos;
+  return back
+    .filter((t) => t.id !== next?.id || !untouched)
+    .map((t) => (t.id === id ? withEdit(t, { doneAt: null, nextId: null, ...(!untouched && { repeat: null }), ...(next && untouched && { links: next.links }) }) : t));
 }
 
 /** The size of a note, in pixels; one with a lot of text is higher. CSS has the same. */
@@ -272,6 +277,7 @@ export const sanitizeTodos = (raw: unknown): Todo[] =>
         color: COLORS.find((c) => c === v.color) ?? 'yellow',
         files: sanitizeAttachments(v.files),
         asNote: v.asNote === true,
+        links: Array.isArray(v.links) ? [...new Set(v.links)].filter((id): id is string => typeof id === 'string' && id !== v.id) : [],
         boardId: typeof v.boardId === 'string' ? v.boardId : FIRST_BOARD.id,
         width: typeof v.width === 'number' && v.width > 0 && Number.isFinite(v.width) ? v.width : null,
         // Beyond 1 for one that is narrower than usual.

@@ -248,7 +248,7 @@ it('reminds you to export where the browser can’t save to a folder', async () 
 });
 
 it('backs up tasks, without the deleted ones, and brings them back', async () => {
-  const task = { id: 't', title: 'Email Sam', marks: [], due: '2026-12-31', repeat: null, nextId: null, doneAt: null, position: 0, color: 'pink', files: [], asNote: false, boardId: 'work', width: 300, x: 0.5, y: 40, z: 1, deletedAt: null, createdAt: 1, updatedAt: 5 };
+  const task = { id: 't', title: 'Email Sam', marks: [], due: '2026-12-31', repeat: null, nextId: null, doneAt: null, position: 0, color: 'pink', files: [], asNote: false, links: ['other'], boardId: 'work', width: 300, x: 0.5, y: 40, z: 1, deletedAt: null, createdAt: 1, updatedAt: 5 };
   await start({ 'todo.todos': [task, { ...task, id: 'gone', deletedAt: Date.now() }] });
   const file = await exported();
   expect(JSON.parse(file).todos).toEqual([task]);
@@ -291,7 +291,7 @@ it('backs up events and the images in their notes, and still reads files from be
   const event = { id: 'e', title: 'Interview', day: '2099-01-13', start: '14:00', end: '15:00', place: 'Acme', notes: 'Hi', notesDoc: doc('pic'), deletedAt: null, createdAt: 1, updatedAt: 5 };
   await start({ 'calendar.events': [event, { ...event, id: 'gone', deletedAt: Date.now() }] }, { pic: 'one' });
   const file = await exported();
-  expect(JSON.parse(file)).toMatchObject({ version: 8, events: [event] });
+  expect(JSON.parse(file)).toMatchObject({ version: 9, events: [event] });
   cleanup();
   const { images, load } = await start();
   pickFile(file);

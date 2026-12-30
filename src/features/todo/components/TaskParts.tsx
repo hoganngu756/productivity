@@ -26,6 +26,10 @@ export interface TaskProps {
   boardChoice?: MenuItem[];
   /** Asks which board to move it to, when there is another. */
   onMoveTo?: () => void;
+  /** On the board, when there is another note: asks which to connect it to. */
+  onConnect?: () => void;
+  /** The names of the notes on the board that a string goes to. */
+  connected?: string[];
   onDelete: () => void;
   /** Files are being dragged over it. */
   filesOver: boolean;
@@ -146,7 +150,7 @@ export function TaskText({ todo, onChange, onKeyDown }: TaskProps & { onKeyDown?
   );
 }
 
-export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onMoveTo, onDelete, moves = [], floating }: TaskProps & { moves?: MenuItem[]; floating?: boolean }) {
+export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onConnect, onMoveTo, onDelete, moves = [], floating }: TaskProps & { moves?: MenuItem[]; floating?: boolean }) {
   const name = todoName(todo);
   const { due } = todo;
   const date = useRef<HTMLInputElement>(null);
@@ -187,6 +191,7 @@ export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onMoveTo, 
           ...(due ? [day('Remove date', null)] : []),
           ...(todo.doneAt === null ? [{ label: 'Repeat', onSelect: onRepeat }] : []),
           { label: 'Attach file', onSelect: onAttach },
+          ...(onConnect ? [{ label: 'Connect', onSelect: onConnect }] : []),
           ...(onMoveTo ? [{ label: 'Move to board', onSelect: onMoveTo }] : []),
           ...moves,
           { label: 'Delete', danger: true, onSelect: onDelete },

@@ -87,7 +87,7 @@ it('says the year only of days that are far off', () => {
 
 it('keeps what it can of damaged data, and tasks from before the board', () => {
   expect(sanitizeTodos([null, { title: 'no id' }, { id: 'x', title: 4, due: 'soon', doneAt: 'yes', color: 'beige', x: 7, y: -3 }])).toEqual([
-    { id: 'x', title: '', marks: [], due: null, repeat: null, nextId: null, doneAt: null, position: 0, color: 'yellow', files: [], asNote: false, boardId: 'board', width: null, x: 2, y: 0, z: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },
+    { id: 'x', title: '', marks: [], due: null, repeat: null, nextId: null, doneAt: null, position: 0, color: 'yellow', files: [], asNote: false, links: [], boardId: 'board', width: null, x: 2, y: 0, z: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },
   ]);
   expect(sanitizeTodos([{ id: 'old', title: 'Old' }])[0]).toMatchObject({ x: null, y: null });
   expect(sanitizeTodos([{ id: 'x', due: '2026-02-31' }])[0].due).toBeNull();

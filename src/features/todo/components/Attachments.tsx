@@ -1,7 +1,8 @@
-import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { extensionOf, sizeLabel, type Attachment } from '../../../lib/attachments';
 import { Menu } from '../../../components/Menu';
 import { useModal } from '../../../components/useModal';
+import { useDragScroll } from '../../../lib/useDragScroll';
 import { useStoredFile } from '../../../lib/useStoredFile';
 import { todoName, type Todo } from '../logic/todo';
 import type { TaskProps } from './TaskParts';
@@ -19,17 +20,103 @@ const Icon = ({ path }: { path: string }) => (
   </svg>
 );
 
-/** What holds a note with something attached to it. */
-export const Pin = () => (
-  <svg className="pin" viewBox="0 0 30 36" width="30" height="36" aria-hidden="true">
-    <path className="pin__shadow" d="M12 30 24 22" />
-    <path className="pin__needle" d="M13.5 20 11.5 31" />
-    <ellipse className="pin__side" cx="14" cy="18.5" rx="8" ry="4.5" />
-    <path className="pin__side" d="M10.5 9h8l-.8 9h-7.4z" />
-    <ellipse className="pin__top" cx="14.5" cy="8" rx="7" ry="4.5" />
-    <ellipse className="pin__shine" cx="12.5" cy="6.8" rx="2.6" ry="1.2" />
-  </svg>
-);
+interface PinProps {
+  /** Whether it holds something, or a string. If not, it shows only when you point at the note. */
+  holds: boolean;
+  /** To draw a string from it, or null where that isn't possible. */
+  string: {
+    /** To where the mouse is. */
+    onDraw: (at: { clientX: number; clientY: number }) => void;
+    /** Null when it was broken off. */
+    onEnd: (at: { clientX: number; clientY: number } | null) => void;
+    /** For a click. */
+    onAsk: () => void;
+  } | null;
+}
+/** Less than this and it was a click. In pixels. */
+const SLACK = 4;
+
+/** What holds a note with something attached to it, or a string. Drag from it to connect the note to another. */
+export function Pin({ holds, string }: PinProps) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  /** Until the click that comes after it. */
+  const drew = useRef(false);
+  const [drawing, setDrawing] = useState(false);
+  const cancel = useRef(() => {});
+  const mouse = useRef({ clientX: 0, clientY: 0 });
+  const track = useDragScroll(drawing, () => string?.onDraw(mouse.current));
+  useEffect(() => {
+    if (!drawing) return;
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // Only for the string, not for a note you're writing on.
+      e.preventDefault();
+      e.stopPropagation();
+      cancel.current();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [drawing]);
+  const picture = (
+    <svg viewBox="0 0 30 36" width="30" height="36" aria-hidden="true">
+      <path className="pin__shadow" d="M12 30 24 22" />
+      <path className="pin__needle" d="M13.5 20 11.5 31" />
+      <ellipse className="pin__side" cx="14" cy="18.5" rx="8" ry="4.5" />
+      <path className="pin__side" d="M10.5 9h8l-.8 9h-7.4z" />
+      <ellipse className="pin__top" cx="14.5" cy="8" rx="7" ry="4.5" />
+      <ellipse className="pin__shine" cx="12.5" cy="6.8" rx="2.6" ry="1.2" />
+    </svg>
+  );
+  if (!string) return holds ? <span className="pin" data-holds>{picture}</span> : null;
+  const end = (at: PointerEvent | null) => {
+    if (!start.current) return;
+    start.current = null;
+    setDrawing(false);
+    if (drew.current) string.onEnd(at);
+  };
+  cancel.current = () => end(null);
+  return (
+    <button
+      type="button"
+      className="pin"
+      data-holds={holds || undefined}
+      aria-label="Connect"
+      title="Drag to another note to connect them"
+      // The menu of the note has it too.
+      tabIndex={-1}
+      // Keeps the focus where it is, such as in a note you're writing.
+      onMouseDown={(e) => e.preventDefault()}
+      onPointerDown={(e) => {
+        // The note would be dragged along.
+        e.stopPropagation();
+        drew.current = false;
+        if (e.button !== 0 || e.ctrlKey) return;
+        start.current = { x: e.clientX, y: e.clientY };
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (!start.current) return;
+        // Released where the page didn't hear of it.
+        if (!(e.buttons & 1)) return end(null);
+        if (!drew.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) <= SLACK) return;
+        drew.current = true;
+        setDrawing(true);
+        mouse.current = { clientX: e.clientX, clientY: e.clientY };
+        track(e.clientY);
+        string.onDraw(e);
+      }}
+      onPointerUp={end}
+      onPointerCancel={() => end(null)}
+      onLostPointerCapture={() => end(null)}
+      onClick={() => {
+        if (!drew.current) string.onAsk();
+        drew.current = false;
+      }}
+    >
+      {picture}
+    </button>
+  );
+}
 
 const Remove = ({ file, onRemove }: { file: Attachment; onRemove: () => void }) => (
   <button type="button" className="note-file__remove" aria-label={`Remove ${file.name}`} title="Remove" onClick={onRemove}>
@@ -42,8 +129,10 @@ const Remove = ({ file, onRemove }: { file: Attachment; onRemove: () => void }) 
 const KEY_STEP = 24;
 
 /** The corner of a picture on the board: drag it, or use the arrow keys. A double click gives it its usual size. */
-export function ResizeHandle({ todo, width, min, max, onSizing, onResize }: {
+export function ResizeHandle({ todo, zoom, width, min, max, onSizing, onResize }: {
   todo: Todo;
+  /** How large the board is shown. */
+  zoom: number;
   width: number;
   min: number;
   max: number;
@@ -72,7 +161,7 @@ export function ResizeHandle({ todo, width, min, max, onSizing, onResize }: {
     if (!from) return;
     // Released where the page didn't hear of it.
     if (!(e.buttons & 1)) return stop(true);
-    from.next = within(from.width + e.clientX - from.x);
+    from.next = within(from.width + (e.clientX - from.x) / zoom);
     onSizing(from.next);
   };
   const onKeyDown = (e: KeyboardEvent) => {
@@ -146,7 +235,7 @@ function Preview({ file, onOpen }: { file: Attachment; onOpen: () => void }) {
 }
 
 /** A file that hangs on the board by itself. */
-export function PinnedFile({ todo, onOpenFile, onSaveFile, onMakeNote, onMoveTo, onDelete }: TaskProps) {
+export function PinnedFile({ todo, onOpenFile, onSaveFile, onMakeNote, onConnect, onMoveTo, onDelete }: TaskProps) {
   const [file] = todo.files;
   return (
     <>
@@ -156,6 +245,7 @@ export function PinnedFile({ todo, onOpenFile, onSaveFile, onMakeNote, onMoveTo,
         items={[
           { label: 'Download', onSelect: () => onSaveFile(file) },
           { label: 'Make it a sticky note', onSelect: onMakeNote },
+          ...(onConnect ? [{ label: 'Connect', onSelect: onConnect }] : []),
           ...(onMoveTo ? [{ label: 'Move to board', onSelect: onMoveTo }] : []),
           { label: 'Delete', danger: true, onSelect: onDelete },
         ]}
