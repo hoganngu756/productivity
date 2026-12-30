@@ -95,3 +95,14 @@ it('says how to start on a board without tasks', async () => {
   await start([event('Interview', '2026-12-17')], []);
   expect(screen.getByText(/^Double-click/)).toBeTruthy();
 });
+
+it('keeps to the next event on one line in a small window, to leave room for the board', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: /max-height/.test(query), addEventListener() {}, removeEventListener() {} }));
+  try {
+    await start([event('Interview', '2026-12-17'), event('Exam', '2026-12-18'), event('Trip', '2026-12-20')]);
+    expect(shown()).toEqual(['TomorrowInterview']);
+    expect(screen.getByRole('button', { name: '2 more events, on the calendar' })).toBeTruthy();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

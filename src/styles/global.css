@@ -932,6 +932,8 @@ textarea {
 .page-head__actions {
   display: flex;
   gap: 8px;
+  /* Also when they wrap to a row of their own. */
+  margin-left: auto;
 }
 
 .page__back {
@@ -3521,7 +3523,6 @@ textarea {
 .todos__actions {
   flex-wrap: wrap;
   align-items: center;
-  margin-left: auto;
 }
 
 [data-color='yellow'] {
@@ -3645,6 +3646,36 @@ textarea {
   }
 
   .event-row li {
+    flex: none;
+  }
+}
+
+/* A small window: one event on one line, so that the board isn't pushed out of view. */
+@media (max-width: 640px) and (max-height: 600px) {
+  .event-row {
+    flex-wrap: nowrap;
+  }
+
+  .event-row h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .event-row ul {
+    flex: 1;
+    order: 0;
+  }
+
+  .event-row li > button {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .event-row__time {
     flex: none;
   }
 }
