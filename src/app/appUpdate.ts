@@ -6,6 +6,10 @@ export interface AppUpdate {
   install: () => void;
 }
 
+/** Browsers only look for a new version when the app is opened, and it can stay open for days. */
+const LOOK_AGAIN = 10 * 60_000;
+const HOUR = 60 * 60_000;
+
 /**
  * Keeps a copy of the app in the browser, so that it opens without the server. The copy is made by serviceWorker.js.
  * Without a `container`, as in development, it does nothing.
@@ -36,6 +40,17 @@ export function createAppUpdate(container: ServiceWorkerContainer | undefined, r
       };
       watch();
       registration.addEventListener('updatefound', watch);
+
+      let looked = Date.now();
+      const look = () => {
+        if (document.hidden || Date.now() - looked < LOOK_AGAIN) return;
+        looked = Date.now();
+        // Fails without internet, and then there is a next time.
+        registration.update().catch(() => {});
+      };
+      window.addEventListener('focus', look);
+      document.addEventListener('visibilitychange', look);
+      setInterval(look, HOUR);
     })
     // The app still works, but only with the server.
     .catch((error) => console.warn('The app couldn’t be kept for use without the server.', error));

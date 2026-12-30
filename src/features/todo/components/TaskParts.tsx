@@ -3,6 +3,7 @@ import type { Attachment } from '../../../lib/attachments';
 import { Menu, type MenuItem } from '../../../components/Menu';
 import { useTabbed } from '../hooks/useTabbed';
 import type { TodoPatch } from '../hooks/useTodos';
+import { editMarks, kindsAt, segments, toggleMark, type MarkKind } from '../logic/marks';
 import { repeatLabel } from '../logic/repeat';
 import { COLORS, addDays, dueLabel, isDay, todoName, type Todo } from '../logic/todo';
 
@@ -81,28 +82,57 @@ export function TaskRepeat({ todo: { repeat, doneAt } }: TaskProps) {
   );
 }
 
-/** The text, changed where it is shown. */
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+const KEYS: Partial<Record<string, MarkKind>> = { b: 'bold', i: 'italic', u: 'underline' };
+
+/** The text, changed where it is shown. ⌘B, ⌘I and ⌘U (Ctrl elsewhere) format it. */
 export function TaskText({ todo, onChange, onKeyDown }: TaskProps & { onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void }) {
+  const { title, marks } = todo;
   /** The text as it was before you started changing it. */
-  const before = useRef(todo.title);
+  const before = useRef({ title, marks });
+  /** Formatting picked without a selection, for what is typed next at this place. */
+  const chosen = useRef<{ at: number; kinds: MarkKind[] } | null>(null);
   const { onBlur, ...tabbed } = useTabbed();
+  const format = (kind: MarkKind, { selectionStart: from, selectionEnd: to }: HTMLTextAreaElement) => {
+    if (from !== to) return onChange({ marks: toggleMark(marks, kind, from, to) });
+    const kinds = chosen.current?.at === from ? chosen.current.kinds : kindsAt(marks, from);
+    chosen.current = { at: from, kinds: kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind] };
+  };
   return (
-    // A hidden copy of the text gives the field its height.
-    <div className="task-text" data-value={todo.title} {...tabbed}>
+    <div className="task-text" data-formatted={marks.length > 0 || undefined} {...tabbed}>
+      {/* A copy of the text gives the field its height, and shows the formatting, which a field can't. */}
+      <div className="task-text__copy" aria-hidden="true">
+        {segments(title, marks).map(({ text, kinds }, i) => (
+          <span key={i} className={kinds.map((kind) => `task-${kind}`).join(' ') || undefined}>
+            {text}
+          </span>
+        ))}{' '}
+      </div>
       <textarea
         rows={1}
         aria-label="Task"
-        value={todo.title}
-        onFocus={() => (before.current = todo.title)}
-        onChange={(e) => onChange({ title: e.target.value })}
+        value={title}
+        onFocus={() => (before.current = { title, marks })}
+        onChange={(e) => {
+          const { value, selectionEnd } = e.target;
+          const kinds = chosen.current && title.length - chosen.current.at === value.length - selectionEnd ? chosen.current.kinds : undefined;
+          chosen.current = null;
+          onChange({ title: value, marks: editMarks(marks, title, value, selectionEnd, kinds) });
+        }}
         onBlur={() => {
           onBlur();
+          chosen.current = null;
           // One that never had any goes once you leave the task: see TodoFeature.
-          if (!todo.title.trim() && before.current.trim()) onChange({ title: before.current });
+          if (!title.trim() && before.current.title.trim()) onChange(before.current);
         }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;
-          if (e.key === 'Escape') e.currentTarget.blur();
+          const kind = KEYS[e.key.toLowerCase()];
+          if (kind && (isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.shiftKey && !e.altKey) {
+            // The browser has other uses for some of them.
+            e.preventDefault();
+            format(kind, e.currentTarget);
+          } else if (e.key === 'Escape') e.currentTarget.blur();
           else onKeyDown?.(e);
         }}
       />

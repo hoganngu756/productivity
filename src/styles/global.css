@@ -4113,7 +4113,7 @@ textarea {
   margin: 0 auto;
 }
 
-/* The field and a hidden copy of its text share one cell, so the field is as tall as the text. */
+/* The field and a hidden copy of its text share one cell, so the field is as tall as the text. The copy shows when there is formatting. */
 .task-text {
   flex: 1;
   min-width: 0;
@@ -4121,7 +4121,7 @@ textarea {
 }
 
 .page .task-text textarea,
-.task-text::after {
+.task-text__copy {
   grid-area: 1 / 1;
   min-width: 0;
   min-height: 0;
@@ -4143,9 +4143,35 @@ textarea {
   outline: none;
 }
 
-.task-text::after {
-  content: attr(data-value) ' ';
+.task-text__copy {
   visibility: hidden;
+}
+
+/* With formatting, you see the copy, and the cursor and selection of the field on top of it. */
+.task-text[data-formatted] .task-text__copy {
+  visibility: visible;
+}
+
+.page .task-text[data-formatted] textarea {
+  position: relative;
+  color: transparent;
+  caret-color: var(--text);
+}
+
+/* The letters have to stay exactly as wide as in the field, or the cursor would be beside them. So they are drawn
+   thicker and slanted, instead of with the font's own bold and italic, which have other widths. */
+.task-bold {
+  -webkit-text-stroke: 0.045em currentColor;
+}
+
+.task-italic {
+  font-family: 'Figtree Slanted', var(--font-ui);
+  font-style: italic;
+}
+
+.task-underline {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 /* Only as high as the text, so that the rest of a note can be dragged while you write on it. */
@@ -4162,7 +4188,7 @@ textarea {
   cursor: text;
 }
 
-[data-done] > .task-text textarea {
+[data-done] > .task-text :is(textarea, .task-text__copy) {
   opacity: 0.7;
   text-decoration: line-through;
 }
@@ -4707,7 +4733,7 @@ button.task-due[data-overdue]:hover {
 }
 
 .page .cal-task .task-text textarea,
-.cal-task .task-text::after {
+.cal-task .task-text__copy {
   padding: 0;
   font-size: 0.85rem;
   line-height: 1.35;
@@ -4726,7 +4752,7 @@ button.task-due[data-overdue]:hover {
   pointer-events: none;
 }
 
-.cal-task .task-text:not(:focus-within)::after {
+.cal-task .task-text:not(:focus-within) .task-text__copy {
   display: -webkit-box;
   overflow: hidden;
   visibility: visible;
@@ -4734,7 +4760,7 @@ button.task-due[data-overdue]:hover {
   -webkit-line-clamp: 2;
 }
 
-.cal-task[data-done] .task-text::after {
+.cal-task[data-done] .task-text__copy {
   opacity: 0.7;
   text-decoration: line-through;
 }
@@ -5096,7 +5122,7 @@ button.task-due[data-overdue]:hover {
   }
 
   .page .cal-task .task-text textarea,
-  .cal-task .task-text::after,
+  .cal-task .task-text__copy,
   .cal-task .task-text:not(:focus-within) {
     font-size: 1rem;
   }

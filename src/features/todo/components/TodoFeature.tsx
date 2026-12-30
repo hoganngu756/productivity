@@ -257,7 +257,7 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
     found: todo.id === found,
     leaving: held.leaving && held.ids.includes(todo.id) && todo.doneAt !== null,
     onChange: (patch) => {
-      if (patch.title === undefined) writeOn(todo);
+      if (patch.title === undefined && !patch.marks) writeOn(todo);
       actions.update(todo.id, patch.due === null ? { ...patch, repeat: null } : patch);
       if (!patch.color) return;
       setPicked(patch.color);

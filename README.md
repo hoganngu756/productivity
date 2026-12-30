@@ -29,7 +29,7 @@ On a computer, with [Google Chrome](https://www.google.com/chrome/):
 2. Click the install icon at the right of the address bar. If you don't see it, open Chrome's ⋮ menu and choose **Cast, save, and share**, then **Install page as app**.
 3. Study Desk opens in its own window. To keep it in the Dock on a Mac, right-click its icon there and choose **Options**, then **Keep in Dock**.
 
-From then on, open **Study Desk** like any other app. It works without internet, because Chrome keeps a copy of the whole app. When there is a new version, click **Update now** in the app. Your data stays.
+From then on, open **Study Desk** like any other app. It works without internet, because Chrome keeps a copy of the whole app. When there is a new version, click **Update now** in the app. If you're waiting for one, close the app and open it again. Your data stays.
 
 > [!WARNING]
 > Your data is in the Chrome profile you installed the app from, and clearing Chrome's data for this site erases it. Turn on [automatic backups](docs/guide.md#backups).

@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppUpdate } from './appUpdate';
 import { UpdateBanner } from './UpdateBanner';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 class FakeWorker extends EventTarget {
   state = 'installing';
@@ -16,6 +19,7 @@ class FakeWorker extends EventTarget {
 class FakeRegistration extends EventTarget {
   waiting: FakeWorker | null = null;
   installing: FakeWorker | null = null;
+  update = vi.fn(async () => {});
 }
 
 /** `installed`: this isn't the first visit, so a copy of the app already runs the page. */
@@ -36,7 +40,7 @@ async function start({ installed = true, waiting = null as FakeWorker | null } =
     registration.dispatchEvent(new Event('updatefound'));
     return worker;
   };
-  return { container, reload, find };
+  return { container, reload, find, registration };
 }
 const button = () => screen.queryByRole('button', { name: 'Update now' });
 
@@ -64,6 +68,26 @@ describe('updating the installed app', () => {
     container.dispatchEvent(new Event('controllerchange'));
     expect(button()).toBeNull();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('looks for a new version when you come back to an app that stayed open, but not every time', async () => {
+    const { registration } = await start();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+    fireEvent.focus(window);
+    expect(registration.update).not.toHaveBeenCalled();
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    fireEvent.focus(window);
+    fireEvent.focus(window);
+    expect(registration.update).toHaveBeenCalledOnce();
+  });
+
+  it('looks now and then while it is in view, and survives being offline', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const { registration } = await start();
+    registration.update.mockRejectedValue(new Error('offline'));
+    vi.advanceTimersByTime(61 * 60_000);
+    expect(registration.update).toHaveBeenCalled();
+    await Promise.resolve();
   });
 
   it('does without where the browser can’t keep the app', () => {

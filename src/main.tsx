@@ -28,6 +28,7 @@ import '@fontsource-variable/lora/wght.css';
 import '@fontsource-variable/lora/wght-italic.css';
 import '@fontsource/kalam/400.css';
 import '@fontsource/kalam/700.css';
+import './styles/slanted.css';
 import './styles/tokens.css';
 import './styles/global.css';
 

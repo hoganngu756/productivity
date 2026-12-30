@@ -5,6 +5,7 @@ import type { SearchEntry } from '../../../lib/search';
 import { withEdit } from '../../../lib/sync';
 import { isLive, type Deletable } from '../../../lib/trash';
 import { addDays, dateOf, isDay, monthOf } from '../../../lib/day';
+import { sanitizeMarks, type TextMark } from './marks';
 import { nextAfter, sanitizeRepeat, type Repeat } from './repeat';
 
 export { addDays, dayName, dueLabel, isDay, monthOf, stepMonth } from '../../../lib/day';
@@ -16,6 +17,8 @@ export type Color = (typeof COLORS)[number];
 export interface Todo extends Deletable {
   id: string;
   title: string;
+  /** What is bold, italic or underlined in the title. */
+  marks: TextMark[];
   /** The day it's planned for, as "2026-12-31". */
   due: string | null;
   /** When it comes back once it's finished. Only with a date. */
@@ -48,6 +51,7 @@ export function createTodo(fields: Partial<Todo>, todos: readonly Todo[], now = 
   return {
     id: newId(),
     title: '',
+    marks: [],
     due: null,
     repeat: null,
     nextId: null,
@@ -218,10 +222,12 @@ export const sanitizeTodos = (raw: unknown): Todo[] =>
     .map((v) => {
       const [x, y] = [number(v.x, null), number(v.y, null)];
       const placed = x !== null && y !== null;
+      const title = typeof v.title === 'string' ? v.title : '';
       const due = isDay(v.due) ? v.due : null;
       return {
         id: v.id,
-        title: typeof v.title === 'string' ? v.title : '',
+        title,
+        marks: sanitizeMarks(v.marks, title.length),
         due,
         repeat: due === null ? null : sanitizeRepeat(v.repeat),
         nextId: typeof v.nextId === 'string' ? v.nextId : null,
