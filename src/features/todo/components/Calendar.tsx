@@ -358,7 +358,27 @@ function CalendarTask({ dates, overdue, fixed, dragging, onDrag, ...task }: Task
             </span>
           )
         )}
-        {task.board && <span className="cal-task__board">{task.board}</span>}
+        {task.board &&
+          (task.boardChoice ? (
+            <Menu
+              label={`Board of the new task, ${task.board}`}
+              buttonClass="cal-task__board"
+              buttonProps={{ title: 'Choose its board' }}
+              floating
+              fromStart
+              icon={
+                <>
+                  <span>{task.board}</span>
+                  <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m4 6 4 4 4-4" />
+                  </svg>
+                </>
+              }
+              items={task.boardChoice}
+            />
+          ) : (
+            <span className="cal-task__board">{task.board}</span>
+          ))}
       </div>
       <TaskFiles {...task} />
       <TaskRepeat {...task} />

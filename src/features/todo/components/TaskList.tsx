@@ -13,6 +13,8 @@ interface Props {
   field: RefObject<HTMLInputElement>;
   /** The button that goes to the field, when it belongs beside the list. */
   newTask: ReactNode;
+  /** The name of the board that new ones go on, where tasks of several boards show. */
+  addTo?: string;
   sort: TodoSort;
   onSort: (sort: TodoSort) => void;
   taskProps: (todo: Todo) => TaskProps;
@@ -24,7 +26,8 @@ interface Props {
 }
 
 /** The same tasks as a plain bulleted list, written like one: Enter starts the next. */
-export function TaskList({ todos, field, newTask, sort, onSort, taskProps, onAdd, onAddAfter, onErase, onMove }: Props) {
+export function TaskList({ todos, field, newTask, addTo, sort, onSort, taskProps, onAdd, onAddAfter, onErase, onMove }: Props) {
+  const addLabel = addTo ? `Add a task to ${addTo}` : 'Add a task';
   const byHand = sort === 'mine';
   /** There is nothing to sort by without dates. */
   const sortable = !byHand || todos.some((t) => t.due);
@@ -145,8 +148,8 @@ export function TaskList({ todos, field, newTask, sort, onSort, taskProps, onAdd
         <input
           ref={field}
           type="text"
-          aria-label="Add a task"
-          placeholder="Add a task"
+          aria-label={addLabel}
+          placeholder={addLabel}
           autoComplete="off"
           enterKeyHint="done"
           value={text}

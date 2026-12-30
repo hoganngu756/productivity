@@ -11,6 +11,8 @@ export interface MenuItem {
   checked?: boolean;
   /** A picture of the choice, shown above its label. */
   preview?: ReactNode;
+  /** Shown at the end of its row. */
+  detail?: string;
 }
 
 interface Props {
@@ -63,6 +65,9 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
     }
     const left = Math.min(fromStart ? start : right - offsetWidth, document.documentElement.clientWidth - offsetWidth - EDGE);
     Object.assign(style, { position: 'fixed', top: `${up ? above : bottom + GAP}px`, left: `${Math.max(EDGE, left)}px`, right: 'auto' });
+    // It scrolls instead of running off the bottom.
+    const room = window.innerHeight - EDGE - bottom - GAP;
+    if (!up && offsetHeight > room) style.maxHeight = `${Math.max(room, 120)}px`;
     // It would stay behind while its button moves on.
     const onScroll = () => {
       const now = anchor.getBoundingClientRect();
@@ -73,6 +78,7 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
   }, [open, floating, fromStart]);
   useEffect(() => {
     // With the mouse, no item is chosen yet; the arrow keys then start from the ends.
+    if (open) list.current?.querySelector('[aria-checked="true"]')?.scrollIntoView?.({ block: 'nearest' });
     if (open) (withKeys.current ? buttons()[0] : list.current)?.focus({ preventScroll: true });
   }, [open]);
 
@@ -100,6 +106,33 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
     e.preventDefault();
     all[target].focus();
   };
+
+  /** What comes after the line stays in view, however many come before it. */
+  const line = items.findIndex((item) => item.apart);
+  const row = (item: MenuItem, i: number) => (
+    <button
+      // Two can have the same label, when one is a name you gave.
+      key={i}
+      type="button"
+      role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+      aria-checked={item.checked}
+      tabIndex={-1}
+      className="menu__item"
+      data-danger={item.danger || undefined}
+      data-apart={item.apart || undefined}
+      aria-disabled={item.disabled || undefined}
+      onClick={() => {
+        if (item.disabled) return;
+        // First, so a dialog opened by the item returns focus to the button.
+        close();
+        item.onSelect();
+      }}
+    >
+      {item.preview && <span aria-hidden="true">{item.preview}</span>}
+      {item.detail ? <span className="menu__name">{item.label}</span> : item.label}
+      {item.detail && <span className="menu__detail">{item.detail}</span>}
+    </button>
+  );
 
   return (
     <div
@@ -131,29 +164,8 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
       {open && (
         <div ref={list} className="menu__list" role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}>
           {top?.(close)}
-          {items.map((item, i) => (
-            <button
-              // Two can have the same label, when one is a name you gave.
-              key={i}
-              type="button"
-              role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
-              aria-checked={item.checked}
-              tabIndex={-1}
-              className="menu__item"
-              data-danger={item.danger || undefined}
-              data-apart={item.apart || undefined}
-              aria-disabled={item.disabled || undefined}
-              onClick={() => {
-                if (item.disabled) return;
-                // First, so a dialog opened by the item returns focus to the button.
-                close();
-                item.onSelect();
-              }}
-            >
-              {item.preview && <span aria-hidden="true">{item.preview}</span>}
-              {item.label}
-            </button>
-          ))}
+          {line > 0 && <div className="menu__scroll">{items.slice(0, line).map(row)}</div>}
+          {items.slice(Math.max(line, 0)).map((item, i) => row(item, Math.max(line, 0) + i))}
         </div>
       )}
     </div>

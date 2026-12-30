@@ -42,6 +42,12 @@ const pick = (name: string, role = 'menuitemradio') => {
   fireEvent.click(picker());
   fireEvent.click(screen.getByRole(role, { name }));
 };
+const inMenu = () => {
+  fireEvent.click(picker());
+  const names = screen.getAllByRole('menuitemradio').map((el) => el.textContent);
+  fireEvent.click(picker());
+  return names;
+};
 const choose = (view: string) => fireEvent.click(screen.getByRole('radio', { name: view }));
 const shown = () => screen.queryAllByRole('checkbox').map((el) => el.getAttribute('aria-label'));
 const name = (value: string, submit: string) => {
@@ -149,6 +155,7 @@ it('offers no other board to move to while there is one', async () => {
 
 it('lists the tasks of the board you are on, also the finished ones', async () => {
   await start([task('One'), task('Two', 'work'), task('Done here', undefined, { doneAt: 5 }), task('Done there', 'work', { doneAt: 5 })], TWO);
+  pick('My board');
   choose('List');
   expect(within(screen.getByRole('list', { name: 'Tasks' })).getAllByRole('checkbox')).toHaveLength(1);
   expect(shown()).toEqual(['One', 'Done here']);
@@ -164,10 +171,77 @@ it('shows the tasks of all boards on the calendar, and says which they are on', 
   fireEvent.click(screen.getByRole('button', { name: 'New task' }));
   fireEvent.change(document.activeElement!, { target: { value: 'Three' } });
   expect((await saved()).todos.find((t) => t.title === 'Three')!.boardId).toBe(FIRST_BOARD.id);
-  // Picking one opens it.
+});
+
+it('shows one board or all of them, in the list as on the calendar', async () => {
+  const due = dayStamp();
+  const { saved, storage } = await start([task('One', undefined, { due }), task('Two', 'work', { due, position: 1 })], TWO);
+  choose('Calendar');
   pick('Work');
-  expect(screen.getByRole('radio', { name: 'Board' }).getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('radio', { name: 'Calendar' }).getAttribute('aria-checked')).toBe('true');
   expect(shown()).toEqual(['Two']);
+  expect(screen.getByRole('checkbox', { name: 'Two' }).closest('li')!.textContent).not.toContain('Work');
+  choose('List');
+  expect(picker().textContent).toBe('Work');
+  expect(shown()).toEqual(['Two']);
+  pick('All boards');
+  expect(shown()).toEqual(['One', 'Two']);
+  expect(screen.getByRole('checkbox', { name: 'Two' }).closest('li')!.textContent).toContain('Work');
+  // The board shows the one you had open last.
+  choose('Board');
+  expect(picker().textContent).toBe('Work');
+  expect(shown()).toEqual(['Two']);
+  expect(inMenu()).toEqual(['My board', 'Work']);
+  choose('List');
+  expect(picker().textContent).toBe('All boards');
+  await saved();
+  cleanup();
+  await start([], null, storage);
+  expect(picker().textContent).toBe('All boards');
+  pick('Work');
+  await saved();
+  cleanup();
+  await start([], null, storage);
+  expect(picker().textContent).toBe('Work');
+});
+
+it('adds to the list of all boards, and puts it in order, across them', async () => {
+  const { saved } = await start([task('One', 'work'), task('Two', undefined, { position: 1 }), task('Three', 'work', { position: 2 })], TWO);
+  pick('Work');
+  choose('List');
+  pick('All boards');
+  const field = screen.getByRole('textbox', { name: 'Add a task to Work' });
+  fireEvent.change(field, { target: { value: 'New' } });
+  fireEvent.submit(field.closest('form')!);
+  expect((await saved()).todos.find((t) => t.title === 'New')!.boardId).toBe('work');
+  fireEvent.click(screen.getByRole('button', { name: 'Two options' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move up' }));
+  expect(shown()).toEqual(['Two', 'One', 'Three', 'New']);
+  // Under the one you're writing, on its board.
+  fireEvent.keyDown(screen.getByDisplayValue('Two'), { key: 'Enter' });
+  fireEvent.change(document.activeElement!, { target: { value: 'After two' } });
+  expect(shown()).toEqual(['Two', 'After two', 'One', 'Three', 'New']);
+  expect((await saved()).todos.find((t) => t.title === 'After two')!.boardId).toBe(FIRST_BOARD.id);
+});
+
+it('says which other boards have something overdue', async () => {
+  const late = { due: '2020-01-01' };
+  await start([task('One', undefined, late), task('Two', 'work', late), task('Three', 'work', late), task('Done', 'work', { ...late, doneAt: 5 })], TWO);
+  expect(picker().getAttribute('aria-label')).toBe('Boards, on My board. Overdue on Work');
+  expect(inMenu()).toEqual(['My board1 overdue', 'Work2 overdue']);
+  fireEvent.click(picker());
+  fireEvent.click(screen.getByRole('menuitemradio', { name: /^Work/ }));
+  expect(picker().getAttribute('aria-label')).toBe('Boards, on Work. Overdue on My board');
+  choose('List');
+  pick('All boards');
+  expect(picker().getAttribute('aria-label')).toBe('Boards, showing all');
+});
+
+it('calls the only board by its name everywhere', async () => {
+  await start([task('One')]);
+  choose('Calendar');
+  expect(picker().textContent).toBe('My board');
+  expect(inMenu()).toEqual(['My board']);
 });
 
 it('opens the board of a task that a search found', async () => {
@@ -189,12 +263,6 @@ it('remembers how wide each board was arranged, and takes over the width from be
   expect((await loadTodoView(storage)).widths).toEqual({ [FIRST_BOARD.id]: 900, work: 700 });
 });
 
-const inMenu = () => {
-  fireEvent.click(picker());
-  const names = screen.getAllByRole('menuitemradio').map((el) => el.textContent);
-  fireEvent.click(picker());
-  return names;
-};
 const order = () => within(screen.getByRole('list', { name: 'Boards' })).getAllByRole('listitem');
 
 it('reorders the boards with buttons, and stays on the one that is open', async () => {
@@ -235,4 +303,59 @@ it('has nothing to reorder with one board', async () => {
   await start([task('One')]);
   fireEvent.click(picker());
   expect(screen.queryByRole('menuitem', { name: 'Reorder boards' })).toBeNull();
+});
+
+it('leaves room for the name of the board on a phone: the second button is in the menu', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('640px'), addEventListener() {}, removeEventListener() {} }));
+  await start([task('One')], TWO);
+  const inOptions = (label: string) => {
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'To-do options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: label }));
+  };
+  expect(screen.getByRole('button', { name: 'New note' })).toBeTruthy();
+  inOptions('New event');
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+  choose('Calendar');
+  expect(screen.getByRole('button', { name: 'New event' })).toBeTruthy();
+  inOptions('New task');
+  expect(document.activeElement?.tagName).toBe('TEXTAREA');
+  vi.unstubAllGlobals();
+});
+
+it('lets you choose the board of a task you add on the calendar', async () => {
+  const { saved } = await start([task('One', undefined, { due: dayStamp() })], TWO);
+  choose('Calendar');
+  const boardOf = async (title: string) => (await saved()).todos.find((t) => t.title === title)!.boardId;
+  const write = (value: string) => fireEvent.change(document.activeElement!, { target: { value } });
+  fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+  const menu = () => screen.queryByRole('button', { name: /^Board of the new task, / });
+  expect(menu()!.textContent).toBe('My board');
+  act(() => menu()!.focus());
+  fireEvent.click(menu()!);
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Work' }));
+  // It is still there, and you go on writing.
+  expect(menu()!.textContent).toBe('Work');
+  expect(document.activeElement?.tagName).toBe('TEXTAREA');
+  write('Two');
+  expect(await boardOf('Two')).toBe('work');
+  // The next one starts on the same board. The one before only says where it is.
+  fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+  write('Three');
+  expect(screen.getAllByRole('button', { name: /^Board of the new task, / })).toHaveLength(1);
+  expect(await boardOf('Three')).toBe('work');
+  act(() => (document.activeElement as HTMLElement).blur());
+  expect(menu()).toBeNull();
+  // The board you had open stays the one that opens.
+  choose('Board');
+  expect(picker().textContent).toBe('My board');
+});
+
+it('has no board to choose for a new task when the calendar shows one', async () => {
+  await start([task('One')], TWO);
+  pick('Work');
+  choose('Calendar');
+  fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+  expect(document.activeElement?.tagName).toBe('TEXTAREA');
+  expect(screen.queryByRole('button', { name: /^Board of the new task/ })).toBeNull();
 });

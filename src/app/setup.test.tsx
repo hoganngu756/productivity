@@ -55,7 +55,7 @@ async function start(data: Record<string, unknown> = {}, storage: StorageAdapter
   };
 }
 const welcome = () => screen.queryByRole('dialog', { name: 'Welcome to Study Desk' });
-const subjects = () => screen.queryByRole('dialog', { name: 'Subjects' });
+const subjects = () => screen.queryByRole('dialog', { name: 'Fields' });
 const tick = (name: string | RegExp) => fireEvent.click(screen.getByRole('checkbox', { name }));
 const press = async (name: string) => {
   fireEvent.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name }));
@@ -70,7 +70,7 @@ const go = async (hash: string) => {
 const openSettings = () => fireEvent.click(screen.getByRole('button', { name: 'App settings' }));
 const openSubjects = () => {
   openSettings();
-  fireEvent.click(screen.getByRole('button', { name: 'Change subjects' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Change fields' }));
 };
 /** From Settings, where it works right away. */
 const toggleLeetcode = async () => {
@@ -100,13 +100,13 @@ it('asks a new person, and fills Notes with what fits', async () => {
   const app = await start();
   expect(welcome()).toBeTruthy();
   expect(screen.queryByRole('checkbox', { name: LEETCODE })).toBeNull();
-  tick('Math');
-  tick('Languages');
+  tick('Engineering');
+  tick('Medicine and health');
   await press('Start');
   expect(welcome()).toBeNull();
   expect(tabs()).toEqual(['To-do', 'Timer', 'Notes']);
-  expect(await app.topics()).toEqual(['Calculus', 'Linear algebra', 'Statistics', 'Vocabulary', 'Grammar', 'Conversation']);
-  expect(await app.templates()).toEqual(expect.arrayContaining(['Theorem', 'Worked problem', 'Word list', 'Grammar rule', 'Lecture notes']));
+  expect(await app.topics()).toEqual(['Mechanics', 'Materials', 'Circuits', 'Projects', 'Anatomy', 'Physiology', 'Pharmacology', 'Clinical skills']);
+  expect(await app.templates()).toEqual(expect.arrayContaining(['Design decision', 'Worked problem', 'Condition', 'Medication', 'Lecture notes']));
   expect(await app.templates()).not.toContain('Data structure');
   // The next time it opens.
   cleanup();
@@ -199,9 +199,9 @@ it('adds a subject later without doubling or removing anything', async () => {
     'notes.templates': [],
   });
   openSubjects();
-  expect((screen.getByRole('checkbox', { name: 'Humanities' }) as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByRole('checkbox', { name: 'Humanities and languages' }) as HTMLInputElement).checked).toBe(true);
   tick('Something else');
-  tick('Humanities');
+  tick('Humanities and languages');
   await press('Save');
   expect(subjects()).toBeNull();
   expect((await app.topics())!.sort()).toEqual(['Assignments', 'My readings', 'lectures']);
@@ -212,22 +212,22 @@ it('brings back a deleted topic with its notes', async () => {
   const deletedAt = Date.now() - 1000;
   const app = await start({
     'app.setup': { subjects: ['other'], leetcode: false },
-    'notes.topics': [{ ...topic('calculus', 'Calculus'), deletedAt, updatedAt: deletedAt }],
-    'notes.notes': [{ id: 'n', topicId: 'calculus', title: 'Limits', body: '', createdAt: 1, updatedAt: deletedAt, deletedAt }],
+    'notes.topics': [{ ...topic('biology', 'Biology'), deletedAt, updatedAt: deletedAt }],
+    'notes.notes': [{ id: 'n', topicId: 'biology', title: 'Cells', body: '', createdAt: 1, updatedAt: deletedAt, deletedAt }],
   });
   openSubjects();
-  tick('Math');
+  tick('Science and math');
   await press('Save');
-  expect((await app.topics())!.filter((n) => n === 'Calculus')).toHaveLength(1);
+  expect((await app.topics())!.filter((n) => n === 'Biology')).toHaveLength(1);
   expect((await app.notes())![0].deletedAt).toBeNull();
 });
 
 it('keeps the starting topics of someone who never changed them', async () => {
   const app = await start({ 'notes.notes': [{ id: 'n', topicId: 'system-design', title: 'Queues', body: '', createdAt: 1, updatedAt: 1 }] });
   openSubjects();
-  tick('Math');
+  tick('Science and math');
   await press('Save');
-  expect(await app.topics()).toEqual(['LeetCode', 'Data structures', 'AI-assisted coding', 'System design', 'Calculus', 'Linear algebra', 'Statistics']);
+  expect(await app.topics()).toEqual(['LeetCode', 'Data structures', 'AI-assisted coding', 'System design', 'Biology', 'Chemistry', 'Physics', 'Math']);
 });
 
 it('hides LeetCode in the tabs and the search, but opens links to it, and loses nothing', async () => {
@@ -263,10 +263,10 @@ it('shows LeetCode again when a backup brings problems', async () => {
   expect(tabs()).toContain('LeetCode');
 });
 
-it('changes nothing when Subjects is cancelled', async () => {
+it('changes nothing when Fields is cancelled', async () => {
   const app = await start({ 'leetcode.problems': [PROBLEM] });
   openSubjects();
-  tick('Math');
+  tick('Science and math');
   await press('Cancel');
   expect(tabs()).toContain('LeetCode');
   expect(await app.topics()).toBeUndefined();
@@ -284,17 +284,17 @@ it('closes the welcome once another tab has answered it', async () => {
   expect(app).toBeTruthy();
 });
 
-it('has the theme and the subjects in Settings', async () => {
-  await start({ 'app.setup': { subjects: ['math', 'science'], leetcode: false } });
+it('has the theme and the fields in Settings', async () => {
+  await start({ 'app.setup': { subjects: ['math', 'engineering'], leetcode: false } });
   openSettings();
   const settings = screen.getByRole('dialog', { name: 'Settings' });
-  expect(settings.textContent).toContain('Math, Science');
+  expect(settings.textContent).toContain('Engineering, Science and math');
   fireEvent.click(within(settings).getByRole('radio', { name: 'Dark' }));
   expect(document.documentElement.dataset.theme).toBe('dark');
-  fireEvent.click(within(settings).getByRole('button', { name: 'Change subjects' }));
-  tick('Languages');
+  fireEvent.click(within(settings).getByRole('button', { name: 'Change fields' }));
+  tick('Law');
   await press('Save');
-  expect(settings.textContent).toContain('Math, Science, Languages');
+  expect(settings.textContent).toContain('Engineering, Science and math, Law');
   await press('Close');
   expect(screen.queryByRole('dialog')).toBeNull();
 });

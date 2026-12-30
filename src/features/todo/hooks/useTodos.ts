@@ -34,8 +34,9 @@ export function useTodos({ initial, store, boards: boardData = ONE_BOARD }: Todo
   const actions = useMemo(() => {
     const edit = (ids: readonly string[], patch: Partial<Todo>) =>
       change((todos) => todos.map((t) => (ids.includes(t.id) ? withEdit(t, patch) : t)));
-    /** Whether a task shows on this board. */
-    const on = (boardId: string) => {
+    /** Whether a task shows on this board. Null is for all boards. */
+    const on = (boardId: string | null) => {
+      if (boardId === null) return () => true;
       const boards = liveBoards(latestBoards());
       return (todo: Todo) => homeOf(todo, boards).id === boardId;
     };
@@ -46,8 +47,8 @@ export function useTodos({ initial, store, boards: boardData = ONE_BOARD }: Todo
         change((todos) => [...todos, todo]);
         return todo;
       },
-      /** On the same board. */
-      addAfter(id: string, boardId: string): Todo {
+      /** On the same board. Null when the list has all boards. */
+      addAfter(id: string, boardId: string | null): Todo {
         const [added, all] = insertAfter(latestAll(), id, on(boardId));
         change(() => all);
         return added;
@@ -72,7 +73,7 @@ export function useTodos({ initial, store, boards: boardData = ONE_BOARD }: Todo
         change((todos) => todos.map((t) => (byId.has(t.id) ? withEdit(t, byId.get(t.id)!) : t)));
       },
       /** Places count in the list of what is left to do on this board. */
-      move: (boardId: string, from: number, to: number) => change((todos) => moveTodo(todos, from, to, on(boardId))),
+      move: (boardId: string | null, from: number, to: number) => change((todos) => moveTodo(todos, from, to, on(boardId))),
       remove: (ids: readonly string[]) => edit(ids, { deletedAt: Date.now() }),
       restore: (ids: readonly string[]) => edit(ids, { deletedAt: null }),
       /** Erases everything that was deleted. */

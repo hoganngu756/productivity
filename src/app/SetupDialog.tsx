@@ -13,7 +13,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** Asks what someone studies: as a welcome the first time, and from Settings after that. */
+/** Asks which fields someone is in: as a welcome the first time, and from Settings after that. */
 export function SetupDialog({ setup, onSave, onImport, onClose }: Props) {
   const titleId = useId();
   const [subjects, setSubjects] = useState<Subject[]>(setup?.subjects ?? []);
@@ -42,14 +42,14 @@ export function SetupDialog({ setup, onSave, onImport, onClose }: Props) {
         }}
       >
         <h2 id={titleId} className="dialog__title">
-          {setup ? 'Subjects' : 'Welcome to Study Desk'}
+          {setup ? 'Fields' : 'Welcome to Study Desk'}
         </h2>
         {result.imported ? (
           <p role="status">{result.message}</p>
         ) : (
           <>
             <fieldset className="setup__subjects">
-              <legend>What do you study? Pick any that fit.</legend>
+              <legend>What do you study or work in? Pick any that fit.</legend>
               {SUBJECTS.map(({ id, name }) =>
                 checkbox(name, subjects.includes(id), () =>
                   setSubjects((old) => (old.includes(id) ? old.filter((s) => s !== id) : [...old, id])),
@@ -59,7 +59,7 @@ export function SetupDialog({ setup, onSave, onImport, onClose }: Props) {
             {askLeetcode && checkbox('Show the LeetCode tab, for coding interview practice', leetcode, () => setLeetcode(!leetcode))}
             <p className="settings__text">
               {setup
-                ? 'A subject you add brings its topics and templates to Notes. Removing one deletes nothing.'
+                ? 'A field you add brings its topics and templates to Notes. Removing one deletes nothing.'
                 : 'Notes starts with topics and templates that fit. You can change this later in Settings.'}
             </p>
             {!setup && (

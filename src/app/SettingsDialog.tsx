@@ -45,11 +45,11 @@ export function SettingsDialog({ theme, onTheme, setup, onLeetcode, onChangeSubj
         <ColorSettings />
       </fieldset>
       <fieldset className="settings__group">
-        <legend>Subjects</legend>
+        <legend>Fields</legend>
         <div className="app-settings__row">
           <span>{subjects.join(', ') || 'None picked'}</span>
           <button type="button" className="button" onClick={onChangeSubjects}>
-            Change subjects
+            Change fields
           </button>
         </div>
         <label className="setup__option">

@@ -1,4 +1,4 @@
-import { SUBJECTS, type Subject } from '../features/notes';
+import { sanitizeSubjects, type Subject } from '../features/notes';
 import { DEFAULT_SETTINGS, type TimerData } from '../features/timer';
 import type { StorageAdapter } from '../lib/storage';
 
@@ -26,7 +26,7 @@ const sanitizeSetup = (raw: unknown): Setup | null => {
   if (typeof raw !== 'object' || raw === null) return null;
   const { subjects, leetcode } = raw as Record<string, unknown>;
   return {
-    subjects: SUBJECTS.map((s) => s.id).filter((id) => Array.isArray(subjects) && subjects.includes(id)),
+    subjects: sanitizeSubjects(subjects),
     leetcode: leetcode === true,
   };
 };

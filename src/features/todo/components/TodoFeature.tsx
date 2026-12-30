@@ -40,6 +40,9 @@ export interface TodoViewStore {
   /** The id of the board that was open. */
   board?: string | null;
   saveBoard?: (id: string) => void;
+  /** Whether the list and the calendar show all boards, instead of the one that is open. */
+  all?: boolean;
+  saveAll?: (all: boolean) => void;
   /** How wide each board was when its notes were last put in their places, by its id. */
   widths?: Record<string, number>;
   saveWidths?: (widths: Record<string, number>) => void;
@@ -81,6 +84,15 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   const [boardId, setBoardId] = useState(stored.board ?? null);
   /** The one that is open. Another tab may have deleted it. */
   const here = homeOf({ boardId: boardId ?? FIRST_BOARD.id }, boards);
+  const [all, setAll] = useState(stored.all ?? true);
+  /** On the board there is only room for one: each has its own layout. */
+  const showsAll = all && view !== 'board' && boards.length > 1;
+  /** The one picked for a new task on the calendar. The next ones start there too, until you open a board. */
+  const [addTo, setAddTo] = useState<string | null>(null);
+  /** Where new tasks go. */
+  const target = (showsAll && boards.find((b) => b.id === addTo)) || here;
+  /** The one just added on the calendar, until you leave it. */
+  const [adding, setAdding] = useState<string | null>(null);
   const [widths, setWidths] = useState(stored.widths ?? {});
   const arranged = widths[here.id] ?? null;
   const [showDone, setShowDone] = useState(false);
@@ -105,12 +117,22 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   };
   const openBoard = (id: string) => {
     setBoardId(id);
+    setAddTo(null);
     dropLayoutNotice();
     stored.saveBoard?.(id);
   };
+  const showAll = (next: boolean) => {
+    setAll(next);
+    stored.saveAll?.(next);
+  };
+  /** In every view. */
+  const pickBoard = (id: string) => {
+    openBoard(id);
+    showAll(false);
+  };
   const foundTask = todos.find((t) => t.id === found);
   useLayoutEffect(() => {
-    if (foundTask && view !== 'calendar') openBoard(homeOf(foundTask, boards).id);
+    if (foundTask && !showsAll) openBoard(homeOf(foundTask, boards).id);
     // Only when it is opened.
   }, [found]);
 
@@ -132,11 +154,17 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   const held = useHeld((ids) => focusAfter(ids.filter((id) => todos.find((t) => t.id === id)?.doneAt != null)));
   /** Where a finished one still shows, the next one waits until it's gone. */
   const waiting = todos.filter((t) => held.ids.includes(t.id) && t.doneAt !== null).map((t) => t.nextId);
-  /** The calendar is for all boards, so that no deadline is missed. */
-  const shows = (t: Todo) => view === 'calendar' || homeOf(t, boards).id === here.id;
+  const shows = (t: Todo) => showsAll || homeOf(t, boards).id === here.id;
   const open = openTodos(todos, held.ids).filter((t) => !waiting.includes(t.id) && shows(t));
   const listed = sort === 'date' ? byDate(open) : open;
   const done = doneTodos(todos).filter((t) => !held.ids.includes(t.id) && shows(t));
+
+  const overdue = new Map<string, number>();
+  for (const t of todos) {
+    if (t.doneAt !== null || !t.due || t.due >= today) continue;
+    const { id } = homeOf(t, boards);
+    overdue.set(id, (overdue.get(id) ?? 0) + 1);
+  }
 
   /** The task to write in once it's on the page. */
   const writeIn = useRef<string | null>(null);
@@ -162,6 +190,8 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   const onBlur = (e: FocusEvent) => {
     const empty = emptyRow(e.target);
     const to = e.relatedTarget as Element | null;
+    const row = e.target.closest<HTMLElement>('[data-id]');
+    if (row?.dataset.id === adding && !row?.contains(to) && !to?.closest('dialog') && document.activeElement !== e.target) setAdding(null);
     if (!empty || empty.row.contains(to) || to?.closest('dialog') || document.activeElement === e.target) return;
     actions.remove([empty.todo.id]);
   };
@@ -196,7 +226,9 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   };
 
   const addOn = (due: string | null) => {
-    writeIn.current = actions.add({ due, color, boardId: here.id }).id;
+    const { id } = actions.add({ due, color, boardId: target.id });
+    writeIn.current = id;
+    setAdding(id);
   };
   /** To another day of the calendar, or to none. */
   const replan = (todo: Todo, due: string | null) => {
@@ -236,16 +268,16 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   const nameBoard = (name: string) => {
     setNaming(null);
     if (naming === 'open') return actions.renameBoard(here.id, name);
-    openBoard(actions.addBoard(name).id);
+    pickBoard(actions.addBoard(name).id);
     if (view === 'calendar') show('board');
   };
   const removeBoard = () => {
     const { id, name } = here;
     actions.removeBoard(id);
-    openBoard(boards.find((b) => b.id !== id)!.id);
+    pickBoard(boards.find((b) => b.id !== id)!.id);
     setNotice(`Deleted “${name}” and its tasks.`, null, () => {
       actions.restoreBoard(id);
-      openBoard(id);
+      pickBoard(id);
     });
   };
   /** The task you're choosing another board for. */
@@ -260,8 +292,8 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   const moveTo = (todo: Todo, to: TaskBoard) => {
     setMoving(null);
     const row = rowOf(todo.id);
-    // On the calendar it stays where it is.
-    if (view === 'calendar') focusMenu.current = todo.id;
+    // With all boards it stays where it is.
+    if (showsAll) focusMenu.current = todo.id;
     else if (row) focusOn.current = nextTo(row, [todo.id]) ?? null;
     // It gets a free place there.
     actions.update(todo.id, { boardId: to.id, x: null, y: null });
@@ -273,7 +305,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     say: (text, undo) => setNotice(text, screen, undo),
     fieldsAt: (e) => ({
       color,
-      boardId: here.id,
+      boardId: target.id,
       ...(view === 'board' && root.current!.querySelector('.board')!.contains(e.target as Node) && board.current!.under(e)),
       ...(view === 'calendar' && { due: (e.target as Element).closest<HTMLElement>('[data-day]')?.dataset.day ?? null }),
     }),
@@ -282,6 +314,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
 
   /** The event you're changing, or the day you're adding one on. */
   const [editing, setEditing] = useState<{ event: CalendarEvent | null; day: string } | null>(null);
+  const newEvent = () => setEditing({ event: null, day: today });
   const [goTo, setGoTo] = useState<{ day: string } | null>(null);
   /** The one from Google Calendar that you're looking at. */
   const [reading, setReading] = useState<CalendarEvent | null>(null);
@@ -362,7 +395,19 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
       setNotice(text, null, () => actions.reopen(todo.id));
     },
     onRepeat: () => setRepeating(todo.id),
-    board: view === 'calendar' && boards.length > 1 ? homeOf(todo, boards).name : undefined,
+    board: showsAll ? homeOf(todo, boards).name : undefined,
+    boardChoice:
+      view === 'calendar' && todo.id === adding
+        ? boards.map((b) => ({
+            label: b.name,
+            checked: b.id === homeOf(todo, boards).id,
+            onSelect: () => {
+              actions.update(todo.id, { boardId: b.id });
+              setAddTo(b.id);
+              writeIn.current = todo.id;
+            },
+          }))
+        : undefined,
     onMoveTo: boards.length > 1 ? () => setMoving(todo.id) : undefined,
     onDelete: () => remove([todo], `“${todoName(todo)}”`),
     filesOver: attachments.over === todo.id,
@@ -398,24 +443,18 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
       {!onDeleted && (
         <header className="page-head">
           <h1 tabIndex={-1}>To-do</h1>
-          <Segmented
-            label="Show as"
-            options={VIEWS}
-            value={view}
-            onChange={show}
-          />
           <BoardPicker
             boards={boards}
-            current={view === 'calendar' ? null : here}
-            onPick={(board) => {
-              openBoard(board.id);
-              if (view === 'calendar') show('board');
-            }}
+            current={showsAll ? null : here}
+            overdue={overdue}
+            onPick={(board) => pickBoard(board.id)}
+            onPickAll={view === 'board' ? undefined : () => showAll(true)}
             onAdd={() => setNaming('new')}
             onRename={() => setNaming('open')}
             onReorder={() => setOrdering(true)}
             onDelete={removeBoard}
           />
+          <Segmented label="Show as" options={VIEWS} value={view} onChange={show} />
           <div className="page-head__actions todos__actions">
             {view === 'board' && (
               <>
@@ -427,9 +466,11 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
                 >
                   Tidy up
                 </button>
-                <button type="button" className="button" onClick={() => setEditing({ event: null, day: today })}>
-                  New event
-                </button>
+                {!narrow && (
+                  <button type="button" className="button" onClick={newEvent}>
+                    New event
+                  </button>
+                )}
                 <button type="button" className="button button--primary" onClick={() => addNote(board.current!.free())}>
                   New note
                 </button>
@@ -439,10 +480,12 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
             {view === 'list' && narrow && newTask}
             {view === 'calendar' && (
               <>
-                <button type="button" className="button" onClick={() => addOn(null)}>
-                  New task
-                </button>
-                <button type="button" className="button button--primary" onClick={() => setEditing({ event: null, day: today })}>
+                {!narrow && (
+                  <button type="button" className="button" onClick={() => addOn(null)}>
+                    New task
+                  </button>
+                )}
+                <button type="button" className="button button--primary" onClick={newEvent}>
                   New event
                 </button>
               </>
@@ -450,6 +493,9 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
             <Menu
               label="To-do options"
               items={[
+                // Beside the others, they would leave no room for the name of the board.
+                ...(narrow && view === 'board' ? [{ label: 'New event', onSelect: newEvent }] : []),
+                ...(narrow && view === 'calendar' ? [{ label: 'New task', onSelect: () => addOn(null) }] : []),
                 { label: 'Recently deleted', onSelect: () => (window.location.hash = DELETED_HREF) },
               ]}
             />
@@ -593,8 +639,9 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
         />
       ) : (
         <TaskList
-          key={here.id}
+          key={showsAll ? 'all' : here.id}
           todos={listed}
+          addTo={showsAll ? target.name : undefined}
           field={addField}
           newTask={!narrow && newTask}
           sort={sort}
@@ -603,9 +650,9 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
             stored.saveSort?.(next);
           }}
           taskProps={taskProps}
-          onAdd={(title) => actions.add({ title, color, boardId: here.id })}
+          onAdd={(title) => actions.add({ title, color, boardId: target.id })}
           onAddAfter={(todo) => {
-            writeIn.current = actions.addAfter(todo.id, here.id).id;
+            writeIn.current = actions.addAfter(todo.id, showsAll ? null : here.id).id;
           }}
           onErase={(todo) => {
             const i = listed.indexOf(todo);
@@ -613,7 +660,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
             if (isBlank(todo)) actions.remove([todo.id]);
             else remove([todo], `“${todoName(todo)}”`);
           }}
-          onMove={(from, to) => actions.move(here.id, from, to)}
+          onMove={(from, to) => actions.move(showsAll ? null : here.id, from, to)}
         />
       )}
 

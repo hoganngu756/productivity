@@ -20,8 +20,10 @@ export interface TaskProps {
   onToggle: () => void;
   /** Asks how often it should repeat. */
   onRepeat: () => void;
-  /** The name of its board, where tasks of several show. */
+  /** The name of its board, where tasks of several boards show. */
   board?: string;
+  /** While it is new: the boards it can go on instead. */
+  boardChoice?: MenuItem[];
   /** Asks which board to move it to, when there is another. */
   onMoveTo?: () => void;
   onDelete: () => void;

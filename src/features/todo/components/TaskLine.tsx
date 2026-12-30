@@ -19,6 +19,7 @@ export function TaskLine({ moves, rowProps, handle, onKeyDown, ...task }: Props)
       <TaskCheck {...task} />
       <TaskText {...task} onKeyDown={onKeyDown} />
       <TaskFiles {...task} />
+      {task.board && <span className="task-line__board" title={task.board}>{task.board}</span>}
       <TaskDue {...task} />
       <TaskRepeat {...task} />
       <TaskMenu {...task} moves={moves} />
