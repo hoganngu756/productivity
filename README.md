@@ -10,7 +10,7 @@ This is a personal project. I built it to have one hub for the things I use ever
 
 ## What's in it
 
-- **To-do:** the same tasks as sticky notes on a board, as a list, or on a month calendar. Tasks can have a date, repeat, and hold files such as PDFs and images. Events, such as an interview, are on the calendar, with the next ones above the board.
+- **To-do:** the same tasks as sticky notes on a board, as a list, or on a month calendar. Tasks can have a date, repeat, and hold files such as PDFs and images. Events, such as an interview, are on the calendar, with the next ones above the board. Your [Google Calendar](docs/guide.md#google-calendar) can show there too.
 - **Timer:** a Pomodoro timer with focus sessions and breaks, which keeps time while you use the rest of the app.
 - **LeetCode** (optional)**:** the problems you work on, each with notes and several solutions in highlighted code. Problems from the NeetCode 250 are filled in for you and can be grouped by pattern.
 - **Notes:** an editor that works like Notion or Google Docs, with images, diagrams, math, code, templates and links between notes.
@@ -73,7 +73,7 @@ src/
   app/                 The frame around the features: header, theme, search, backups, offline copy and updates
   components/          Shared UI, such as dialogs and menus
     richText/          The notes editor. Use RichTextField wherever notes are written
-  features/            One folder each: todo, timer, leetcode, notes
+  features/            One folder each: todo, events, googleCalendar, timer, leetcode, notes
   lib/                 Shared logic: storage, syncing between windows, images
   styles/tokens.css    All colors and fonts
 ```
@@ -84,6 +84,7 @@ Inside a feature, `logic/` is plain TypeScript without React, `hooks/` connects 
 
 - **Internal names still say `productivity`**, the app's first name: in storage keys, databases and backup files. Changing them would cut the app off from data that is already saved.
 - **Storage:** tasks, notes, problems and settings are saved through `StorageAdapter` in `src/lib/storage.ts`. To use SQLite or a server instead, write another adapter with the same `get`, `set`, `remove` and `subscribe` methods and export it as `storage`. `set` resolves to `false` when a value couldn't be stored. Images and attached files are too big for localStorage, so `src/lib/images.ts` keeps them in IndexedDB, and notes and tasks only hold their ids. The folder chosen for automatic backups is in IndexedDB too.
+- **Google Calendar:** `functions/api/calendar.ts` is the only code that runs on a server, as a Cloudflare Pages Function. It gets a calendar from Google, as web pages can't, and keeps and logs nothing. `npm run dev` and `npm run preview` run it too. An installed copy of your own can only refresh calendars while `npm run app` or `npm run preview` is running.
 - **Timing:** the timer stores when it ends and works out the remaining time from the clock. A Web Worker supplies the ticks, so it stays accurate in background tabs and across reloads.
 
 ## License

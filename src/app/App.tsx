@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BackupsContext } from '../components/useBackup';
 import { useEvents, type EventData } from '../features/events';
+import { createGoogleCalendars, type GoogleCalendars } from '../features/googleCalendar';
 import { LeetCodeFeature, problemPages, useProblems, type LeetCodeData, type LeetCodeRepository, type Problem } from '../features/leetcode';
 import { NotesFeature, notePages, subjectsIn, useNotes, type NotesData, type NotesRepository } from '../features/notes';
 import {
@@ -17,7 +18,7 @@ import { createPageStore, pageHref } from '../lib/pages';
 import { returnTo } from '../lib/scrollMemory';
 import { PagesContext, usePublishPages } from '../lib/usePages';
 import { ImagesContext, type ImageStore } from '../lib/images';
-import type { Records } from '../lib/records';
+import { memoryRecords, type Records } from '../lib/records';
 import { AutoBackupDialog } from './AutoBackupDialog';
 import { BackupBanner } from './BackupBanner';
 import { EventBanner } from './EventBanner';
@@ -39,6 +40,7 @@ const Notes = memo(NotesFeature);
 const LeetCode = memo(LeetCodeFeature);
 const Todos = memo(TodoFeature);
 const NO_PROBLEMS: Problem[] = [];
+const NO_CALENDARS = createGoogleCalendars({ records: memoryRecords() });
 const BOARD: TodoViewStore = { initial: 'board', save: () => {} };
 
 interface Props {
@@ -48,6 +50,7 @@ interface Props {
   notes: { initial: NotesData; repository: NotesRepository };
   todos: TodoData;
   events: EventData;
+  googleCalendars?: GoogleCalendars;
   todoView?: TodoViewStore;
   images: ImageStore;
   /** Where the folder for automatic backups is remembered. */
@@ -57,7 +60,7 @@ interface Props {
 }
 
 /** App shell. Each feature is a sibling folder under src/features and gets a view here. */
-export function App({ initialTheme, timer, leetcode, notes, todos, events, todoView = BOARD, images, backupFolder, update, setup: setupStore = EXISTING_SETUP }: Props) {
+export function App({ initialTheme, timer, leetcode, notes, todos, events, googleCalendars = NO_CALENDARS, todoView = BOARD, images, backupFolder, update, setup: setupStore = EXISTING_SETUP }: Props) {
   const [theme, setTheme] = useTheme(initialTheme);
   const { view, hash, links } = useView();
   // Filled up front, as a view that was never opened can still be linked to.
@@ -69,6 +72,10 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
   const problemData = useProblems(leetcode);
   const todoData = useTodos(todos);
   const eventData = useEvents(events);
+  // Only to look at, so in no backup.
+  const { events: googleEvents } = useSyncExternalStore(googleCalendars.subscribe, googleCalendars.state);
+  useEffect(() => googleCalendars.start(), [googleCalendars]);
+  const allEvents = useMemo(() => [...eventData.events, ...googleEvents], [eventData.events, googleEvents]);
   const allNotes = useMemo(() => notePages(noteData.notes), [noteData.notes]);
   const allProblems = useMemo(() => problemPages(problemData.problems), [problemData.problems]);
   usePublishPages(pages, 'note', allNotes);
@@ -186,7 +193,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
           ))}
         </nav>
         <div className="app__tools">
-          <SearchButton topics={noteData.topics} notes={noteData.notes} problems={showsLeetCode ? problemData.problems : NO_PROBLEMS} todos={todoData.todos} events={eventData.events} />
+          <SearchButton topics={noteData.topics} notes={noteData.notes} problems={showsLeetCode ? problemData.problems : NO_PROBLEMS} todos={todoData.todos} events={allEvents} />
           <button type="button" className="settings-button" aria-label="App settings" aria-haspopup="dialog" onClick={() => setShowSettings(true)}>
             <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
               <circle cx="12" cy="12" r="3" />
@@ -197,7 +204,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
       </header>
       {update && <UpdateBanner update={update} />}
       <BackupBanner auto={auto} state={autoState} reminder={reminder} onExport={exportAll} />
-      <EventBanner events={eventData.events} />
+      <EventBanner events={allEvents} />
       <main className="app__main">
         {/* Views stay mounted when hidden: the timer keeps counting and chiming, and unsaved UI state survives. */}
         <BackupsContext.Provider value={backups}>
@@ -214,7 +221,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
           </div>
           <PagesContext.Provider value={pages}>
             <ImagesContext.Provider value={images}>
-              <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} events={eventData} view={todoView} />}</div>
+              <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} events={eventData} googleEvents={googleEvents} view={todoView} />}</div>
               <div hidden={view !== 'leetcode'}>{visited.includes('leetcode') && <LeetCode data={problemData} />}</div>
               <div hidden={view !== 'notes'}>{visited.includes('notes') && <Notes data={noteData} />}</div>
             </ImagesContext.Provider>
@@ -238,6 +245,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
             setup={setup}
             onLeetcode={(leetcode) => saveSetup({ ...setup, leetcode })}
             onChangeSubjects={() => setAsking('subjects')}
+            googleCalendars={googleCalendars}
             onClose={() => setShowSettings(false)}
           />
         </BackupsContext.Provider>

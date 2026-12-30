@@ -12,6 +12,7 @@ export { useOpenEvent } from './hooks/useOpenEvent';
 export {
   eventEntries,
   eventHref,
+  eventLink,
   eventName,
   eventsOn,
   isOver,
@@ -20,6 +21,7 @@ export {
   upcoming,
   type CalendarEvent,
   type EventFields,
+  type GoogleInfo,
 } from './logic/event';
 
 export const createEventStore = (storage: StorageAdapter) => createListStore(storage, 'calendar.events', sanitizeEvents);

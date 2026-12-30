@@ -4,6 +4,7 @@ Everything each part of the app does. To install or change the app, see the [REA
 
 - [Subjects](#subjects)
 - [To-do](#to-do)
+- [Google Calendar](#google-calendar)
 - [Timer](#timer)
 - [LeetCode](#leetcode)
 - [Notes](#notes)
@@ -14,7 +15,7 @@ Everything each part of the app does. To install or change the app, see the [REA
 
 The first time the app opens, it asks what you study: computer science, math, science, languages, humanities or something else. Pick as many as you like. Notes then starts with topics and templates that fit, and the LeetCode tab shows if you want it. **Skip** gives you general ones, such as Lectures and Readings. If you already use the app in another browser, **Import a backup** brings everything over instead.
 
-**Settings**, the gear at the top right, has **Change subjects** for later, next to the light and dark themes and backups. Adding a subject adds its topics and templates, and removing one deletes nothing. **Show the LeetCode tab** is there too. While it is hidden, your problems are kept and links to them still open, but search leaves them out. Importing a backup with new problems shows it again.
+**Settings**, the gear at the top right, has **Change subjects** for later, next to the light and dark themes, Google Calendar and backups. Adding a subject adds its topics and templates, and removing one deletes nothing. **Show the LeetCode tab** is there too. While it is hidden, your problems are kept and links to them still open, but search leaves them out. Importing a backup with new problems shows it again.
 
 If you used the app before it asked, everything stays as it was.
 
@@ -28,11 +29,33 @@ The app opens here (`#/todo`). **Board**, **List** and **Calendar** at the top s
 - **On the calendar**, each task is on its day. Click a day to add an event or a task there, click a task to write on it, and drag it to another day to move it, which can be undone. Tasks without a date are beside the month: drag them in, or drag one there to take its date away. **New task** adds one there. Overdue tasks from before the days you see are listed there too. The arrow keys go from day to day, and Enter adds something there. In a window as narrow as a phone, days show dots, and what is on the day you pick are below.
 - **Events** are for things that happen at a set time, such as an interview. Press **New event** on the board or the calendar, or click a day on the calendar. Give it a title and a date, and if you like a time, a place or link, and notes. They come before the tasks of their day, need no checking off, and are gray once they're over. Click one to change or delete it, or drag it to another day. The next ones are in a row above the board, with today's in blue. Click one to change it, or **+2 more** to see the rest on the calendar. A small window only shows the next one, on one line. Events aren't in the list.
 - **Coming up**, beside the calendar, lists your next five events. When one is today or tomorrow, a line at the top says so wherever you don't see the board or the calendar. Click its name to open it; the × hides the line until the next day. The app can't alert you while it's closed, so also set a reminder on your phone for what you can't miss.
+- **Google Calendar:** events from there can show here too, in green; see [Google Calendar](#google-calendar).
 - **Attachments:** drop a PDF, an image or any other file on a note, paste one while you write on it, or choose **Attach file** in its "..." menu. On a note, you see the image or the first page of the PDF, with the names of other files under it, and the note hangs from a pin. Dropped on an empty part of the board, a file is pinned there by itself, without a note. In its "..." menu, **Make it a sticky note** gives you room to write. It also becomes a note when you give it a date or other text in the list, where it is a task like any other. Click an image to see it large, a PDF to open it in a new tab, and any other file to download a copy; changes to that copy don't come back to the note. In the list and on the calendar, a paperclip opens the attachments of a task. Files can be up to 20 MB, and large images are shrunk to 2560 pixels. The × on a file removes it, which can be undone.
 - **Color and date** are in the "..." of a task, which shows when you point at it. A new note gets the color you picked last. Click a date to change it. Today's date is bold, and one that has passed shows as **Overdue**, in red.
 - **Repeat**, in the "..." of a task, brings it back after you check it off: every day, every weekday, on days of the week you choose, or every month. The next one comes on the first of those days after today, so days you missed don't pile up. A task that repeats has a small sign with two arrows. Moving it to another day only moves that one time. Removing its date stops the repeating, and deleting it does too. If you uncheck a finished one, the next one goes away again, unless you've finished or renamed that already.
 - **Check off** a task and it moves to **Done**, at the bottom, after a moment; press **Undo** right after, or uncheck it there, to bring it back. **Clear all** empties Done.
 - Deleting can be undone with **Undo**, at the bottom for ten seconds. **Recently deleted**, in the "..." menu at the top, keeps deleted tasks and events for 30 days.
+
+## Google Calendar
+
+If you use Google Calendar, Study Desk can show its events next to your tasks: on the calendar, above the board, in **Coming up** and in search. They are green, and you can only look at them. To change one, click it and choose **Open in Google Calendar**.
+
+To connect a calendar, open **Settings** at the top right and choose **Connect a calendar**. It shows these steps:
+
+1. On a computer, open [Google Calendar's settings](https://calendar.google.com/calendar/r/settings).
+2. On the left, click the name of your calendar.
+3. Under **Integrate calendar**, copy the **Secret address in iCal format**.
+4. Paste it in Study Desk and choose **Connect**.
+
+School and work accounts often hide that address. Then only the account's admin can make it available.
+
+- **Updates:** Study Desk gets new events when you open it, when you come back to it, and every 15 minutes while it's in view. **Refresh now** does it right away. Google can take a while to put a change in the address. Without internet, you see the events from the last time.
+- **What shows:** events from a year ago to a year ahead, without those that were cancelled or that you declined. In **Coming up** and above the board, a repeating event shows once, at its next time.
+- **More calendars:** each calendar has its own address, so connect them one by one.
+- **Privacy:** anyone with the address can see your calendar, so don't share it. It is saved only in this browser. Google doesn't let web pages read calendars directly, so the address and your events pass through the Study Desk website, which doesn't keep them.
+- **Stopping:** **Remove** in Settings takes the events out of Study Desk, and changes nothing in Google. To make the address useless everywhere, choose **Reset** next to it in Google Calendar's settings.
+
+Google events and addresses aren't in backups. In another browser, connect the calendar again.
 
 ## Timer
 
@@ -95,7 +118,7 @@ Everything is stored in this browser only, and clearing its site data erases it,
 
 **Export backup** and **Import backup** are in Settings too, and cover the whole app.
 
-- One file holds your notes, topics, templates, images, LeetCode problems, tasks with their attachments, events, timer settings and focus sessions. The light or dark theme, the notes font, your choice of subjects, the running timer and recently deleted items aren't included.
+- One file holds your notes, topics, templates, images, LeetCode problems, tasks with their attachments, events, timer settings and focus sessions. The light or dark theme, the notes font, your choice of subjects, the running timer, connected Google calendars and recently deleted items aren't included.
 - Importing adds to what you have. Nothing is deleted, and when both have the same note, topic, template or problem, the more recently edited copy wins. Notes and problems you've deleted since come back if the file has them.
 - Timer settings are only taken from the file if you haven't changed yours. Turn on desktop notifications again yourself, since each browser asks for permission.
 - The separate Notes and LeetCode files from earlier versions can still be imported.

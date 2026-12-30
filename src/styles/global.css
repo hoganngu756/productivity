@@ -1338,6 +1338,53 @@ textarea {
   flex: none;
 }
 
+.google-calendars {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.google-calendars__name {
+  overflow-wrap: anywhere;
+}
+
+.google-setup ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.google-setup li > .button {
+  display: flex;
+  width: fit-content;
+  margin-top: 8px;
+}
+
+.google-setup input {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.google-setup input[aria-invalid='true'] {
+  border-color: var(--hard);
+}
+
+.google-setup .field__error:not(:empty) {
+  margin-top: 8px;
+}
+
+.google-setup__buttons {
+  justify-content: flex-end;
+}
+
 .dialog.setup {
   width: min(500px, calc(100vw - 32px));
 }
@@ -3624,6 +3671,14 @@ textarea {
   color: var(--on-event);
 }
 
+.event-row li[data-google][data-today] {
+  background: var(--google-event);
+}
+
+.event-row li[data-google]:not([data-today]) .event-row__time {
+  color: var(--easy);
+}
+
 .event-row li[data-today] :is(a, .event-row__time) {
   color: inherit;
 }
@@ -4836,6 +4891,11 @@ button.task-due[data-overdue]:hover {
   cursor: grab;
 }
 
+.cal-event[data-google] {
+  background: var(--google-event);
+  cursor: default;
+}
+
 .cal-event[data-past] {
   background: var(--surface-2);
   color: var(--muted);
@@ -4915,6 +4975,40 @@ button.task-due[data-overdue]:hover {
   padding: 2px 8px 6px;
   color: var(--link);
   font-size: 0.875rem;
+}
+
+/* ----- An event from Google Calendar ----- */
+
+.dialog.google-event {
+  width: min(500px, calc(100vw - 32px));
+}
+
+.google-event p {
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.google-event p a {
+  color: var(--link);
+}
+
+.google-event .google-event__when {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.google-event__notes {
+  white-space: pre-wrap;
+}
+
+.google-event .google-event__source {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.google-event .dialog__buttons {
+  flex-wrap: wrap;
+  margin-top: 24px;
 }
 
 /* ----- Filling in an event ----- */

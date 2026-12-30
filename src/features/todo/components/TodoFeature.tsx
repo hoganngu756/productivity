@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { DeletedList } from '../../../components/DeletedList';
 import { Menu } from '../../../components/Menu';
@@ -12,6 +12,7 @@ import { useNotice } from '../../../lib/useNotice';
 import { useNow } from '../../../lib/useNow';
 import { useScreens } from '../../../lib/useScreens';
 import { EventRow, EventWindow, eventName, upcoming, useOpenEvent, type CalendarEvent, type EventFields, type EventsState } from '../../events';
+import { GoogleEventWindow } from '../../googleCalendar';
 import { useAttachments } from '../hooks/useAttachments';
 import { useFound } from '../hooks/useFound';
 import { useHeld } from '../hooks/useHeld';
@@ -50,8 +51,18 @@ const TIDIED = 'Tidied up.';
 const REFITTED = 'The board now keeps this layout.';
 const finishedText = (todo: Todo) => `Finished “${todoName(todo)}”.`;
 
+const NO_EVENTS: CalendarEvent[] = [];
+
+interface Props {
+  data: TodosState;
+  events: EventsState;
+  /** From Google Calendar: only to look at. */
+  googleEvents?: CalendarEvent[];
+  view: TodoViewStore;
+}
+
 /** The tasks, as sticky notes on a board, as a list or on a calendar, which has the events too. */
-export function TodoFeature({ data, events, view: stored }: { data: TodosState; events: EventsState; view: TodoViewStore }) {
+export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stored }: Props) {
   const { todos, deleted, actions, saveFailed, retrySave } = data;
   const [view, setView] = useState(stored.initial);
   const [sort, setSort] = useState<TodoSort>(stored.sort ?? 'mine');
@@ -201,9 +212,12 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
   /** The event you're changing, or the day you're adding one on. */
   const [editing, setEditing] = useState<{ event: CalendarEvent | null; day: string } | null>(null);
   const [goTo, setGoTo] = useState<{ day: string } | null>(null);
-  const openEvent = (event: CalendarEvent) => setEditing({ event, day: event.day });
+  /** The one from Google Calendar that you're looking at. */
+  const [reading, setReading] = useState<CalendarEvent | null>(null);
+  const allEvents = useMemo(() => [...events.events, ...googleEvents], [events.events, googleEvents]);
+  const openEvent = (event: CalendarEvent) => (event.google ? setReading(event) : setEditing({ event, day: event.day }));
   useOpenEvent((id) => {
-    const event = events.latest().find((e) => e.id === id);
+    const event = [...events.latest(), ...googleEvents].find((e) => e.id === id);
     if (!event) return;
     setView('calendar');
     setGoTo({ day: event.day });
@@ -377,6 +391,8 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
         />
       )}
 
+      {reading?.google && <GoogleEventWindow event={{ ...reading, google: reading.google }} onClose={() => setReading(null)} />}
+
       {onDeleted ? (
         <DeletedList
           what="Tasks and events"
@@ -411,7 +427,7 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
       ) : view === 'board' ? (
         <>
           <EventRow
-            events={upcoming(events.events, now)}
+            events={upcoming(allEvents, now)}
             today={today}
             onOpen={openEvent}
             onMore={() => {
@@ -444,7 +460,7 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
       ) : view === 'calendar' ? (
         <Calendar
           todos={open}
-          events={events.events}
+          events={allEvents}
           today={today}
           now={now}
           taskProps={taskProps}

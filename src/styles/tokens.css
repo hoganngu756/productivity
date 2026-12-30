@@ -47,6 +47,8 @@
   /* Events: solid on the calendar, and above the board on the day itself. */
   --event: #2f5c9e;
   --on-event: #ffffff;
+  /* Those from Google Calendar. */
+  --google-event: #1f695f;
   /* A date that has passed: at least 4.5:1 on the page. */
   --overdue: #a11d14;
   /* Behind words that a search found. */

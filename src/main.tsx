@@ -6,6 +6,7 @@ import { createAppUpdate } from './app/appUpdate';
 import { loadSetup } from './app/setup';
 import { applyTheme, loadTheme } from './app/theme';
 import { createEventStore } from './features/events';
+import { createGoogleCalendars } from './features/googleCalendar';
 import { createLeetCodeRepository } from './features/leetcode';
 import { createNotesRepository } from './features/notes';
 import { createTimerRepository } from './features/timer';
@@ -39,6 +40,9 @@ async function bootstrap() {
   const todos = createTodoStore(storage);
   const events = createEventStore(storage);
   const images = createImageStore(createIndexedDbRecords());
+  const googleCalendars = createGoogleCalendars({ records: indexedDbRecords('productivity-google-calendars', 'calendars') });
+  // The app doesn't wait long for them: they also show once they are there.
+  const calendarsLoaded = Promise.race([googleCalendars.load(), new Promise((resolve) => setTimeout(resolve, 1000))]);
   // Before anything shows, so that the text doesn't change shape and notes on the board are measured right.
   const font = document.fonts.load("1em 'Figtree Variable'").catch(() => {});
   const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial, eventsInitial, todoView] = await Promise.all([
@@ -56,6 +60,7 @@ async function bootstrap() {
     initial,
   );
   await font;
+  await calendarsLoaded;
   applyTheme(initialTheme);
   await loadNoteFont();
   startScrollMemory();
@@ -74,6 +79,7 @@ async function bootstrap() {
         notes={{ initial: notesInitial, repository: notesRepository }}
         todos={{ initial: todosInitial ?? [], store: todos }}
         events={{ initial: eventsInitial ?? [], store: events }}
+        googleCalendars={googleCalendars}
         todoView={todoView}
         images={images}
         backupFolder={indexedDbRecords('productivity-backups', 'folders')}

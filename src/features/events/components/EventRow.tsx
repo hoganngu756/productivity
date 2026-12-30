@@ -1,6 +1,6 @@
 import { dueLabel } from '../../../lib/day';
 import { useMedia } from '../../../lib/useMedia';
-import { eventName, placeLink, startLabel, type CalendarEvent } from '../logic/event';
+import { eventLink, eventName, startLabel, type CalendarEvent } from '../logic/event';
 
 interface Props {
   /** Those to come, the next one first. */
@@ -27,9 +27,9 @@ export function EventRow({ events, today, onOpen, onMore }: Props) {
       <ul>
         {next.map((event) => {
           const time = startLabel(event);
-          const link = placeLink(event.place);
+          const link = eventLink(event);
           return (
-            <li key={event.id} data-today={event.day === today || undefined}>
+            <li key={event.id} data-today={event.day === today || undefined} data-google={event.google && ''}>
               <button type="button" title={eventName(event)} onClick={() => onOpen(event)}>
                 <span className="event-row__time">
                   {dueLabel(event.day, today)}

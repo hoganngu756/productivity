@@ -1,5 +1,5 @@
 import { dueLabel } from '../../../lib/day';
-import { eventName, placeLink, timeLabel, type CalendarEvent } from '../logic/event';
+import { eventLink, eventName, timeLabel, untilLabel, type CalendarEvent } from '../logic/event';
 
 const SHOWN = 5;
 
@@ -11,9 +11,10 @@ export function ComingUp({ events, today, onOpen }: { events: CalendarEvent[]; t
       <h3>Coming up</h3>
       <ul className="coming-up">
         {events.slice(0, SHOWN).map((event) => {
-          const link = placeLink(event.place);
+          const link = eventLink(event);
+          const until = untilLabel(event, today);
           return (
-            <li key={event.id}>
+            <li key={event.id} data-google={event.google && ''}>
               <button type="button" onClick={() => onOpen(event)}>
                 <span className="coming-up__name">{eventName(event)}</span>
                 <span className="coming-up__time">
@@ -23,6 +24,7 @@ export function ComingUp({ events, today, onOpen }: { events: CalendarEvent[]; t
                       , <span>{timeLabel(event)}</span>
                     </>
                   )}
+                  {until && `, ${until}`}
                 </span>
               </button>
               {link && (
