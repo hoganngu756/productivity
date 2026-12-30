@@ -1,4 +1,4 @@
-import { sanitizeAttachments, type Attachment } from '../../../lib/attachments';
+import { sanitizeAttachments, stemOf, type Attachment } from '../../../lib/attachments';
 import { newId } from '../../../lib/id';
 import { moveInOrder } from '../../../lib/order';
 import type { SearchEntry } from '../../../lib/search';
@@ -28,6 +28,8 @@ export interface Todo extends Deletable {
   position: number;
   color: Color;
   files: Attachment[];
+  /** On the board, a note even when it is no more than a file: see `isPinnedFile`. */
+  asNote: boolean;
   /** From 0, at the left of the board, to 1, at the right, so that it's in view in any window. Null until it has a place. */
   x: number | null;
   /** Pixels from the top of the board. */
@@ -53,6 +55,7 @@ export function createTodo(fields: Partial<Todo>, todos: readonly Todo[], now = 
     position: top(todos.map((t) => t.position)) + 1,
     color: 'yellow',
     files: [],
+    asNote: false,
     x: null,
     y: null,
     z: top(todos.map((t) => t.z)) + 1,
@@ -187,6 +190,9 @@ export const monthName = (month: string) => dateOf(`${month}-01`).toLocaleDateSt
 export const weekdayName = (day: string, weekday: 'short' | 'long') => dateOf(day).toLocaleDateString(undefined, { weekday });
 /** What to call it in a sentence or a label. */
 export const todoName = (todo: Todo) => todo.title.replace(/\s+/g, ' ').trim() || todo.files[0]?.name || 'Untitled';
+/** Just a file, with nothing else to show for it. On the board it hangs there by itself, without a note around it. */
+export const isPinnedFile = ({ title, due, files, asNote }: Todo) =>
+  !asNote && due === null && files.length === 1 && title === stemOf(files[0].name);
 /** Nothing was put in it. */
 export const isBlank = (todo: Todo) => !todo.title.trim() && todo.files.length === 0;
 
@@ -223,6 +229,7 @@ export const sanitizeTodos = (raw: unknown): Todo[] =>
         position: number(v.position, 0),
         color: COLORS.find((c) => c === v.color) ?? 'yellow',
         files: sanitizeAttachments(v.files),
+        asNote: v.asNote === true,
         x: placed ? Math.min(1, Math.max(0, x)) : null,
         y: placed ? Math.max(0, y) : null,
         z: number(v.z, 0),

@@ -247,7 +247,7 @@ it('reminds you to export where the browser can’t save to a folder', async () 
 });
 
 it('backs up tasks, without the deleted ones, and brings them back', async () => {
-  const task = { id: 't', title: 'Email Sam', due: '2026-12-31', repeat: null, nextId: null, doneAt: null, position: 0, color: 'pink', files: [], x: 0.5, y: 40, z: 1, deletedAt: null, createdAt: 1, updatedAt: 5 };
+  const task = { id: 't', title: 'Email Sam', due: '2026-12-31', repeat: null, nextId: null, doneAt: null, position: 0, color: 'pink', files: [], asNote: false, x: 0.5, y: 40, z: 1, deletedAt: null, createdAt: 1, updatedAt: 5 };
   await start({ 'todo.todos': [task, { ...task, id: 'gone', deletedAt: Date.now() }] });
   const file = await exported();
   expect(JSON.parse(file).todos).toEqual([task]);

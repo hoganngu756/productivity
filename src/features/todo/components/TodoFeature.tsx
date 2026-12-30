@@ -86,7 +86,7 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
     const stays = (el: HTMLElement) => !gone.includes(el.dataset.id!);
     const at = rows.indexOf(row);
     const next = rows.slice(at).find(stays) ?? rows.slice(0, at).reverse().find(stays);
-    (next?.querySelector<HTMLElement>('.task-check') ?? root.current.querySelector('h1'))?.focus({ preventScroll: true });
+    (next?.querySelector<HTMLElement>('.task-check, .note-cover__open') ?? root.current.querySelector('h1'))?.focus({ preventScroll: true });
   };
   const held = useHeld((ids) => focusAfter(ids.filter((id) => todos.find((t) => t.id === id)?.doneAt != null)));
   /** Where a finished one still shows, the next one waits until it's gone. */
@@ -281,6 +281,11 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
     onAttach: () => attachments.pick(todo.id),
     onOpenFile: attachments.open,
     onRemoveFile: (file) => attachments.remove(todo, file),
+    onSaveFile: attachments.save,
+    onMakeNote: () => {
+      actions.update(todo.id, { asNote: true });
+      writeIn.current = todo.id;
+    },
     onShowFiles: () => attachments.list(todo.id),
   });
 

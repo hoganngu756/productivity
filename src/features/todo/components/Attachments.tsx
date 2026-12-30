@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { extensionOf, sizeLabel, type Attachment } from '../../../lib/attachments';
+import { Menu } from '../../../components/Menu';
 import { useModal } from '../../../components/useModal';
 import { useStoredFile } from '../../../lib/useStoredFile';
 import { todoName, type Todo } from '../logic/todo';
@@ -38,24 +39,56 @@ const Remove = ({ file, onRemove }: { file: Attachment; onRemove: () => void }) 
   </button>
 );
 
+/** What a file looks like, to click. One that can't be shown is a sheet with its name. */
+function Preview({ file, onOpen }: { file: Attachment; onOpen: () => void }) {
+  const { picture } = file;
+  const url = useStoredFile(picture?.id);
+  return (
+    <button
+      type="button"
+      className="note-cover__open"
+      aria-label={`Open ${file.name}`}
+      title={file.name}
+      // Holds its place until it's there.
+      style={picture ? { aspectRatio: `1 / ${Math.min(TALLEST, picture.height / picture.width)}` } : undefined}
+      // With the mouse, the note sees to it: it could also be dragged by this.
+      onClick={(e) => e.detail === 0 && onOpen()}
+    >
+      {url && <img src={url} alt="" draggable={false} />}
+      {url === false && <span>This file isn’t in this browser.</span>}
+      {!picture && (
+        <span className="note-cover__sheet">
+          <b>{extensionOf(file.name) || 'File'}</b>
+          {file.name}
+          <small>{sizeLabel(file.size)}</small>
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** A file that hangs on the board by itself. */
+export function PinnedFile({ todo, onOpenFile, onSaveFile, onMakeNote, onDelete }: TaskProps) {
+  const [file] = todo.files;
+  return (
+    <>
+      <Preview file={file} onOpen={() => onOpenFile(file)} />
+      <Menu
+        label={`${todoName(todo)} options`}
+        items={[
+          { label: 'Download', onSelect: () => onSaveFile(file) },
+          { label: 'Make it a sticky note', onSelect: onMakeNote },
+          { label: 'Delete', danger: true, onSelect: onDelete },
+        ]}
+      />
+    </>
+  );
+}
+
 function Cover({ file, onOpen, onRemove }: { file: Attachment; onOpen: () => void; onRemove: () => void }) {
-  const { width, height, id } = file.picture!;
-  const url = useStoredFile(id);
   return (
     <div className="note-cover">
-      <button
-        type="button"
-        className="note-cover__open"
-        aria-label={`Open ${file.name}`}
-        title={file.name}
-        // Holds its place until it's there.
-        style={{ aspectRatio: `1 / ${Math.min(TALLEST, height / width)}` }}
-        // With the mouse, the note sees to it: it could also be dragged by this.
-        onClick={(e) => e.detail === 0 && onOpen()}
-      >
-        {url && <img src={url} alt="" draggable={false} />}
-        {url === false && <span>This file isn’t in this browser.</span>}
-      </button>
+      <Preview file={file} onOpen={onOpen} />
       {file.picture!.id !== file.id && <span className="note-cover__kind">{extensionOf(file.name)}</span>}
       <Remove file={file} onRemove={onRemove} />
     </div>

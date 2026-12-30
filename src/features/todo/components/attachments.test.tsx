@@ -49,6 +49,8 @@ async function start(todos: Partial<Todo>[] = [], view: TodoView = 'board') {
   return { saved, images };
 }
 const row = (title: string) => screen.getByRole('checkbox', { name: title }).closest('li')!;
+/** A file that hangs on the board by itself. */
+const pinned = async (name: string) => (await screen.findByRole('button', { name: `Open ${name}` })).closest('li')!;
 /** False when the browser would have opened the file instead. */
 function drop(el: Element, files: File[], x = 0, y = 0) {
   const dataTransfer = { types: ['Files'], files, dropEffect: 'none' };
@@ -59,24 +61,65 @@ function drop(el: Element, files: File[], x = 0, y = 0) {
   expect(event.defaultPrevented).toBe(true);
 }
 
-it('makes a pinned note with a preview of a PDF dropped on the board', async () => {
+it('pins just the preview of a PDF that is dropped on the board', async () => {
   const { saved, images } = await start();
   drop(screen.getByRole('list', { name: 'Board' }), [PDF()], 400, 200);
-  await screen.findByRole('checkbox', { name: 'My resume' });
+  const item = await pinned('My resume.pdf');
+  expect(item.querySelector('.pin')).toBeTruthy();
+  expect(within(item).queryByRole('checkbox')).toBeNull();
+  expect(within(item).queryByRole('textbox')).toBeNull();
   const [todo] = await saved();
   expect(todo).toMatchObject({ title: 'My resume', files: [{ name: 'My resume.pdf', type: 'application/pdf' }] });
   expect(todo.x).toBeGreaterThan(0);
   expect(todo.y).toBeGreaterThan(100);
   expect(await (await images.get(todo.files[0].id))?.text()).toBe('%PDF');
-  const cover = within(row('My resume')).getByRole('button', { name: 'Open My resume.pdf' });
-  await waitFor(() => expect(cover.querySelector('img')?.getAttribute('src')).toBe('blob:x'));
-  expect(row('My resume').querySelector('.pin')).toBeTruthy();
+  await waitFor(() => expect(item.querySelector('img')?.getAttribute('src')).toBe('blob:x'));
 });
 
-it('makes one note for each of several files', async () => {
+it('makes a sticky note of a pinned file, to write on, and keeps it one', async () => {
+  const { saved } = await start();
+  drop(screen.getByRole('list', { name: 'Board' }), [DOCX()]);
+  await pinned('cover.docx');
+  fireEvent.click(screen.getByRole('button', { name: 'cover options' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Make it a sticky note' }));
+  expect(document.activeElement).toBe(within(row('cover')).getByRole('textbox'));
+  expect((await saved())[0].asNote).toBe(true);
+});
+
+it('deletes a pinned file, with Undo', async () => {
+  const { saved } = await start();
+  drop(screen.getByRole('list', { name: 'Board' }), [DOCX()]);
+  await pinned('cover.docx');
+  fireEvent.click(screen.getByRole('button', { name: 'cover options' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  expect(await saved()).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(await pinned('cover.docx')).toBeTruthy();
+});
+
+it('shows a file as a note once there is more to it: a date, or another text', async () => {
+  const file = { id: 'f', name: 'a.pdf', type: 'application/pdf', size: 1, picture: null };
+  await start([
+    { id: 'a', title: 'a', files: [file] },
+    { id: 'b', title: 'a', due: '2026-12-31', files: [file] },
+    { id: 'c', title: 'Send this', files: [file] },
+  ]);
+  expect(screen.getAllByRole('checkbox').map((el) => el.getAttribute('aria-label'))).toEqual(['a', 'Send this']);
+  expect(screen.getAllByRole('button', { name: 'Open a.pdf' })).toHaveLength(3);
+});
+
+it('pins a file dropped on another one beside it, not to it', async () => {
+  const { saved } = await start();
+  drop(screen.getByRole('list', { name: 'Board' }), [PDF()]);
+  drop(await pinned('My resume.pdf'), [DOCX()]);
+  await pinned('cover.docx');
+  expect((await saved()).map((t) => t.files.length)).toEqual([1, 1]);
+});
+
+it('pins each of several files by itself', async () => {
   const { saved } = await start();
   drop(screen.getByRole('list', { name: 'Board' }), [PDF(), DOCX()]);
-  await screen.findByRole('checkbox', { name: 'cover' });
+  await pinned('cover.docx');
   expect((await saved()).map((t) => [t.title, t.files.length])).toEqual([['My resume', 1], ['cover', 1]]);
 });
 

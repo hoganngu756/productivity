@@ -2,7 +2,7 @@ import { useContext, useRef, useState, type ClipboardEvent, type DragEvent } fro
 import { isImage, isPdf, prepareAttachment, stemOf, type Attachment } from '../../../lib/attachments';
 import { download } from '../../../lib/download';
 import { ImagesContext } from '../../../lib/images';
-import type { Todo } from '../logic/todo';
+import { isPinnedFile, type Todo } from '../logic/todo';
 import { FilesWindow, ImageWindow } from '../components/Attachments';
 import type { TodosState } from './useTodos';
 
@@ -49,10 +49,10 @@ export function useAttachments({ data, say, fieldsAt, onRemoved }: Options) {
     if (blob) then(blob);
     else say(`“${file.name}” isn’t in this browser. Importing a backup that has it brings it back.`);
   };
-  const save = (file: Attachment) => get(file, (blob) => download(file.name, blob));
+  const save = (file: Attachment) => void get(file, (blob) => download(file.name, blob));
   const open = (file: Attachment) => {
     if (isImage(file)) return setViewing(file);
-    if (!isPdf(file)) return void save(file);
+    if (!isPdf(file)) return save(file);
     void get(file, (blob) => {
       // Whatever it says it is itself: a web page from a tampered backup would run as part of this app.
       const url = opened.get(file.id) ?? URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
@@ -72,14 +72,20 @@ export function useAttachments({ data, say, fieldsAt, onRemoved }: Options) {
     picker.current!.click();
   };
 
-  const rowAt = (target: EventTarget) => (target as Element).closest<HTMLElement>('[data-id]')?.dataset.id;
-  const task = (id: string | undefined) => latest().find((t) => t.id === id);
+  const task = (id: string | null | undefined) => latest().find((t) => t.id === id);
+  const taskAt = (target: EventTarget) => task((target as Element).closest<HTMLElement>('[data-id]')?.dataset.id);
+  /** Where a drop goes. A file that hangs on the board by itself takes no others. */
+  const dropOn = (target: EventTarget) => {
+    const under = taskAt(target);
+    return under && (target as Element).closest('.board') && isPinnedFile(under) ? undefined : under?.id;
+  };
   const hasFiles = (e: DragEvent) => !!e.dataTransfer.types?.includes('Files');
-  const listed = task(listing ?? undefined);
+  const listed = task(listing);
   return {
     over,
     pick,
     open,
+    save,
     remove,
     list: (id: string) => setListing(id),
     /** For what the tasks are in. Without them, the browser would leave the app to open a file dropped there. */
@@ -88,7 +94,7 @@ export function useAttachments({ data, say, fieldsAt, onRemoved }: Options) {
         if (!hasFiles(e)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
-        setOver(task(rowAt(e.target))?.id ?? '');
+        setOver(dropOn(e.target) ?? '');
       },
       onDragLeave: (e: DragEvent) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
@@ -98,11 +104,11 @@ export function useAttachments({ data, say, fieldsAt, onRemoved }: Options) {
         e.preventDefault();
         setOver(null);
         const files = [...e.dataTransfer.files];
-        if (files.length > 0) void add(files, task(rowAt(e.target))?.id ?? fieldsAt(e));
+        if (files.length > 0) void add(files, dropOn(e.target) ?? fieldsAt(e));
       },
       onPaste: (e: ClipboardEvent) => {
         const files = [...e.clipboardData.files];
-        const to = task(rowAt(e.target));
+        const to = taskAt(e.target);
         // From a spreadsheet, text comes with a picture of it.
         if (!to || files.length === 0 || e.clipboardData.getData('text/plain')) return;
         e.preventDefault();
@@ -133,7 +139,7 @@ export function useAttachments({ data, say, fieldsAt, onRemoved }: Options) {
             onClose={() => setListing(null)}
           />
         )}
-        {viewing && <ImageWindow file={viewing} onDownload={() => void save(viewing)} onClose={() => setViewing(null)} />}
+        {viewing && <ImageWindow file={viewing} onDownload={() => save(viewing)} onClose={() => setViewing(null)} />}
       </>
     ),
   };

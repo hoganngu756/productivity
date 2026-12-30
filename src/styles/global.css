@@ -3759,6 +3759,53 @@ textarea {
   pointer-events: none;
 }
 
+/* A file by itself: no paper but its own. */
+.note-card--file {
+  min-height: 0;
+  padding: 0 !important;
+  background: none;
+  box-shadow: none;
+}
+
+.page .note-card--file .note-cover__open {
+  background: #fff;
+  box-shadow: var(--note-shadow), 0 0 0 1px rgb(0 0 0 / 0.1);
+}
+
+.note-card--file > .menu {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.page .note-card--file > .menu > .button--icon {
+  width: 28px;
+  min-height: 28px;
+  height: 28px;
+  background: var(--ink);
+  color: #fff;
+}
+
+@media (hover: hover) {
+  .note-card--file:not(:hover, :focus-within) > .menu {
+    opacity: 0;
+  }
+}
+
+.note-cover__open .note-cover__sheet {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 34px 14px 14px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.note-cover__sheet b {
+  font-size: 1.5rem;
+}
+
 .note-files {
   display: grid;
   margin: 0;

@@ -26,6 +26,9 @@ export interface TaskProps {
   onAttach: () => void;
   onOpenFile: (file: Attachment) => void;
   onRemoveFile: (file: Attachment) => void;
+  onSaveFile: (file: Attachment) => void;
+  /** Puts a file that hangs on the board by itself on a note. */
+  onMakeNote: () => void;
   /** All of them, in a window. */
   onShowFiles: () => void;
 }
