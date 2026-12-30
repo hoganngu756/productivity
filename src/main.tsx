@@ -4,6 +4,7 @@ import { App } from './app/App';
 import { usedImages } from './app/backup';
 import { createAppUpdate } from './app/appUpdate';
 import { loadSetup } from './app/setup';
+import { loadColors } from './app/colors';
 import { applyTheme, loadTheme } from './app/theme';
 import { createEventStore } from './features/events';
 import { createGoogleCalendars } from './features/googleCalendar';
@@ -62,6 +63,7 @@ async function bootstrap() {
   await font;
   await calendarsLoaded;
   applyTheme(initialTheme);
+  await loadColors();
   await loadNoteFont();
   startScrollMemory();
 

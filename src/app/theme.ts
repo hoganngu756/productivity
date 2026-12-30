@@ -19,7 +19,7 @@ export function applyTheme(theme: ThemePreference) {
 }
 
 /** The installed app's title bar goes with the page. */
-function colorTitleBar() {
+export function colorTitleBar() {
   const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
 }

@@ -1,6 +1,7 @@
 /*
  * Design tokens: every color and font in the app comes from here.
- * To match another design (e.g. the original pomodoro.html), change only this file.
+ * To match another design (e.g. the original pomodoro.html), change only this file, and the copy of the
+ * background's colors in src/app/colors.ts, which makes other shades of them for people's own colors.
  */
 :root {
   color-scheme: light;
@@ -28,7 +29,10 @@
   --focus: #c8553d;
   --short-break: #2a8c7f;
   --long-break: #3b6db3;
-  --on-accent: #ffffff;
+  /* Text on the main color, which people can change in Settings (colors.ts), and on the colors of breaks. */
+  --on-focus: #ffffff;
+  --on-break: #ffffff;
+  --on-accent: var(--on-focus);
 
   /* Dark enough for small text (≥4.5:1) on every light background they sit on, including a tinted
      status pill on a selected row, and for white text on them. */
@@ -100,7 +104,8 @@
     --focus: #e27a62;
     --short-break: #4bb8a8;
     --long-break: #719be0;
-    --on-accent: #141312;
+    --on-focus: #141312;
+    --on-break: #141312;
 
     --easy: #4bb8a8;
     --medium: #e0a94a;
@@ -148,7 +153,8 @@
   --focus: #e27a62;
   --short-break: #4bb8a8;
   --long-break: #719be0;
-  --on-accent: #141312;
+  --on-focus: #141312;
+  --on-break: #141312;
 
   --easy: #4bb8a8;
   --medium: #e0a94a;

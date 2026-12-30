@@ -4,6 +4,7 @@ import { Segmented } from '../components/Segmented';
 import { useModal } from '../components/useModal';
 import { SUBJECTS } from '../features/notes';
 import type { GoogleCalendars } from '../features/googleCalendar';
+import { ColorSettings } from './ColorSettings';
 import { GoogleCalendarSettings } from './GoogleCalendarSettings';
 import type { Setup } from './setup';
 import { THEMES, type ThemePreference } from './theme';
@@ -34,6 +35,7 @@ export function SettingsDialog({ theme, onTheme, setup, onLeetcode, onChangeSubj
         <div>
           <Segmented label="Theme" options={THEMES.map((value) => ({ value, label: THEME_LABELS[value] }))} value={theme} onChange={onTheme} />
         </div>
+        <ColorSettings />
       </fieldset>
       <fieldset className="settings__group">
         <legend>Subjects</legend>

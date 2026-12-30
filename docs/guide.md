@@ -15,7 +15,9 @@ Everything each part of the app does. To install or change the app, see the [REA
 
 The first time the app opens, it asks what you study: computer science, math, science, languages, humanities or something else. Pick as many as you like. Notes then starts with topics and templates that fit, and the LeetCode tab shows if you want it. **Skip** gives you general ones, such as Lectures and Readings. If you already use the app in another browser, **Import a backup** brings everything over instead.
 
-**Settings**, the gear at the top right, has **Change subjects** for later, next to the light and dark themes, Google Calendar and backups. Adding a subject adds its topics and templates, and removing one deletes nothing. **Show the LeetCode tab** is there too. While it is hidden, your problems are kept and links to them still open, but search leaves them out. Importing a backup with new problems shows it again.
+**Settings**, the gear at the top right, has **Change subjects** for later, next to the light and dark themes, colors, Google Calendar and backups. Adding a subject adds its topics and templates, and removing one deletes nothing. **Show the LeetCode tab** is there too. While it is hidden, your problems are kept and links to them still open, but search leaves them out. Importing a backup with new problems shows it again.
+
+**Your own colors** are there as well. **Main color** is for buttons, outlines and the focus timer, and **Background** is for the page, board, cards and menus. Pick a ready-made one, or **Custom** for any color. Each choice has a shade for light and one for dark, and a color that would be hard to see is made darker or lighter: bright yellow becomes olive on a light page. Sticky notes, links, events, difficulties and overdue dates keep their colors. **Reset colors** brings the first ones back.
 
 If you used the app before it asked, everything stays as it was.
 
@@ -118,7 +120,7 @@ Everything is stored in this browser only, and clearing its site data erases it,
 
 **Export backup** and **Import backup** are in Settings too, and cover the whole app.
 
-- One file holds your notes, topics, templates, images, LeetCode problems, tasks with their attachments, events, timer settings and focus sessions. The light or dark theme, the notes font, your choice of subjects, the running timer, connected Google calendars and recently deleted items aren't included.
+- One file holds your notes, topics, templates, images, LeetCode problems, tasks with their attachments, events, timer settings and focus sessions. The light or dark theme, your own colors, the notes font, your choice of subjects, the running timer, connected Google calendars and recently deleted items aren't included.
 - Importing adds to what you have. Nothing is deleted, and when both have the same note, topic, template or problem, the more recently edited copy wins. Notes and problems you've deleted since come back if the file has them.
 - Timer settings are only taken from the file if you haven't changed yours. Turn on desktop notifications again yourself, since each browser asks for permission.
 - The separate Notes and LeetCode files from earlier versions can still be imported.
