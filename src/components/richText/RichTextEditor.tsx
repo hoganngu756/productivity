@@ -28,6 +28,7 @@ import { ListIndent } from './listIndent';
 import { PageLink, openPage } from './pageLink';
 import { Picture, PictureFiles, addPictures } from './picture';
 import { SECTIONS } from './section';
+import { SelectionIndent } from './selectionIndent';
 import { SlashMenu } from './slashMenu';
 import { alertHeight, toolbarHeight } from './toolbarHeight';
 import { WebImage } from './webImage';
@@ -206,6 +207,7 @@ export default function RichTextEditor({
     KeepTab,
     BracketKeys,
     BlockIndent,
+    SelectionIndent,
     CodeKeys,
     PageLink.configure({ pages, self: page }),
     MathFormula.configure({ onEdit: setMath }),
@@ -267,7 +269,8 @@ export default function RichTextEditor({
   useJump(page, (jump) => {
     if (jump.place !== page) return;
     whenShown(
-      () => editorRef.current?.view.dom,
+      // Asking for the view throws before the editor is on the page, and after it has gone.
+      () => (editorRef.current?.isDestroyed === false ? editorRef.current.view.dom : undefined),
       () => {
         finishJump(jump);
         showFound(editorRef.current!, jump.words);

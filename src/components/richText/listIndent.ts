@@ -2,7 +2,7 @@ import { Extension, type Editor } from '@tiptap/core';
 import { ITEMS, inCode } from './listCode';
 
 const LISTS = ['bulletList', 'orderedList', 'taskList'];
-const DEEPEST = 6;
+export const DEEPEST = 6;
 /** As far as a list inside another one is moved in, in px. */
 const STEP = 24;
 

@@ -53,7 +53,6 @@ export const CodeKeys = Extension.create({
       if (!code || code.empty) return false;
       if (code.inside) return shiftLines(editor, out);
       // The code block would put the text of everything selected in the code.
-      for (const item of ITEMS) if (out ? editor.commands.liftListItem(item) : editor.commands.sinkListItem(item)) break;
       return true;
     };
     return {
