@@ -1,8 +1,9 @@
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { OpenSubjectsContext } from '../components/openSubjects';
 import { BackupsContext } from '../components/useBackup';
 import { useEvents, type EventData } from '../features/events';
-import { LeetCodeFeature, problemPages, useProblems, type LeetCodeData, type LeetCodeRepository } from '../features/leetcode';
-import { NotesFeature, notePages, useNotes, type NotesData, type NotesRepository } from '../features/notes';
+import { LeetCodeFeature, problemPages, useProblems, type LeetCodeData, type LeetCodeRepository, type Problem } from '../features/leetcode';
+import { NotesFeature, notePages, subjectsIn, useNotes, type NotesData, type NotesRepository } from '../features/notes';
 import {
   PHASE_LABELS,
   TimerFeature,
@@ -22,11 +23,13 @@ import { AutoBackupDialog } from './AutoBackupDialog';
 import { BackupBanner } from './BackupBanner';
 import { EventBanner } from './EventBanner';
 import { SearchButton } from './SearchButton';
+import { SetupDialog } from './SetupDialog';
 import { SessionEndNotice } from './SessionEndNotice';
 import { createAutoBackup, type FolderRecord } from './autoBackup';
 import { UpdateBanner } from './UpdateBanner';
 import type { AppUpdate } from './appUpdate';
 import { ThemeSwitch } from './ThemeSwitch';
+import { EXISTING_SETUP, type Setup, type SetupStore } from './setup';
 import { useTheme, type ThemePreference } from './theme';
 import { useBackups } from './useBackups';
 import { useExportReminder } from './useExportReminder';
@@ -36,6 +39,7 @@ import { VIEWS, VIEW_LABELS, useView } from './views';
 const Notes = memo(NotesFeature);
 const LeetCode = memo(LeetCodeFeature);
 const Todos = memo(TodoFeature);
+const NO_PROBLEMS: Problem[] = [];
 const BOARD: TodoViewStore = { initial: 'board', save: () => {} };
 
 interface Props {
@@ -50,10 +54,11 @@ interface Props {
   /** Where the folder for automatic backups is remembered. */
   backupFolder: Records<FolderRecord>;
   update?: AppUpdate;
+  setup?: SetupStore;
 }
 
 /** App shell. Each feature is a sibling folder under src/features and gets a view here. */
-export function App({ initialTheme, timer, leetcode, notes, todos, events, todoView = BOARD, images, backupFolder, update }: Props) {
+export function App({ initialTheme, timer, leetcode, notes, todos, events, todoView = BOARD, images, backupFolder, update, setup: setupStore = EXISTING_SETUP }: Props) {
   const [theme, setTheme] = useTheme(initialTheme);
   const { view, hash, links } = useView();
   // Filled up front, as a view that was never opened can still be linked to.
@@ -81,7 +86,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
   const reminder = useExportReminder(
     useMemo(() => [...noteData.notes, ...problemData.problems, ...todoData.todos, ...eventData.events], [noteData.notes, problemData.problems, todoData.todos, eventData.events]),
   );
-  const { backupText, exportAll, importText } = useBackups({
+  const { backupText, exportAll, importText, importFirst } = useBackups({
     notes: noteData,
     leetcode: problemData,
     todos: todoData,
@@ -111,29 +116,61 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
   const autoState = useSyncExternalStore(auto.subscribe, auto.state);
   useEffect(() => auto.start(), [auto]);
   const [showAuto, setShowAuto] = useState(false);
+  const [setup, setSetup] = useState(setupStore.initial);
+  const [asking, setAsking] = useState<'welcome' | 'subjects' | null>(setup ? null : 'welcome');
+  const openSubjects = useCallback(() => setAsking('subjects'), []);
+  const saveSetup = useCallback(
+    (next: Setup) => {
+      setSetup(next);
+      setupStore.save(next);
+    },
+    [setupStore],
+  );
+  useEffect(
+    () =>
+      setupStore.subscribe((next) => {
+        setSetup(next);
+        // Answered in another tab.
+        setAsking((now) => (now === 'welcome' ? null : now));
+      }),
+    [setupStore],
+  );
+  const answer = (next: Setup) => {
+    if (!setup) noteData.actions.startWith(next.subjects);
+    else {
+      const more = next.subjects.filter((s) => !setup.subjects.includes(s));
+      if (more.length > 0) noteData.actions.addSubjects(more);
+    }
+    saveSetup(next);
+    setAsking(null);
+  };
   const backups = useMemo(
     () => ({
       exportAll,
       async importText(text: string) {
-        const result = await importText(text);
+        const { message, problems } = await importText(text);
+        // They would seem to be missing.
+        if (problems > 0 && setup && !setup.leetcode) saveSetup({ ...setup, leetcode: true });
         // What came in can be older than the last backup.
         if ('folder' in auto.state()) void auto.save();
-        return result;
+        return message;
       },
       openAutomatic: () => setShowAuto(true),
     }),
-    [exportAll, importText, auto],
+    [exportAll, importText, auto, setup, saveSetup],
   );
   // Views mount on their first visit, so the timer view never loads the code editor.
   const [visited, setVisited] = useState([view]);
   if (!visited.includes(view)) setVisited([...visited, view]);
+
+  const showsLeetCode = setup?.leetcode ?? false;
 
   return (
     <div className="app" data-view={view}>
       <header className="app__header">
         <span className="app__brand">Study Desk</span>
         <nav className="segmented" aria-label="Views">
-          {VIEWS.map((v) => (
+          {VIEWS.filter((v) => v !== 'leetcode' || showsLeetCode || view === v).map((v) => (
             <a
               key={v}
               href={links[v]}
@@ -150,7 +187,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
           ))}
         </nav>
         <div className="app__tools">
-          <SearchButton topics={noteData.topics} notes={noteData.notes} problems={problemData.problems} todos={todoData.todos} events={eventData.events} />
+          <SearchButton topics={noteData.topics} notes={noteData.notes} problems={showsLeetCode ? problemData.problems : NO_PROBLEMS} todos={todoData.todos} events={eventData.events} />
           <ThemeSwitch theme={theme} onChange={setTheme} />
         </div>
       </header>
@@ -160,24 +197,26 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
       <main className="app__main">
         {/* Views stay mounted when hidden: the timer keeps counting and chiming, and unsaved UI state survives. */}
         <BackupsContext.Provider value={backups}>
-          <div hidden={view !== 'timer'}>
-            <TimerFeature
-              initial={timer.initial}
-              repository={timer.repository}
-              active={view === 'timer'}
-              otherTitle={view === 'timer' ? undefined : title}
-              handleRef={timerHandle}
-              onStatus={setTimerStatus}
-              onEnd={setSessionEnd}
-            />
-          </div>
-          <PagesContext.Provider value={pages}>
-            <ImagesContext.Provider value={images}>
-              <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} events={eventData} view={todoView} />}</div>
-              <div hidden={view !== 'leetcode'}>{visited.includes('leetcode') && <LeetCode data={problemData} />}</div>
-              <div hidden={view !== 'notes'}>{visited.includes('notes') && <Notes data={noteData} />}</div>
-            </ImagesContext.Provider>
-          </PagesContext.Provider>
+          <OpenSubjectsContext.Provider value={openSubjects}>
+            <div hidden={view !== 'timer'}>
+              <TimerFeature
+                initial={timer.initial}
+                repository={timer.repository}
+                active={view === 'timer'}
+                otherTitle={view === 'timer' ? undefined : title}
+                handleRef={timerHandle}
+                onStatus={setTimerStatus}
+                onEnd={setSessionEnd}
+              />
+            </div>
+            <PagesContext.Provider value={pages}>
+              <ImagesContext.Provider value={images}>
+                <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} events={eventData} view={todoView} />}</div>
+                <div hidden={view !== 'leetcode'}>{visited.includes('leetcode') && <LeetCode data={problemData} />}</div>
+                <div hidden={view !== 'notes'}>{visited.includes('notes') && <Notes data={noteData} />}</div>
+              </ImagesContext.Provider>
+            </PagesContext.Provider>
+          </OpenSubjectsContext.Provider>
         </BackupsContext.Provider>
       </main>
       <SessionEndNotice
@@ -188,6 +227,18 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, todoV
         }}
         onClose={() => setSessionEnd(null)}
       />
+      {asking && (
+        <SetupDialog
+          setup={asking === 'welcome' ? null : setup}
+          onSave={answer}
+          onImport={async (text) => {
+            const result = await importFirst(text);
+            if (result.imported) saveSetup({ subjects: subjectsIn(noteData.latest().topics), leetcode: result.problems > 0 });
+            return result;
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
       {showAuto && <AutoBackupDialog auto={auto} state={autoState} onClose={() => setShowAuto(false)} />}
     </div>
   );

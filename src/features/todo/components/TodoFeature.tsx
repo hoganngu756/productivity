@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { DeletedList } from '../../../components/DeletedList';
 import { Menu } from '../../../components/Menu';
 import { Notice } from '../../../components/Notice';
 import { SaveAlert } from '../../../components/SaveAlert';
 import { Segmented } from '../../../components/Segmented';
+import { OpenSubjectsContext } from '../../../components/openSubjects';
 import { useBackup } from '../../../components/useBackup';
 import { dayStamp } from '../../../lib/backup';
 import { whenShown } from '../../../lib/jump';
@@ -68,6 +69,7 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
   const today = dayStamp(now);
   const found = useFound();
   const { exportBackup, importBackup, autoBackup, input } = useBackup((text) => setNotice(text, screen));
+  const openSubjects = useContext(OpenSubjectsContext);
 
   const show = (next: TodoView) => {
     setView(next);
@@ -350,6 +352,7 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
                 { label: 'Export backup', onSelect: exportBackup },
                 { label: 'Import backup', onSelect: importBackup },
                 { label: 'Automatic backups', onSelect: autoBackup },
+                { label: 'Subjects', onSelect: openSubjects },
                 { label: 'Recently deleted', onSelect: () => (window.location.hash = DELETED_HREF) },
               ]}
             />

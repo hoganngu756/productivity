@@ -65,7 +65,7 @@ export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onC
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="go"
-            placeholder="Search notes, tasks, problems and code"
+            placeholder="Search notes, tasks and more"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -110,7 +110,7 @@ export function SearchDialog({ entries, onClose }: { entries: SearchEntry[]; onC
           ) : query.trim() ? (
             `Nothing matches “${query.trim()}”.`
           ) : (
-            'Your notes and problems will show up here.'
+            'Your notes and tasks will show up here.'
           )}
         </p>
       </div>

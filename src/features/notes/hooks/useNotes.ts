@@ -5,12 +5,22 @@ import { dropExpired, isLive, mergeLive } from '../../../lib/trash';
 import { useSyncedList } from '../../../lib/useSyncedList';
 import { createNote, createTopic, deletedWith, moveTopic, type Note, type NoteSort, type Topic } from '../logic/note';
 import { createTemplate, type Template } from '../logic/template';
+import { starterTemplates, starterTopics, type Subject } from '../logic/subject';
 import type { NotesData, NotesRepository } from '../services/repository';
 
 export interface UseNotesOptions {
   initial: NotesData;
   repository: NotesRepository;
 }
+
+interface Named {
+  id: string;
+  name: string;
+}
+const plain = (name: string) => name.trim().toLowerCase();
+/** Leaves out those with the id of one in `ids`, or the name of one in `names`. */
+const without = <T extends Named>(items: T[], ids: readonly Named[], names: readonly Named[]) =>
+  items.filter((item) => !ids.some((o) => o.id === item.id) && !names.some((o) => plain(o.name) === plain(item.name)));
 
 /** Topics and notes, kept in storage and in step with other tabs. */
 export function useNotes({ initial, repository }: UseNotesOptions) {
@@ -21,8 +31,36 @@ export function useNotes({ initial, repository }: UseNotesOptions) {
   const { change: changeTopics, latest: latestTopics } = topicList;
   const { change: changeNotes, latest: latestNotes } = noteList;
 
-  const actions = useMemo(
-    () => ({
+  const actions = useMemo(() => {
+    /** With the notes that were deleted with it. */
+    const restoreTopic = (topic: Topic) => {
+      changeNotes((notes) => notes.map((n) => (deletedWith(topic, n) ? withEdit(n, { deletedAt: null }) : n)));
+      changeTopics((topics) => topics.map((t) => (t.id === topic.id ? withEdit(t, { deletedAt: null }) : t)));
+    };
+    return {
+      /** For someone new: only what fits these subjects. */
+      startWith(subjects: readonly Subject[]) {
+        changeTopics(() => starterTopics(subjects));
+        changeTemplates(() => starterTemplates(subjects));
+      },
+      /** For someone new with a backup, which has its own topics and templates. */
+      startEmpty() {
+        changeTopics(() => []);
+        changeTemplates(() => []);
+      },
+      /** Adds what isn't there yet for these subjects. */
+      addSubjects(subjects: readonly Subject[]) {
+        const topics = latestTopics();
+        const wanted = starterTopics(subjects);
+        for (const topic of topics) if (!isLive(topic) && wanted.some((t) => t.id === topic.id)) restoreTopic(topic);
+        const missing = without(wanted, topics, topics.filter(isLive));
+        const now = Date.now();
+        const last = Math.max(-1, ...topics.map((t) => t.position));
+        const added = missing.map((t, i) => ({ ...t, position: last + 1 + i, updatedAt: now }));
+        if (added.length > 0) changeTopics((mine) => [...mine, ...added]);
+        const templates = without(starterTemplates(subjects), latestTemplates(), latestTemplates()).map((t) => ({ ...t, updatedAt: now }));
+        if (templates.length > 0) changeTemplates((mine) => [...mine, ...templates]);
+      },
       addTopic(name: string): Topic {
         const topic = createTopic(name, latestTopics());
         changeTopics((topics) => [...topics, topic]);
@@ -46,11 +84,7 @@ export function useNotes({ initial, repository }: UseNotesOptions) {
         changeTopics((topics) => topics.map((t) => (t.id === id ? withEdit(t, { deletedAt }) : t)));
         return deletedAt;
       },
-      /** With the notes that were deleted with it. */
-      restoreTopic(topic: Topic) {
-        changeNotes((notes) => notes.map((n) => (deletedWith(topic, n) ? withEdit(n, { deletedAt: null }) : n)));
-        changeTopics((topics) => topics.map((t) => (t.id === topic.id ? withEdit(t, { deletedAt: null }) : t)));
-      },
+      restoreTopic,
       addNote(topicId: string): Note {
         const note = createNote(topicId);
         changeNotes((notes) => [note, ...notes]);
@@ -100,9 +134,8 @@ export function useNotes({ initial, repository }: UseNotesOptions) {
         changeNotes((mine) => mergeLive(mine, notes));
         changeTemplates((mine) => mergeItems(mine, templates).items);
       },
-    }),
-    [repository, changeTopics, latestTopics, changeNotes, changeTemplates],
-  );
+    };
+  }, [repository, changeTopics, latestTopics, changeNotes, changeTemplates, latestTemplates]);
 
   useEffect(() => {
     if (dropExpired(latestNotes()) !== latestNotes()) changeNotes((notes) => dropExpired(notes));

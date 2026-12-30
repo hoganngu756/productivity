@@ -58,6 +58,68 @@ export function useBackups({ notes, leetcode, todos, events, timer, images, onEx
       return { data, blobs, missing: used.size - blobs.size, text: await writeBackup(data, blobs) };
     };
 
+    /** `problems` is how many were added. */
+    const bringIn = async (text: string): Promise<{ message: string; imported: boolean; problems: number }> => {
+      const nothing = (message: string) => ({ message, imported: false, problems: 0 });
+      const backup = readBackup(text);
+      if ('error' in backup) return nothing(`${backup.error} Nothing was changed.`);
+      const mine = latest();
+      const theirs = backup.data;
+      const topics = mergeItems(mine.topics, theirs.topics);
+      const allNotes = mergeItems(mine.notes, theirs.notes);
+      const templates = mergeItems(mine.templates, theirs.templates);
+      const problems = mergeItems(mine.problems, theirs.problems);
+      const tasks = mergeItems(mine.todos, theirs.todos);
+      const planned = mergeItems(mine.events, theirs.events);
+      const sessions = mergeSessions(mine.sessions, theirs.sessions);
+      // Settings have no edit time to compare, so yours stay unless you never changed them.
+      const untouched = JSON.stringify(mine.settings) === JSON.stringify(DEFAULT_SETTINGS);
+      const settings = untouched && theirs.settings ? theirs.settings : mine.settings;
+      const newSettings = JSON.stringify(settings) !== JSON.stringify(mine.settings);
+
+      const missing: [string, Blob][] = [];
+      for (const id of usedImages({ notes: allNotes.items, templates: templates.items, problems: problems.items, events: planned.items, todos: tasks.items })) {
+        const blob = backup.images.get(id);
+        if (blob && !(await images.get(id))) missing.push([id, blob]);
+      }
+
+      const skipped = backup.skipped > 0 ? ` ${count(backup.skipped, 'entry', 'entries')} couldn’t be read.` : '';
+      const added = counts([
+        [allNotes.added, 'note'],
+        [topics.added, 'topic'],
+        [templates.added, 'template'],
+        [problems.added, 'problem'],
+        [tasks.added, 'task'],
+        [planned.added, 'event'],
+        ...countFiles(missing.map(([, blob]) => blob)),
+        [sessions.added, 'timer session'],
+      ]);
+      const replaced = allNotes.updated + topics.updated + templates.updated + problems.updated + tasks.updated + planned.updated;
+      const summary = [
+        added.length > 0 && `${sentence(added)} added`,
+        replaced > 0 && `${replaced} replaced by a newer copy`,
+        newSettings && 'timer settings restored',
+      ]
+        .filter(Boolean)
+        .join(', ');
+      if (!summary) return nothing(`Nothing to import: you already have everything in that backup.${skipped}`);
+      if (replaced > 0 && !window.confirm(`Import this backup?\n\n${summary}.`)) return nothing('');
+
+      // First, so notes never show up before their images.
+      let failed = 0;
+      for (const [id, blob] of missing) if (!(await images.put(id, blob))) failed += 1;
+      noteActions.merge(theirs.topics, theirs.notes, theirs.templates);
+      problemActions.merge(theirs.problems);
+      todoActions.merge(theirs.todos);
+      eventActions.merge(theirs.events);
+      timer.current!.restore(theirs.sessions, newSettings ? settings : null);
+      const full =
+        failed > 0
+          ? ` ${count(failed, noun(tasks.items))} couldn’t be stored; free up some space, then import the file again.`
+          : '';
+      return { message: `Imported: ${summary}.${skipped}${full}`, imported: true, problems: problems.added };
+    };
+
     return {
       /** The contents of a backup file. */
       backupText: async () => (await collect()).text,
@@ -86,64 +148,13 @@ export function useBackups({ notes, leetcode, todos, events, timer, images, onEx
         );
       },
 
-      async importText(text: string) {
+      importText: bringIn,
+
+      /** For someone new: the backup's topics and templates come in place of the starting ones. */
+      async importFirst(text: string) {
         const backup = readBackup(text);
-        if ('error' in backup) return `${backup.error} Nothing was changed.`;
-        const mine = latest();
-        const theirs = backup.data;
-        const topics = mergeItems(mine.topics, theirs.topics);
-        const allNotes = mergeItems(mine.notes, theirs.notes);
-        const templates = mergeItems(mine.templates, theirs.templates);
-        const problems = mergeItems(mine.problems, theirs.problems);
-        const tasks = mergeItems(mine.todos, theirs.todos);
-        const planned = mergeItems(mine.events, theirs.events);
-        const sessions = mergeSessions(mine.sessions, theirs.sessions);
-        // Settings have no edit time to compare, so yours stay unless you never changed them.
-        const untouched = JSON.stringify(mine.settings) === JSON.stringify(DEFAULT_SETTINGS);
-        const settings = untouched && theirs.settings ? theirs.settings : mine.settings;
-        const newSettings = JSON.stringify(settings) !== JSON.stringify(mine.settings);
-
-        const missing: [string, Blob][] = [];
-        for (const id of usedImages({ notes: allNotes.items, templates: templates.items, problems: problems.items, events: planned.items, todos: tasks.items })) {
-          const blob = backup.images.get(id);
-          if (blob && !(await images.get(id))) missing.push([id, blob]);
-        }
-
-        const skipped = backup.skipped > 0 ? ` ${count(backup.skipped, 'entry', 'entries')} couldn’t be read.` : '';
-        const added = counts([
-          [allNotes.added, 'note'],
-          [topics.added, 'topic'],
-          [templates.added, 'template'],
-          [problems.added, 'problem'],
-          [tasks.added, 'task'],
-          [planned.added, 'event'],
-          ...countFiles(missing.map(([, blob]) => blob)),
-          [sessions.added, 'timer session'],
-        ]);
-        const replaced = allNotes.updated + topics.updated + templates.updated + problems.updated + tasks.updated + planned.updated;
-        const summary = [
-          added.length > 0 && `${sentence(added)} added`,
-          replaced > 0 && `${replaced} replaced by a newer copy`,
-          newSettings && 'timer settings restored',
-        ]
-          .filter(Boolean)
-          .join(', ');
-        if (!summary) return `Nothing to import: you already have everything in that backup.${skipped}`;
-        if (replaced > 0 && !window.confirm(`Import this backup?\n\n${summary}.`)) return '';
-
-        // First, so notes never show up before their images.
-        let failed = 0;
-        for (const [id, blob] of missing) if (!(await images.put(id, blob))) failed += 1;
-        noteActions.merge(theirs.topics, theirs.notes, theirs.templates);
-        problemActions.merge(theirs.problems);
-        todoActions.merge(theirs.todos);
-        eventActions.merge(theirs.events);
-        timer.current!.restore(theirs.sessions, newSettings ? settings : null);
-        const full =
-          failed > 0
-            ? ` ${count(failed, noun(tasks.items))} couldn’t be stored; free up some space, then import the file again.`
-            : '';
-        return `Imported: ${summary}.${skipped}${full}`;
+        if (!('error' in backup) && backup.data.topics.length > 0) noteActions.startEmpty();
+        return bringIn(text);
       },
     };
   }, [latestNotes, noteActions, latestProblems, problemActions, latestTodos, todoActions, latestEvents, eventActions, timer, images, onExported]);

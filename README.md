@@ -1,6 +1,6 @@
 # Study Desk
 
-A to-do board, focus timer, LeetCode tracker and notes in one app that runs on your own computer. There are no accounts and no server: everything you write stays in your browser.
+A to-do board, focus timer and notes for studying any subject, in one app that runs on your own computer. For coding interviews, it also has a LeetCode tracker. There are no accounts and no server: everything you write stays in your browser.
 
 This is a personal project. I built it to have one hub for the things I use every day, instead of going to a different website for each.
 
@@ -10,8 +10,9 @@ This is a personal project. I built it to have one hub for the things I use ever
 
 - **To-do:** the same tasks as sticky notes on a board, as a list, or on a month calendar. Tasks can have a date, repeat, and hold files such as PDFs and images. Events, such as an interview, are on the calendar, with the next ones above the board.
 - **Timer:** a Pomodoro timer with focus sessions and breaks, which keeps time while you use the rest of the app.
-- **LeetCode:** the problems you work on, each with notes and several solutions in highlighted code. Problems from the NeetCode 250 are filled in for you and can be grouped by pattern.
+- **LeetCode** (optional)**:** the problems you work on, each with notes and several solutions in highlighted code. Problems from the NeetCode 250 are filled in for you and can be grouped by pattern.
 - **Notes:** an editor that works like Notion or Google Docs, with images, diagrams, math, code, templates and links between notes.
+- **Your subjects:** the first time it opens, the app asks what you study, and starts Notes with topics and templates that fit.
 - **Search** across all of it with ⌘K, **automatic backups** to a folder you choose, light and dark themes, and eight fonts for your notes.
 
 ![A LeetCode problem with a brute force and an optimal solution](docs/leetcode.png)

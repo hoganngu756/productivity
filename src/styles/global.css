@@ -1300,6 +1300,60 @@ textarea {
   margin-top: 8px;
 }
 
+.dialog.setup {
+  width: min(500px, calc(100vw - 32px));
+}
+
+.setup p {
+  margin: 0;
+}
+
+.setup__subjects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.setup__subjects legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.setup__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.dialog .setup__option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.setup .dialog__buttons {
+  flex-wrap: wrap;
+}
+
+.setup__import {
+  margin-right: auto;
+}
+
+/* The three buttons don't fit beside each other. */
+@media (max-width: 420px) {
+  .setup__import {
+    flex-basis: 100%;
+  }
+}
+
 /* ----- List screen ----- */
 
 .problems__toolbar {

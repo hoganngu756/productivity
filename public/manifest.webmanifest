@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Study Desk",
   "short_name": "Study Desk",
-  "description": "To-do board, focus timer, LeetCode tracker and notes.",
+  "description": "To-do board, focus timer and notes for studying any subject.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

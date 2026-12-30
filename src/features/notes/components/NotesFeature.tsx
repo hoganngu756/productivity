@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { Menu, type MenuItem } from '../../../components/Menu';
 import { Notice } from '../../../components/Notice';
 import { SaveAlert } from '../../../components/SaveAlert';
+import { OpenSubjectsContext } from '../../../components/openSubjects';
 import { useBackup } from '../../../components/useBackup';
 import { useNotice } from '../../../lib/useNotice';
 import { useScreens } from '../../../lib/useScreens';
@@ -104,6 +105,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
   };
 
   const { exportBackup, importBackup, autoBackup, input: backupInput } = useBackup((text) => setNotice(text, screen));
+  const openSubjects = useContext(OpenSubjectsContext);
 
   const topicItems: MenuItem[] = topic
     ? [
@@ -145,6 +147,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
                     { label: 'Export backup', onSelect: exportBackup },
                     { label: 'Import backup', onSelect: importBackup },
                     { label: 'Automatic backups', onSelect: autoBackup },
+                    { label: 'Subjects', onSelect: openSubjects },
                     { label: 'Edit templates', onSelect: () => goToTemplate(null) },
                     { label: 'Recently deleted', onSelect: goToDeleted },
                     ...topicItems,

@@ -21,7 +21,7 @@ export const blankContent: Content = { body: '', doc: null };
 
 const paragraph = (text = '') => ({ type: 'paragraph', ...(text && { content: [{ type: 'text', text }] }) });
 const code = { type: 'codeBlock', attrs: { language: 'python' } };
-const table = (rows: string[][]) => ({
+export const table = (rows: string[][]) => ({
   type: 'table',
   content: rows.map((cells, i) => ({
     type: 'tableRow',
@@ -30,7 +30,7 @@ const table = (rows: string[][]) => ({
 });
 
 /** `parts` are headings, each with what goes under it: an empty line unless given. */
-function starter(id: string, name: string, topicId: string, order: number, parts: [heading: string, under?: object][]): Template {
+export function starter(id: string, name: string, topicId: string | null, order: number, parts: [heading: string, under?: object][]): Template {
   const content = parts.flatMap(([text, under]) => [
     { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] },
     under ?? paragraph(),

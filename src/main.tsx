@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { usedImages } from './app/backup';
 import { createAppUpdate } from './app/appUpdate';
+import { loadSetup } from './app/setup';
 import { applyTheme, loadTheme } from './app/theme';
 import { createEventStore } from './features/events';
 import { createLeetCodeRepository } from './features/leetcode';
@@ -48,6 +49,11 @@ async function bootstrap() {
     events.load(),
     loadTodoView(storage),
   ]);
+  const setup = await loadSetup(
+    storage,
+    [notesRepository.topics, notesRepository.notes, notesRepository.templates, { load: leetcodeRepository.loadProblems }, todos, events],
+    initial,
+  );
   await font;
   applyTheme(initialTheme);
   await loadNoteFont();
@@ -71,6 +77,7 @@ async function bootstrap() {
         images={images}
         backupFolder={indexedDbRecords('productivity-backups', 'folders')}
         update={update}
+        setup={setup}
       />
     </StrictMode>,
   );

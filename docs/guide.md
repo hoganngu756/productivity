@@ -2,12 +2,21 @@
 
 Everything each part of the app does. To install or change the app, see the [README](../README.md).
 
+- [Subjects](#subjects)
 - [To-do](#to-do)
 - [Timer](#timer)
 - [LeetCode](#leetcode)
 - [Notes](#notes)
 - [Search](#search)
 - [Backups](#backups)
+
+## Subjects
+
+The first time the app opens, it asks what you study: computer science, math, science, languages, humanities or something else. Pick as many as you like. Notes then starts with topics and templates that fit, and the LeetCode tab shows if you want it. **Skip** gives you general ones, such as Lectures and Readings. If you already use the app in another browser, **Import a backup** brings everything over instead.
+
+**Subjects**, in the "..." menus of To-do and Notes, changes your answer later. Adding a subject adds its topics and templates, and removing one deletes nothing. The LeetCode tab is turned on and off there too. While it is hidden, your problems are kept and links to them still open, but search leaves them out. Importing a backup with new problems shows it again.
+
+If you used the app before it asked, everything stays as it was.
 
 ## To-do
 
@@ -56,11 +65,11 @@ Keeps track of the problems you work on (`#/leetcode`), with notes and solutions
 
 General notes, grouped by topic (`#/notes`). Notes on a single problem stay on that problem's page.
 
-- **Topics** start as LeetCode, Data structures, AI-assisted coding and System design. **Add topic** makes more; rename or delete any of them, the starting ones included, from the "..." beside its name (on phones, from the "..." next to New note). Drag topics to reorder them, or use Move up and Move down in the same menu. Deleting a topic deletes its notes too, after asking.
+- **Topics** start with those for [your subjects](#subjects), such as Data structures or Calculus. **Add topic** makes more; rename or delete any of them, the starting ones included, from the "..." beside its name (on phones, from the "..." next to New note). Drag topics to reorder them, or use Move up and Move down in the same menu. Deleting a topic deletes its notes too, after asking.
 - **Recently deleted**, in the "..." menu, keeps deleted notes and topics for 30 days. Right after deleting either, there is also **Undo**. Restoring a topic also brings back the notes that were deleted with it. Templates don't go there: they only have the **Undo** right after.
 - **New note** adds a note to the open topic, or from All notes, to the topic of the note you added last. To move it, drag it onto a topic in the list, use the "..." at the end of its row, or change its Topic on its page. Moving or pinning a note doesn't change when it was last edited. A note you leave completely empty is removed.
 - **Pin** a note to keep it at the top of its topic and of All notes: use the pin at the end of its row, or **Pin note** in its "..." menu.
-- **Templates:** a new note offers a few to start with: Data structure, Pattern, System design and AI workflow, the one for the note's topic first. Pick another, or press the same one again to take it back, until you start writing. To make your own, choose **Save as template** in a note's "..." menu. **Edit templates**, in the "..." menu of the notes list, is where you rename, change, add or delete them. Notes you already made from a template don't change with it.
+- **Templates:** a new note offers a few to start with, which depend on [your subjects](#subjects): Lecture notes, Lab report or Data structure, for example. Those for the note's topic come first. Pick another, or press the same one again to take it back, until you start writing. To make your own, choose **Save as template** in a note's "..." menu. **Edit templates**, in the "..." menu of the notes list, is where you rename, change, add or delete them. Notes you already made from a template don't change with it.
 - **Write** as in Google Docs or Notion: click and type, and format with the toolbar (headings, bold, italic, underline, lists, checklists, links, code and tables). ⌘B, ⌘I, ⌘U and ⌘Z work, or Ctrl on Windows. While the cursor is in code or a table, the toolbar shows its language or row and column options. Typing Markdown such as `- ` or `# ` also formats as you go, and `-->` becomes → (not in code; Backspace right after undoes it). ⌘/Ctrl+click opens a link. A table from an AI chat can be pasted in, whether you select it on the page or use the chat’s copy button.
 - Click beside a code block, such as between it and its bullet, to select all of it; Tab and Shift+Tab then move the block in and out, and Enter starts a bullet below it. The first bullet of a list moves the whole list. **Tab** or ⌘] indents code and lists (Shift+Tab or ⌘[ moves them back), and moves between table cells. With several list items selected, all of them move. To leave the text with the keyboard, press Escape, then Tab.
 - **Link to a note or problem** by typing `@` and part of its title, or with the @ button. The link always shows the current title, and the page it leads to lists it under **Linked from**. Click a link to follow it. Links to something you've deleted are crossed out.
@@ -87,7 +96,7 @@ Everything is stored in this browser only, and clearing its site data erases it,
 
 **Export backup** and **Import backup** are in the "..." menus of To-do, LeetCode and Notes, and in the timer's Settings. They all do the same thing.
 
-- One file holds your notes, topics, templates, images, LeetCode problems, tasks with their attachments, events, timer settings and focus sessions. The light or dark theme, the notes font, the running timer and recently deleted items aren't included.
+- One file holds your notes, topics, templates, images, LeetCode problems, tasks with their attachments, events, timer settings and focus sessions. The light or dark theme, the notes font, your choice of subjects, the running timer and recently deleted items aren't included.
 - Importing adds to what you have. Nothing is deleted, and when both have the same note, topic, template or problem, the more recently edited copy wins. Notes and problems you've deleted since come back if the file has them.
 - Timer settings are only taken from the file if you haven't changed yours. Turn on desktop notifications again yourself, since each browser asks for permission.
 - The separate Notes and LeetCode files from earlier versions can still be imported.
