@@ -358,6 +358,7 @@ function CalendarTask({ dates, overdue, fixed, dragging, onDrag, ...task }: Task
             </span>
           )
         )}
+        {task.board && <span className="cal-task__board">{task.board}</span>}
       </div>
       <TaskFiles {...task} />
       <TaskRepeat {...task} />

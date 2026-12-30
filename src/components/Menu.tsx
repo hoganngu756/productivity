@@ -5,6 +5,8 @@ export interface MenuItem {
   onSelect: () => void;
   disabled?: boolean;
   danger?: boolean;
+  /** With a line above it. */
+  apart?: boolean;
   /** For a menu to pick one of several from: whether it is this one. */
   checked?: boolean;
   /** A picture of the choice, shown above its label. */
@@ -129,15 +131,17 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
       {open && (
         <div ref={list} className="menu__list" role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}>
           {top?.(close)}
-          {items.map((item) => (
+          {items.map((item, i) => (
             <button
-              key={item.label}
+              // Two can have the same label, when one is a name you gave.
+              key={i}
               type="button"
               role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
               aria-checked={item.checked}
               tabIndex={-1}
               className="menu__item"
               data-danger={item.danger || undefined}
+              data-apart={item.apart || undefined}
               aria-disabled={item.disabled || undefined}
               onClick={() => {
                 if (item.disabled) return;

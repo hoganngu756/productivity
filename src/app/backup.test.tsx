@@ -4,7 +4,7 @@ import { createEventStore } from '../features/events';
 import { createLeetCodeRepository } from '../features/leetcode';
 import { createNotesRepository } from '../features/notes';
 import { createTimerRepository } from '../features/timer';
-import { createTodoStore } from '../features/todo';
+import { FIRST_BOARD, createBoardStore, createTodoStore } from '../features/todo';
 import { download } from '../lib/download';
 import { createImageStore, createMemoryRecords } from '../lib/images';
 import { memoryRecords } from '../lib/records';
@@ -42,13 +42,14 @@ async function start(data: Record<string, unknown> = {}, pictures: Record<string
   const leetcode = createLeetCodeRepository(storage);
   const notes = createNotesRepository(storage);
   const todos = createTodoStore(storage);
+  const boards = createBoardStore(storage);
   render(
     <App
       initialTheme="light"
       timer={{ initial: await timer.load(), repository: timer }}
       leetcode={{ initial: await leetcode.load(), repository: leetcode }}
       notes={{ initial: await notes.load(), repository: notes }}
-      todos={{ initial: (await todos.load()) ?? [], store: todos }}
+      todos={{ initial: (await todos.load()) ?? [], store: todos, boards: { initial: (await boards.load()) ?? [FIRST_BOARD], store: boards } }}
       events={{ initial: (await createEventStore(storage).load()) ?? [], store: createEventStore(storage) }}
       images={images}
       backupFolder={memoryRecords()}
@@ -57,7 +58,7 @@ async function start(data: Record<string, unknown> = {}, pictures: Record<string
   fireEvent.click(screen.getByRole('button', { name: 'App settings' }));
   const load = async () => {
     await act(() => new Promise((r) => setTimeout(r, 10)));
-    return { ...(await notes.load()), ...(await leetcode.load()), ...(await timer.load()), todos: await todos.load(), events: await createEventStore(storage).load() };
+    return { ...(await notes.load()), ...(await leetcode.load()), ...(await timer.load()), todos: await todos.load(), boards: await boards.load(), events: await createEventStore(storage).load() };
   };
   return { images, load };
 }
@@ -247,7 +248,7 @@ it('reminds you to export where the browser can’t save to a folder', async () 
 });
 
 it('backs up tasks, without the deleted ones, and brings them back', async () => {
-  const task = { id: 't', title: 'Email Sam', marks: [], due: '2026-12-31', repeat: null, nextId: null, doneAt: null, position: 0, color: 'pink', files: [], asNote: false, width: 300, x: 0.5, y: 40, z: 1, deletedAt: null, createdAt: 1, updatedAt: 5 };
+  const task = { id: 't', title: 'Email Sam', marks: [], due: '2026-12-31', repeat: null, nextId: null, doneAt: null, position: 0, color: 'pink', files: [], asNote: false, boardId: 'work', width: 300, x: 0.5, y: 40, z: 1, deletedAt: null, createdAt: 1, updatedAt: 5 };
   await start({ 'todo.todos': [task, { ...task, id: 'gone', deletedAt: Date.now() }] });
   const file = await exported();
   expect(JSON.parse(file).todos).toEqual([task]);
@@ -290,7 +291,7 @@ it('backs up events and the images in their notes, and still reads files from be
   const event = { id: 'e', title: 'Interview', day: '2099-01-13', start: '14:00', end: '15:00', place: 'Acme', notes: 'Hi', notesDoc: doc('pic'), deletedAt: null, createdAt: 1, updatedAt: 5 };
   await start({ 'calendar.events': [event, { ...event, id: 'gone', deletedAt: Date.now() }] }, { pic: 'one' });
   const file = await exported();
-  expect(JSON.parse(file)).toMatchObject({ version: 7, events: [event] });
+  expect(JSON.parse(file)).toMatchObject({ version: 8, events: [event] });
   cleanup();
   const { images, load } = await start();
   pickFile(file);
@@ -301,4 +302,30 @@ it('backs up events and the images in their notes, and still reads files from be
   pickFile(JSON.stringify({ ...older, version: 5 }));
   await says(/Nothing to import/);
   expect((await load()).events).toEqual([event]);
+});
+
+it('backs up the boards, and brings them back without asking', async () => {
+  const work = { id: 'work', name: 'Work', position: 1, deletedAt: null, createdAt: 5, updatedAt: 5 };
+  const mine = { ...FIRST_BOARD, name: 'Biology', updatedAt: 6 };
+  await start({ 'todo.boards': [mine, work], 'todo.todos': [{ id: 't', title: 'Prep', boardId: 'work', updatedAt: 5 }] });
+  const file = await exported();
+  expect(JSON.parse(file).boards).toEqual([mine, work]);
+  cleanup();
+  const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const { load } = await start();
+  pickFile(file);
+  await says(/^Imported: 1 task and 2 boards added/);
+  expect(ask).not.toHaveBeenCalled();
+  const { boards, todos } = await load();
+  expect(boards).toEqual([mine, work]);
+  expect(todos?.[0].boardId).toBe('work');
+});
+
+it('reads a backup from before there were boards, and says nothing about an unchanged first board', async () => {
+  const { load } = await start();
+  pickFile(JSON.stringify({
+    kind: 'productivity.backup', version: 7, topics: [], notes: [], problems: [], images: [], todos: [{ id: 't', title: 'Prep', updatedAt: 5 }],
+  }));
+  await says(/^Imported: 1 task added\.$/);
+  expect((await load()).todos?.[0]).toMatchObject({ title: 'Prep', boardId: FIRST_BOARD.id });
 });

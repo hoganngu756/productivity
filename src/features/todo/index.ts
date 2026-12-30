@@ -1,25 +1,38 @@
 import { createListStore } from '../../lib/listStore';
 import type { StorageAdapter } from '../../lib/storage';
 import type { TodoViewStore } from './components/TodoFeature';
+import { FIRST_BOARD, sanitizeBoards } from './logic/board';
 import { COLORS, sanitizeTodos } from './logic/todo';
 
 // Public surface of the to-do list. Other parts of the app import from here only.
 export { TodoFeature, type TodoView, type TodoViewStore } from './components/TodoFeature';
 export { useTodos, type TodoData, type TodosState } from './hooks/useTodos';
+export { FIRST_BOARD, sanitizeBoards, type Board } from './logic/board';
 export { sanitizeTodos, todoEntries, type Todo } from './logic/todo';
 
 const VIEW_KEY = 'todo.view';
+/** From when there was one board. */
 const WIDTH_KEY = 'todo.boardWidth';
+const WIDTHS_KEY = 'todo.boardWidths';
+const BOARD_KEY = 'todo.board';
+const isWidth = (v: unknown): v is number => typeof v === 'number' && v > 0;
 const SORT_KEY = 'todo.sort';
 const COLOR_KEY = 'todo.color';
 /** How each view was left. */
 export const loadTodoView = async (storage: StorageAdapter): Promise<TodoViewStore> => {
-  const [view, width, sort, color] = await Promise.all([VIEW_KEY, WIDTH_KEY, SORT_KEY, COLOR_KEY].map((key) => storage.get<unknown>(key)));
+  const [view, width, widths, board, sort, color] = await Promise.all([VIEW_KEY, WIDTH_KEY, WIDTHS_KEY, BOARD_KEY, SORT_KEY, COLOR_KEY].map((key) => storage.get<unknown>(key)));
   return {
     initial: view === 'list' || view === 'calendar' ? view : 'board',
     save: (next) => void storage.set(VIEW_KEY, next),
-    width: typeof width === 'number' && width > 0 ? width : null,
-    saveWidth: (next) => void storage.set(WIDTH_KEY, next),
+    widths:
+      typeof widths === 'object' && widths !== null
+        ? Object.fromEntries(Object.entries(widths).filter((entry): entry is [string, number] => isWidth(entry[1])))
+        : isWidth(width)
+          ? { [FIRST_BOARD.id]: width }
+          : {},
+    saveWidths: (next) => void storage.set(WIDTHS_KEY, next),
+    board: typeof board === 'string' ? board : null,
+    saveBoard: (next) => void storage.set(BOARD_KEY, next),
     sort: sort === 'date' ? 'date' : 'mine',
     saveSort: (next) => void storage.set(SORT_KEY, next),
     color: COLORS.find((c) => c === color) ?? null,
@@ -27,3 +40,4 @@ export const loadTodoView = async (storage: StorageAdapter): Promise<TodoViewSto
   };
 };
 export const createTodoStore = (storage: StorageAdapter) => createListStore(storage, 'todo.todos', sanitizeTodos);
+export const createBoardStore = (storage: StorageAdapter) => createListStore(storage, 'todo.boards', sanitizeBoards);

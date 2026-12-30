@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent,
 import { BackLink } from '../../../components/BackLink';
 import { DeletedList } from '../../../components/DeletedList';
 import { Menu } from '../../../components/Menu';
+import { NameDialog } from '../../../components/NameDialog';
 import { Notice } from '../../../components/Notice';
 import { SaveAlert } from '../../../components/SaveAlert';
 import { Segmented } from '../../../components/Segmented';
@@ -19,10 +20,14 @@ import { useHeld } from '../hooks/useHeld';
 import { DELETED_HREF, useOnDeleted } from '../hooks/useOnDeleted';
 import { useMedia } from '../../../lib/useMedia';
 import type { NotePlace, TodosState } from '../hooks/useTodos';
+import { deletedWith, FIRST_BOARD, homeOf, type Board as TaskBoard } from '../logic/board';
 import { firstOn, repeatLabel, type Repeat } from '../logic/repeat';
 import { byDate, dayName, doneTodos, dueLabel, isBlank, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
 import { Board, type BoardHandle } from './Board';
+import { BoardOrderDialog } from './BoardOrderDialog';
+import { BoardPicker } from './BoardPicker';
 import { Calendar } from './Calendar';
+import { MoveDialog } from './MoveDialog';
 import { RepeatDialog } from './RepeatDialog';
 import { TaskLine } from './TaskLine';
 import { TaskList } from './TaskList';
@@ -32,9 +37,12 @@ export type TodoView = 'board' | 'list' | 'calendar';
 export interface TodoViewStore {
   initial: TodoView;
   save: (view: TodoView) => void;
-  /** How wide the board was when its notes were last put in their places. */
-  width?: number | null;
-  saveWidth?: (width: number) => void;
+  /** The id of the board that was open. */
+  board?: string | null;
+  saveBoard?: (id: string) => void;
+  /** How wide each board was when its notes were last put in their places, by its id. */
+  widths?: Record<string, number>;
+  saveWidths?: (widths: Record<string, number>) => void;
   /** Of the list. */
   sort?: TodoSort;
   saveSort?: (sort: TodoSort) => void;
@@ -64,13 +72,17 @@ interface Props {
 
 /** The tasks, as sticky notes on a board, as a list or on a calendar, which has the events too. */
 export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stored }: Props) {
-  const { todos, deleted, actions, saveFailed, retrySave } = data;
+  const { todos, deleted, boards, deletedBoards, actions, saveFailed, retrySave } = data;
   const [view, setView] = useState(stored.initial);
   const [sort, setSort] = useState<TodoSort>(stored.sort ?? 'mine');
   const [picked, setPicked] = useState(stored.color ?? null);
   const addField = useRef<HTMLInputElement>(null);
   const narrow = useMedia('(max-width: 640px)');
-  const [arranged, setArranged] = useState(stored.width ?? null);
+  const [boardId, setBoardId] = useState(stored.board ?? null);
+  /** The one that is open. Another tab may have deleted it. */
+  const here = homeOf({ boardId: boardId ?? FIRST_BOARD.id }, boards);
+  const [widths, setWidths] = useState(stored.widths ?? {});
+  const arranged = widths[here.id] ?? null;
   const [showDone, setShowDone] = useState(false);
   const onDeleted = useOnDeleted();
   const screen = onDeleted ? 'deleted' : null;
@@ -82,31 +94,49 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   const found = useFound();
   const { exportBackup } = useBackup((text) => setNotice(text, screen));
 
+  /** Undoing it would move notes you don't see. */
+  const dropLayoutNotice = () => {
+    if (notice?.text === TIDIED || notice?.text === REFITTED) setNotice('');
+  };
   const show = (next: TodoView) => {
     setView(next);
-    // Undoing it would move notes you don't see.
-    if (notice?.text === TIDIED || notice?.text === REFITTED) setNotice('');
+    dropLayoutNotice();
     stored.save(next);
   };
+  const openBoard = (id: string) => {
+    setBoardId(id);
+    dropLayoutNotice();
+    stored.saveBoard?.(id);
+  };
+  const foundTask = todos.find((t) => t.id === found);
+  useLayoutEffect(() => {
+    if (foundTask && view !== 'calendar') openBoard(homeOf(foundTask, boards).id);
+    // Only when it is opened.
+  }, [found]);
 
   const rowOf = (id: string) =>
     [...(root.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === id);
-  /** `gone` are about to go: gives the focus, if one of them has it, to the next one. */
-  const focusAfter = (gone: readonly string[]) => {
-    const row = document.activeElement?.closest<HTMLElement>('[data-id]');
-    if (!row || !root.current?.contains(row) || !gone.includes(row.dataset.id!)) return;
+  /** What gets the focus once `gone` are, of which `row` is one. */
+  const nextTo = (row: HTMLElement, gone: readonly string[]) => {
     const rows = [...row.parentElement!.children] as HTMLElement[];
     const stays = (el: HTMLElement) => !gone.includes(el.dataset.id!);
     const at = rows.indexOf(row);
     const next = rows.slice(at).find(stays) ?? rows.slice(0, at).reverse().find(stays);
-    (next?.querySelector<HTMLElement>('.task-check, .note-cover__open') ?? root.current.querySelector('h1'))?.focus({ preventScroll: true });
+    return next?.querySelector<HTMLElement>('.task-check, .note-cover__open') ?? root.current?.querySelector('h1');
+  };
+  /** `gone` are about to go: gives the focus, if one of them has it, to the next one. */
+  const focusAfter = (gone: readonly string[]) => {
+    const row = document.activeElement?.closest<HTMLElement>('[data-id]');
+    if (row && root.current?.contains(row) && gone.includes(row.dataset.id!)) nextTo(row, gone)?.focus({ preventScroll: true });
   };
   const held = useHeld((ids) => focusAfter(ids.filter((id) => todos.find((t) => t.id === id)?.doneAt != null)));
   /** Where a finished one still shows, the next one waits until it's gone. */
   const waiting = todos.filter((t) => held.ids.includes(t.id) && t.doneAt !== null).map((t) => t.nextId);
-  const open = openTodos(todos, held.ids).filter((t) => !waiting.includes(t.id));
+  /** The calendar is for all boards, so that no deadline is missed. */
+  const shows = (t: Todo) => view === 'calendar' || homeOf(t, boards).id === here.id;
+  const open = openTodos(todos, held.ids).filter((t) => !waiting.includes(t.id) && shows(t));
   const listed = sort === 'date' ? byDate(open) : open;
-  const done = doneTodos(todos).filter((t) => !held.ids.includes(t.id));
+  const done = doneTodos(todos).filter((t) => !held.ids.includes(t.id) && shows(t));
 
   /** The task to write in once it's on the page. */
   const writeIn = useRef<string | null>(null);
@@ -162,11 +192,11 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
   /** For new tasks: the color you picked last, or else that of the newest. */
   const color = picked ?? [...open].sort((a, b) => b.createdAt - a.createdAt)[0]?.color ?? 'yellow';
   const addNote = (at: Pick<Todo, 'x' | 'y'>) => {
-    writeIn.current = actions.add({ ...at, color }).id;
+    writeIn.current = actions.add({ ...at, color, boardId: here.id }).id;
   };
 
   const addOn = (due: string | null) => {
-    writeIn.current = actions.add({ due, color }).id;
+    writeIn.current = actions.add({ due, color, boardId: here.id }).id;
   };
   /** To another day of the calendar, or to none. */
   const replan = (todo: Todo, due: string | null) => {
@@ -200,11 +230,50 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     );
   };
 
+  /** The board you're giving a name: the open one, or a new one. */
+  const [naming, setNaming] = useState<'new' | 'open' | null>(null);
+  const [ordering, setOrdering] = useState(false);
+  const nameBoard = (name: string) => {
+    setNaming(null);
+    if (naming === 'open') return actions.renameBoard(here.id, name);
+    openBoard(actions.addBoard(name).id);
+    if (view === 'calendar') show('board');
+  };
+  const removeBoard = () => {
+    const { id, name } = here;
+    actions.removeBoard(id);
+    openBoard(boards.find((b) => b.id !== id)!.id);
+    setNotice(`Deleted “${name}” and its tasks.`, null, () => {
+      actions.restoreBoard(id);
+      openBoard(id);
+    });
+  };
+  /** The task you're choosing another board for. */
+  const [moving, setMoving] = useState<string | null>(null);
+  const movingTask = todos.find((t) => t.id === moving);
+  const focusOn = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    // After the window has closed.
+    focusOn.current?.focus({ preventScroll: true });
+    focusOn.current = null;
+  });
+  const moveTo = (todo: Todo, to: TaskBoard) => {
+    setMoving(null);
+    const row = rowOf(todo.id);
+    // On the calendar it stays where it is.
+    if (view === 'calendar') focusMenu.current = todo.id;
+    else if (row) focusOn.current = nextTo(row, [todo.id]) ?? null;
+    // It gets a free place there.
+    actions.update(todo.id, { boardId: to.id, x: null, y: null });
+    setNotice(`Moved “${todoName(todo)}” to ${to.name}.`, null, () => actions.update(todo.id, { boardId: todo.boardId, x: todo.x, y: todo.y }));
+  };
+
   const attachments = useAttachments({
     data,
     say: (text, undo) => setNotice(text, screen, undo),
     fieldsAt: (e) => ({
       color,
+      boardId: here.id,
       ...(view === 'board' && root.current!.querySelector('.board')!.contains(e.target as Node) && board.current!.under(e)),
       ...(view === 'calendar' && { due: (e.target as Element).closest<HTMLElement>('[data-day]')?.dataset.day ?? null }),
     }),
@@ -251,8 +320,9 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
 
   const arrange = (width: number) => {
     if (width === arranged) return;
-    setArranged(width);
-    stored.saveWidth?.(width);
+    const next = { ...widths, [here.id]: width };
+    setWidths(next);
+    stored.saveWidths?.(next);
   };
   /** Moves notes on the board, with a way back to how they were. */
   const relayout = (text: string, places: NotePlace[], width?: number) => {
@@ -262,8 +332,8 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
     setNotice(text, null, () => {
       actions.place(before);
       if (arranged === null) return;
-      setArranged(arranged);
-      stored.saveWidth?.(arranged);
+      setWidths(widths);
+      stored.saveWidths?.(widths);
     });
   };
 
@@ -292,6 +362,8 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
       setNotice(text, null, () => actions.reopen(todo.id));
     },
     onRepeat: () => setRepeating(todo.id),
+    board: view === 'calendar' && boards.length > 1 ? homeOf(todo, boards).name : undefined,
+    onMoveTo: boards.length > 1 ? () => setMoving(todo.id) : undefined,
     onDelete: () => remove([todo], `“${todoName(todo)}”`),
     filesOver: attachments.over === todo.id,
     onAttach: () => attachments.pick(todo.id),
@@ -331,6 +403,18 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
             options={VIEWS}
             value={view}
             onChange={show}
+          />
+          <BoardPicker
+            boards={boards}
+            current={view === 'calendar' ? null : here}
+            onPick={(board) => {
+              openBoard(board.id);
+              if (view === 'calendar') show('board');
+            }}
+            onAdd={() => setNaming('new')}
+            onRename={() => setNaming('open')}
+            onReorder={() => setOrdering(true)}
+            onDelete={removeBoard}
           />
           <div className="page-head__actions todos__actions">
             {view === 'board' && (
@@ -387,6 +471,21 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
         />
       )}
 
+      {naming && (
+        <NameDialog
+          title={naming === 'open' ? 'Rename board' : 'New board'}
+          what="board"
+          all={boards}
+          item={naming === 'open' ? here : undefined}
+          onSubmit={nameBoard}
+          onCancel={() => setNaming(null)}
+        />
+      )}
+      {ordering && <BoardOrderDialog boards={boards} onMove={actions.moveBoard} onClose={() => setOrdering(false)} />}
+      {movingTask && (
+        <MoveDialog boards={boards} from={homeOf(movingTask, boards)} onSubmit={(to) => moveTo(movingTask, to)} onCancel={() => setMoving(null)} />
+      )}
+
       {editing && (
         <EventWindow
           {...editing}
@@ -413,8 +512,21 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
       )}
       {onDeleted ? (
         <DeletedList
-          what="Tasks and events"
-          rows={[...deleted.map((todo) => ({
+          what="Tasks, boards and events"
+          rows={[...deletedBoards.map((board) => {
+            const size = deleted.filter((t) => deletedWith(board, t)).length;
+            return {
+              item: board,
+              name: board.name,
+              detail: `Board with ${size === 0 ? 'no tasks' : `${size} ${size === 1 ? 'task' : 'tasks'}`}`,
+              text: '',
+              restore: () => {
+                actions.restoreBoard(board.id);
+                setNotice(`Restored “${board.name}”.`, screen);
+                focusHeading();
+              },
+            };
+          }), ...deleted.filter((t) => !deletedBoards.some((board) => deletedWith(board, t))).map((todo) => ({
             item: todo,
             name: todoName(todo),
             detail: todo.doneAt === null ? 'Task' : 'Finished task',
@@ -445,6 +557,8 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
       ) : view === 'board' ? (
         <div className="board-frame">
           <Board
+            // Each has its own layout.
+            key={here.id}
             todos={open}
             taskProps={taskProps}
             handle={board}
@@ -479,6 +593,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
         />
       ) : (
         <TaskList
+          key={here.id}
           todos={listed}
           field={addField}
           newTask={!narrow && newTask}
@@ -488,9 +603,9 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
             stored.saveSort?.(next);
           }}
           taskProps={taskProps}
-          onAdd={(title) => actions.add({ title, color })}
+          onAdd={(title) => actions.add({ title, color, boardId: here.id })}
           onAddAfter={(todo) => {
-            writeIn.current = actions.addAfter(todo.id).id;
+            writeIn.current = actions.addAfter(todo.id, here.id).id;
           }}
           onErase={(todo) => {
             const i = listed.indexOf(todo);
@@ -498,7 +613,7 @@ export function TodoFeature({ data, events, googleEvents = NO_EVENTS, view: stor
             if (isBlank(todo)) actions.remove([todo.id]);
             else remove([todo], `“${todoName(todo)}”`);
           }}
-          onMove={actions.move}
+          onMove={(from, to) => actions.move(here.id, from, to)}
         />
       )}
 

@@ -88,10 +88,6 @@ export const moveTopic = (topics: readonly Topic[], from: number, to: number): T
 export const deletedWith = (topic: Topic, note: Note) =>
   note.topicId === topic.id && note.deletedAt !== null && note.deletedAt === topic.deletedAt;
 
-/** Whether another topic already has this name, ignoring case. */
-export const nameTaken = (topics: readonly Topic[], name: string, except?: string) =>
-  topics.some((t) => t.id !== except && t.name.toLowerCase() === name.trim().toLowerCase());
-
 export const NOTE_SORTS = { edited: 'Last edited', title: 'Title' } as const;
 export type NoteSort = keyof typeof NOTE_SORTS;
 export const sanitizeNoteSort = (v: unknown): NoteSort => (v === 'title' ? v : 'edited');

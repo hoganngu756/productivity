@@ -146,7 +146,7 @@ function Preview({ file, onOpen }: { file: Attachment; onOpen: () => void }) {
 }
 
 /** A file that hangs on the board by itself. */
-export function PinnedFile({ todo, onOpenFile, onSaveFile, onMakeNote, onDelete }: TaskProps) {
+export function PinnedFile({ todo, onOpenFile, onSaveFile, onMakeNote, onMoveTo, onDelete }: TaskProps) {
   const [file] = todo.files;
   return (
     <>
@@ -156,6 +156,7 @@ export function PinnedFile({ todo, onOpenFile, onSaveFile, onMakeNote, onDelete 
         items={[
           { label: 'Download', onSelect: () => onSaveFile(file) },
           { label: 'Make it a sticky note', onSelect: onMakeNote },
+          ...(onMoveTo ? [{ label: 'Move to board', onSelect: onMoveTo }] : []),
           { label: 'Delete', danger: true, onSelect: onDelete },
         ]}
       />

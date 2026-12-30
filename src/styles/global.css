@@ -1191,6 +1191,19 @@ textarea {
   margin-left: -20px;
 }
 
+.menu__item[data-apart] {
+  position: relative;
+  margin-top: 9px;
+}
+
+.menu__item[data-apart]::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0 auto;
+  height: 1px;
+  background: var(--border);
+}
+
 .menu__item[data-danger] {
   color: var(--hard);
 }
@@ -3726,6 +3739,108 @@ textarea {
   flex: none;
 }
 
+/* Which board you're on. */
+.page .board-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  padding-inline: 12px 10px;
+}
+
+.board-picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-picker svg {
+  flex: none;
+}
+
+.menu:has(> .board-picker) .menu__item[role='menuitemradio'] {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.board-order {
+  margin: 12px 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.board-order li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  cursor: grab;
+}
+
+.board-order li > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.board-order li > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-order [aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.board-order li[data-dragging] {
+  opacity: 0.4;
+}
+
+.board-order li[data-drop='before'] {
+  box-shadow: 0 -2px 0 var(--focus);
+}
+
+.board-order li[data-drop='after'] {
+  box-shadow: 0 2px 0 var(--focus);
+}
+
+/* In two rows in every view, so that nothing moves when you switch. */
+@media (max-width: 880px) {
+  .todos .page-head:has(.board-picker) {
+    display: grid;
+    grid-template-columns: minmax(80px, 1fr) auto;
+    column-gap: 8px;
+  }
+
+  .todos .page-head:has(.board-picker) > .segmented {
+    justify-self: end;
+  }
+
+  .page .board-picker {
+    max-width: 100%;
+  }
+
+  .todos .menu:has(> .board-picker) {
+    min-width: 0;
+  }
+}
+
+/* Room for a short name. */
+@media (max-width: 640px) {
+  .todos .page-head:has(.board-picker) {
+    column-gap: 6px;
+  }
+
+  .page .board-picker {
+    gap: 2px;
+    padding-inline: 8px 5px;
+  }
+}
+
 .todos__actions {
   flex-wrap: wrap;
   align-items: center;
@@ -4983,6 +5098,15 @@ button.task-due[data-overdue]:hover {
   border-radius: 6px;
   background: var(--note);
   cursor: grab;
+}
+
+.cal-task__board {
+  display: block;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cal-task__text {

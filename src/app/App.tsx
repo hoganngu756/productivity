@@ -105,7 +105,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, googl
   /** Deleted items too: deleting is a change. */
   const lastChange = () => {
     const { topics, notes: live, deleted, templates } = noteData;
-    const edited = [topics, live, deleted.topics, deleted.notes, templates, problemData.problems, problemData.deleted, todoData.all, eventData.all].flat();
+    const edited = [topics, live, deleted.topics, deleted.notes, templates, problemData.problems, problemData.deleted, todoData.all, todoData.boards, todoData.deletedBoards, eventData.all].flat();
     const sessions = timerHandle.current?.latest().sessions ?? [];
     return Math.max(0, ...edited.map((item) => item.updatedAt), ...sessions.map((s) => s.completedAt));
   };
@@ -193,7 +193,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, googl
           ))}
         </nav>
         <div className="app__tools">
-          <SearchButton topics={noteData.topics} notes={noteData.notes} problems={showsLeetCode ? problemData.problems : NO_PROBLEMS} todos={todoData.todos} events={allEvents} />
+          <SearchButton topics={noteData.topics} notes={noteData.notes} problems={showsLeetCode ? problemData.problems : NO_PROBLEMS} todos={todoData.todos} boards={todoData.boards} events={allEvents} />
           <button type="button" className="settings-button" aria-label="App settings" aria-haspopup="dialog" onClick={() => setShowSettings(true)}>
             <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
               <circle cx="12" cy="12" r="3" />

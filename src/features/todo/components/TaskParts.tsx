@@ -20,6 +20,10 @@ export interface TaskProps {
   onToggle: () => void;
   /** Asks how often it should repeat. */
   onRepeat: () => void;
+  /** The name of its board, where tasks of several show. */
+  board?: string;
+  /** Asks which board to move it to, when there is another. */
+  onMoveTo?: () => void;
   onDelete: () => void;
   /** Files are being dragged over it. */
   filesOver: boolean;
@@ -140,7 +144,7 @@ export function TaskText({ todo, onChange, onKeyDown }: TaskProps & { onKeyDown?
   );
 }
 
-export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onDelete, moves = [], floating }: TaskProps & { moves?: MenuItem[]; floating?: boolean }) {
+export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onMoveTo, onDelete, moves = [], floating }: TaskProps & { moves?: MenuItem[]; floating?: boolean }) {
   const name = todoName(todo);
   const { due } = todo;
   const date = useRef<HTMLInputElement>(null);
@@ -181,6 +185,7 @@ export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onDelete, 
           ...(due ? [day('Remove date', null)] : []),
           ...(todo.doneAt === null ? [{ label: 'Repeat', onSelect: onRepeat }] : []),
           { label: 'Attach file', onSelect: onAttach },
+          ...(onMoveTo ? [{ label: 'Move to board', onSelect: onMoveTo }] : []),
           ...moves,
           { label: 'Delete', danger: true, onSelect: onDelete },
         ]}

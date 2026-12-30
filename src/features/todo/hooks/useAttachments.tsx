@@ -14,7 +14,7 @@ interface Options {
   /** Says something, with a way to undo it. An empty text takes it away. */
   say: (text: string, undo?: () => void) => void;
   /** For a new task: the fields it gets for being dropped here. */
-  fieldsAt: (e: DragEvent) => Partial<Pick<Todo, 'x' | 'y' | 'color' | 'due'>>;
+  fieldsAt: (e: DragEvent) => Partial<Pick<Todo, 'x' | 'y' | 'color' | 'boardId' | 'due'>>;
   /** Called with the task that one was removed from. */
   onRemoved: (id: string) => void;
 }

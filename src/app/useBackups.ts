@@ -3,7 +3,7 @@ import type { EventsState } from '../features/events';
 import type { ProblemsData } from '../features/leetcode';
 import type { NotesState } from '../features/notes';
 import { DEFAULT_SETTINGS, mergeSessions, type TimerHandle } from '../features/timer';
-import type { Todo, TodosState } from '../features/todo';
+import type { Board, Todo, TodosState } from '../features/todo';
 import { backupFileName, mergeItems } from '../lib/backup';
 import { download } from '../lib/download';
 import { isImage } from '../lib/attachments';
@@ -28,7 +28,7 @@ const countFiles = (blobs: Iterable<Blob>): [n: number, one: string][] => {
 interface Sources {
   notes: Pick<NotesState, 'latest' | 'actions'>;
   leetcode: Pick<ProblemsData, 'latest' | 'actions'>;
-  todos: Pick<TodosState, 'latest' | 'actions'>;
+  todos: Pick<TodosState, 'latest' | 'latestBoards' | 'actions'>;
   events: Pick<EventsState, 'latest' | 'actions'>;
   timer: RefObject<TimerHandle>;
   images: ImageStore;
@@ -41,11 +41,11 @@ export function useBackups({ notes, leetcode, todos, events, timer, images, onEx
   const { latest: latestNotes, actions: noteActions } = notes;
   const { latest: latestProblems, actions: problemActions } = leetcode;
 
-  const { latest: latestTodos, actions: todoActions } = todos;
+  const { latest: latestTodos, latestBoards, actions: todoActions } = todos;
   const { latest: latestEvents, actions: eventActions } = events;
 
   return useMemo(() => {
-    const latest = () => ({ ...latestNotes(), problems: latestProblems(), todos: latestTodos(), events: latestEvents(), ...timer.current!.latest() });
+    const latest = () => ({ ...latestNotes(), problems: latestProblems(), todos: latestTodos(), boards: latestBoards(), events: latestEvents(), ...timer.current!.latest() });
 
     const collect = async () => {
       const data = latest();
@@ -70,6 +70,9 @@ export function useBackups({ notes, leetcode, todos, events, timer, images, onEx
       const templates = mergeItems(mine.templates, theirs.templates);
       const problems = mergeItems(mine.problems, theirs.problems);
       const tasks = mergeItems(mine.todos, theirs.todos);
+      // The first board as it comes is nothing to tell about.
+      const changed = (all: Board[]) => all.filter((b) => b.updatedAt > 0);
+      const boards = mergeItems(changed(mine.boards), changed(theirs.boards));
       const planned = mergeItems(mine.events, theirs.events);
       const sessions = mergeSessions(mine.sessions, theirs.sessions);
       // Settings have no edit time to compare, so yours stay unless you never changed them.
@@ -90,11 +93,12 @@ export function useBackups({ notes, leetcode, todos, events, timer, images, onEx
         [templates.added, 'template'],
         [problems.added, 'problem'],
         [tasks.added, 'task'],
+        [boards.added, 'board'],
         [planned.added, 'event'],
         ...countFiles(missing.map(([, blob]) => blob)),
         [sessions.added, 'timer session'],
       ]);
-      const replaced = allNotes.updated + topics.updated + templates.updated + problems.updated + tasks.updated + planned.updated;
+      const replaced = allNotes.updated + topics.updated + templates.updated + problems.updated + tasks.updated + boards.updated + planned.updated;
       const summary = [
         added.length > 0 && `${sentence(added)} added`,
         replaced > 0 && `${replaced} replaced by a newer copy`,
@@ -110,7 +114,7 @@ export function useBackups({ notes, leetcode, todos, events, timer, images, onEx
       for (const [id, blob] of missing) if (!(await images.put(id, blob))) failed += 1;
       noteActions.merge(theirs.topics, theirs.notes, theirs.templates);
       problemActions.merge(theirs.problems);
-      todoActions.merge(theirs.todos);
+      todoActions.merge(theirs.todos, theirs.boards);
       eventActions.merge(theirs.events);
       timer.current!.restore(theirs.sessions, newSettings ? settings : null);
       const full =
@@ -157,5 +161,5 @@ export function useBackups({ notes, leetcode, todos, events, timer, images, onEx
         return bringIn(text);
       },
     };
-  }, [latestNotes, noteActions, latestProblems, problemActions, latestTodos, todoActions, latestEvents, eventActions, timer, images, onExported]);
+  }, [latestNotes, noteActions, latestProblems, problemActions, latestTodos, latestBoards, todoActions, latestEvents, eventActions, timer, images, onExported]);
 }

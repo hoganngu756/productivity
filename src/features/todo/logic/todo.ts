@@ -5,6 +5,7 @@ import type { SearchEntry } from '../../../lib/search';
 import { withEdit } from '../../../lib/sync';
 import { isLive, type Deletable } from '../../../lib/trash';
 import { addDays, dateOf, isDay, monthOf } from '../../../lib/day';
+import { FIRST_BOARD, homeOf, type Board } from './board';
 import { sanitizeMarks, type TextMark } from './marks';
 import { nextAfter, sanitizeRepeat, type Repeat } from './repeat';
 
@@ -27,6 +28,8 @@ export interface Todo extends Deletable {
   nextId: string | null;
   /** When it was finished, in epoch ms, or null while it isn't. */
   doneAt: number | null;
+  /** May be one that no longer exists: see `homeOf`. */
+  boardId: string;
   /** The list goes from low to high. */
   position: number;
   color: Color;
@@ -62,6 +65,7 @@ export function createTodo(fields: Partial<Todo>, todos: readonly Todo[], now = 
     color: 'yellow',
     files: [],
     asNote: false,
+    boardId: FIRST_BOARD.id,
     width: null,
     x: null,
     y: null,
@@ -89,18 +93,20 @@ export type TodoSort = keyof typeof TODO_SORTS;
 export const doneTodos = (todos: readonly Todo[]) =>
   todos.filter((t) => isLive(t) && t.doneAt !== null).sort((a, b) => b.doneAt! - a.doneAt!);
 
-/** Places count in the list of what is left to do. */
-export function moveTodo(todos: readonly Todo[], from: number, to: number): Todo[] {
-  const changed = new Map(moveInOrder(openTodos(todos), from, to).map((t) => [t.id, t]));
+const anywhere = (_: Todo) => true;
+/** Places count in the list of what is left to do on one board: those that `on` is true for. */
+export function moveTodo(todos: readonly Todo[], from: number, to: number, on = anywhere): Todo[] {
+  const changed = new Map(moveInOrder(openTodos(todos.filter(on)), from, to).map((t) => [t.id, t]));
   return todos.map((t) => changed.get(t.id) ?? t);
 }
-/** An empty task under the one with `id`. */
-export function insertAfter(todos: readonly Todo[], id: string): [added: Todo, todos: Todo[]] {
-  const added = createTodo({ color: todos.find((t) => t.id === id)?.color }, todos);
+/** An empty task under the one with `id`, on the same board. */
+export function insertAfter(todos: readonly Todo[], id: string, on = anywhere): [added: Todo, todos: Todo[]] {
+  const { color, boardId } = todos.find((t) => t.id === id) ?? {};
+  const added = createTodo({ ...(color && { color, boardId }) }, todos);
   const all = [...todos, added];
-  const from = openTodos(all).length - 1;
-  const to = openTodos(todos).findIndex((t) => t.id === id) + 1;
-  return [added, to > 0 && to < from ? moveTodo(all, from, to) : all];
+  const from = openTodos(all.filter(on)).length - 1;
+  const to = openTodos(todos.filter(on)).findIndex((t) => t.id === id) + 1;
+  return [added, to > 0 && to < from ? moveTodo(all, from, to, on) : all];
 }
 
 /** Checks one off. If it repeats, the next one takes its place, on the first day for it that is still to come. */
@@ -230,13 +236,14 @@ export const isPinnedFile = ({ title, due, files, asNote }: Todo) =>
 export const isBlank = (todo: Todo) => !todo.title.trim() && todo.files.length === 0;
 
 /** What the app-wide search can find here. */
-export const todoEntries = (todos: readonly Todo[]): SearchEntry[] =>
+export const todoEntries = (todos: readonly Todo[], boards: readonly Board[] = [FIRST_BOARD]): SearchEntry[] =>
   todos
     .filter((t) => !isBlank(t))
     .map((todo) => ({
       key: `todo:${todo.id}`,
       title: todoName(todo),
       kind: 'Task',
+      where: boards.length > 1 ? homeOf(todo, boards).name : undefined,
       href: `#/todo/${encodeURIComponent(todo.id)}`,
       texts: todo.files.map(({ name }) => ({ text: name })),
       updatedAt: todo.updatedAt,
@@ -265,6 +272,7 @@ export const sanitizeTodos = (raw: unknown): Todo[] =>
         color: COLORS.find((c) => c === v.color) ?? 'yellow',
         files: sanitizeAttachments(v.files),
         asNote: v.asNote === true,
+        boardId: typeof v.boardId === 'string' ? v.boardId : FIRST_BOARD.id,
         width: typeof v.width === 'number' && v.width > 0 && Number.isFinite(v.width) ? v.width : null,
         // Beyond 1 for one that is narrower than usual.
         x: placed ? Math.min(2, Math.max(0, x)) : null,

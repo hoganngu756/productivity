@@ -259,9 +259,9 @@ describe('in a window that got narrower', () => {
   const left = (title: string) => parseFloat(note(title).style.left);
   const setUp = async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500);
-    const saveWidth = vi.fn();
+    const saveWidths = vi.fn();
     const todos = [task('a', 'One', 0, { x: 0, y: 40 }), task('b', 'Two', 1, { x: 0.3, y: 40 })];
-    return { ...(await start(todos, 'board', { width: 1000, saveWidth })), saveWidth };
+    return { ...(await start(todos, 'board', { widths: { board: 1000 }, saveWidths })), saveWidths };
   };
   const drag = (title: string) => {
     pointer(note(title), 'pointerdown', 50, 50);
@@ -270,25 +270,25 @@ describe('in a window that got narrower', () => {
   };
 
   it('spreads out notes that would cover each other, and keeps your layout', async () => {
-    const { saved, saveWidth } = await setUp();
+    const { saved, saveWidths } = await setUp();
     expect(left('Two') - left('One')).toBeGreaterThan(190);
     expect((await saved()).map((t) => t.x)).toEqual([0, 0.3]);
     fireEvent.click(screen.getByRole('button', { name: 'New note' }));
     expect((await saved()).slice(0, 2).map((t) => t.x)).toEqual([0, 0.3]);
-    expect(saveWidth).not.toHaveBeenCalled();
+    expect(saveWidths).not.toHaveBeenCalled();
   });
 
   it('makes what you see the layout once you move a note, which can be undone', async () => {
-    const { saved, saveWidth } = await setUp();
+    const { saved, saveWidths } = await setUp();
     const two = left('Two');
     drag('One');
     expect(left('Two')).toBeCloseTo(two);
     expect((await saved())[1].x).toBeCloseTo(two / 310);
     expect((await saved())[0].y).toBe(124);
-    expect(saveWidth).toHaveBeenLastCalledWith(500);
+    expect(saveWidths).toHaveBeenLastCalledWith({ board: 500 });
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect((await saved()).map((t) => [t.x, t.y])).toEqual([[0, 40], [0.3, 40]]);
-    expect(saveWidth).toHaveBeenLastCalledWith(1000);
+    expect(saveWidths).toHaveBeenLastCalledWith({ board: 1000 });
   });
 });
 
@@ -440,12 +440,12 @@ it('puts the cursor where you click on a note', async () => {
 it('remembers how the board and the list were left', async () => {
   const storage = createMemoryAdapter();
   const first = await loadTodoView(storage);
-  expect(first).toMatchObject({ initial: 'board', width: null, sort: 'mine' });
+  expect(first).toMatchObject({ initial: 'board', widths: {}, sort: 'mine' });
   first.save('list');
-  first.saveWidth!(800);
+  first.saveWidths!({ board: 800 });
   first.saveSort!('date');
   first.saveColor!('pink');
-  expect(await loadTodoView(storage)).toMatchObject({ initial: 'list', width: 800, sort: 'date', color: 'pink' });
+  expect(await loadTodoView(storage)).toMatchObject({ initial: 'list', widths: { board: 800 }, sort: 'date', color: 'pink' });
 });
 
 it('lets go of a note when the button was released unseen, such as over a menu of the system', async () => {

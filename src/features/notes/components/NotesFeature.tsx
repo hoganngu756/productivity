@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { Menu, type MenuItem } from '../../../components/Menu';
+import { NameDialog } from '../../../components/NameDialog';
 import { Notice } from '../../../components/Notice';
 import { SaveAlert } from '../../../components/SaveAlert';
 import { useBackup } from '../../../components/useBackup';
@@ -15,7 +16,6 @@ import { NoteList } from './NoteList';
 import { NotePage } from './NotePage';
 import { TemplateDialog } from './TemplateDialog';
 import { TemplateList, TemplatePage } from './TemplateScreens';
-import { TopicDialog } from './TopicDialog';
 import { TopicList } from './TopicList';
 
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
@@ -266,9 +266,11 @@ export function NotesFeature({ data }: { data: NotesState }) {
         />
       )}
       {dialog && (
-        <TopicDialog
-          topics={topics}
-          topic={dialog.topic}
+        <NameDialog
+          title={dialog.topic ? 'Rename topic' : 'Add topic'}
+          what="topic"
+          all={topics}
+          item={dialog.topic}
           onCancel={() => setDialog(null)}
           onSubmit={(name) => {
             if (dialog.topic) actions.renameTopic(dialog.topic.id, name);

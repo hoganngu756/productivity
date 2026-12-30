@@ -10,7 +10,7 @@ This is a personal project. I built it to have one hub for the things I use ever
 
 ## What's in it
 
-- **To-do:** the same tasks as sticky notes on a board, as a list, or on a month calendar. Tasks can have a date, repeat, and hold files such as PDFs and images. Events, such as an interview, are on the calendar, with the next ones above the board. Your [Google Calendar](docs/guide.md#google-calendar) can show there too.
+- **To-do:** the same tasks as sticky notes on a board, as a list, or on a month calendar. You can have several boards. Tasks can have a date, repeat, and hold files such as PDFs and images. Events, such as an interview, are on the calendar, with the next ones above the board. Your [Google Calendar](docs/guide.md#google-calendar) can show there too.
 - **Timer:** a Pomodoro timer with focus sessions and breaks, which keeps time while you use the rest of the app.
 - **LeetCode** (optional)**:** the problems you work on, each with notes and several solutions in highlighted code. Problems from the NeetCode 250 are filled in for you and can be grouped by pattern.
 - **Notes:** an editor that works like Notion or Google Docs, with images, diagrams, math, code, templates and links between notes.

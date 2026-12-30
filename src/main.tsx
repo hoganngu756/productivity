@@ -11,7 +11,7 @@ import { createGoogleCalendars } from './features/googleCalendar';
 import { createLeetCodeRepository } from './features/leetcode';
 import { createNotesRepository } from './features/notes';
 import { createTimerRepository } from './features/timer';
-import { createTodoStore, loadTodoView } from './features/todo';
+import { FIRST_BOARD, createBoardStore, createTodoStore, loadTodoView } from './features/todo';
 import { createImageStore, createIndexedDbRecords } from './lib/images';
 import { loadNoteFont } from './lib/noteFont';
 import { indexedDbRecords } from './lib/records';
@@ -39,6 +39,7 @@ async function bootstrap() {
   const leetcodeRepository = createLeetCodeRepository(storage);
   const notesRepository = createNotesRepository(storage);
   const todos = createTodoStore(storage);
+  const boards = createBoardStore(storage);
   const events = createEventStore(storage);
   const images = createImageStore(createIndexedDbRecords());
   const googleCalendars = createGoogleCalendars({ records: indexedDbRecords('productivity-google-calendars', 'calendars') });
@@ -46,7 +47,7 @@ async function bootstrap() {
   const calendarsLoaded = Promise.race([googleCalendars.load(), new Promise((resolve) => setTimeout(resolve, 1000))]);
   // Before anything shows, so that the text doesn't change shape and notes on the board are measured right.
   const font = document.fonts.load("1em 'Figtree Variable'").catch(() => {});
-  const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial, eventsInitial, todoView] = await Promise.all([
+  const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial, eventsInitial, todoView, boardsInitial] = await Promise.all([
     loadTheme(),
     repository.load(),
     leetcodeRepository.load(),
@@ -54,10 +55,11 @@ async function bootstrap() {
     todos.load(),
     events.load(),
     loadTodoView(storage),
+    boards.load(),
   ]);
   const setup = await loadSetup(
     storage,
-    [notesRepository.topics, notesRepository.notes, notesRepository.templates, { load: leetcodeRepository.loadProblems }, todos, events],
+    [notesRepository.topics, notesRepository.notes, notesRepository.templates, { load: leetcodeRepository.loadProblems }, todos, boards, events],
     initial,
   );
   await font;
@@ -79,7 +81,7 @@ async function bootstrap() {
         timer={{ initial, repository }}
         leetcode={{ initial: leetcodeInitial, repository: leetcodeRepository }}
         notes={{ initial: notesInitial, repository: notesRepository }}
-        todos={{ initial: todosInitial ?? [], store: todos }}
+        todos={{ initial: todosInitial ?? [], store: todos, boards: { initial: boardsInitial ?? [FIRST_BOARD], store: boards } }}
         events={{ initial: eventsInitial ?? [], store: events }}
         googleCalendars={googleCalendars}
         todoView={todoView}
