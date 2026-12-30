@@ -12,7 +12,7 @@ interface ImageRecord {
 /** Where images are kept, by id. */
 type ImageRecords = Records<ImageRecord>;
 
-/** The images in notes. Documents only hold their ids, so the notes themselves stay small. */
+/** The images in notes and the files attached to tasks. Those only hold their ids, so they stay small. */
 export interface ImageStore {
   /** Undefined when it isn't here or can't be read. */
   get(id: string): Promise<Blob | undefined>;

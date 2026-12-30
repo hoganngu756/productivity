@@ -1,0 +1,188 @@
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { download } from '../../../lib/download';
+import { ImagesContext, createImageStore, createMemoryRecords } from '../../../lib/images';
+import { pdfPreview } from '../../../lib/pdfPreview';
+import { createMemoryAdapter } from '../../../test/memoryAdapter';
+import { createTodoStore, type TodoView } from '..';
+import { createEventStore, useEvents } from '../../events';
+import { useTodos } from '../hooks/useTodos';
+import { createTodo, type Todo } from '../logic/todo';
+import { TodoFeature } from './TodoFeature';
+
+vi.mock('../../../lib/pdfPreview', () => ({ pdfPreview: vi.fn() }));
+vi.mock('../../../lib/prepareImage', () => ({
+  prepareImage: vi.fn(async (file: File) => ({ blob: file, width: 40, height: 30 })),
+}));
+vi.mock('../../../lib/download', () => ({ download: vi.fn() }));
+
+beforeEach(() => {
+  history.replaceState(null, '', '#/todo');
+  vi.mocked(pdfPreview).mockResolvedValue({ blob: new Blob(['page'], { type: 'image/webp' }), width: 300, height: 400 });
+  URL.createObjectURL = vi.fn(() => 'blob:x');
+  URL.revokeObjectURL = vi.fn();
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const PDF = () => new File(['%PDF'], 'My resume.pdf', { type: 'application/pdf' });
+const DOCX = (name = 'cover.docx') => new File(['doc'], name, { type: 'application/msword' });
+const PNG = () => new File(['png'], 'shot.png', { type: 'image/png' });
+
+async function start(todos: Partial<Todo>[] = [], view: TodoView = 'board') {
+  const storage = createMemoryAdapter();
+  await storage.set('todo.todos', todos.map((t, i) => ({ ...createTodo({ x: 0.1, y: 10 }, []), position: i, ...t })));
+  const store = createTodoStore(storage);
+  const initial = (await store.load())!;
+  const eventStore = createEventStore(storage);
+  const images = createImageStore(createMemoryRecords());
+  function Page() {
+    return <TodoFeature data={useTodos({ initial, store })} events={useEvents({ initial: [], store: eventStore })} view={{ initial: view, save: vi.fn() }} />;
+  }
+  render(<ImagesContext.Provider value={images}><Page /></ImagesContext.Provider>);
+  const saved = async () => {
+    await act(() => new Promise((r) => setTimeout(r, 5)));
+    return (await store.load())!.filter((t) => t.deletedAt === null);
+  };
+  return { saved, images };
+}
+const row = (title: string) => screen.getByRole('checkbox', { name: title }).closest('li')!;
+/** False when the browser would have opened the file instead. */
+function drop(el: Element, files: File[], x = 0, y = 0) {
+  const dataTransfer = { types: ['Files'], files, dropEffect: 'none' };
+  fireEvent.dragOver(el, { dataTransfer });
+  const event = createEvent.drop(el, { dataTransfer });
+  Object.defineProperties(event, { clientX: { value: x }, clientY: { value: y } });
+  fireEvent(el, event);
+  expect(event.defaultPrevented).toBe(true);
+}
+
+it('makes a pinned note with a preview of a PDF dropped on the board', async () => {
+  const { saved, images } = await start();
+  drop(screen.getByRole('list', { name: 'Board' }), [PDF()], 400, 200);
+  await screen.findByRole('checkbox', { name: 'My resume' });
+  const [todo] = await saved();
+  expect(todo).toMatchObject({ title: 'My resume', files: [{ name: 'My resume.pdf', type: 'application/pdf' }] });
+  expect(todo.x).toBeGreaterThan(0);
+  expect(todo.y).toBeGreaterThan(100);
+  expect(await (await images.get(todo.files[0].id))?.text()).toBe('%PDF');
+  const cover = within(row('My resume')).getByRole('button', { name: 'Open My resume.pdf' });
+  await waitFor(() => expect(cover.querySelector('img')?.getAttribute('src')).toBe('blob:x'));
+  expect(row('My resume').querySelector('.pin')).toBeTruthy();
+});
+
+it('makes one note for each of several files', async () => {
+  const { saved } = await start();
+  drop(screen.getByRole('list', { name: 'Board' }), [PDF(), DOCX()]);
+  await screen.findByRole('checkbox', { name: 'cover' });
+  expect((await saved()).map((t) => [t.title, t.files.length])).toEqual([['My resume', 1], ['cover', 1]]);
+});
+
+it('adds files dropped on a note to that note', async () => {
+  const { saved } = await start([{ id: 'a', title: 'Prep' }]);
+  expect(row('Prep').querySelector('.pin')).toBeNull();
+  drop(within(row('Prep')).getByRole('textbox'), [PDF(), DOCX()]);
+  await within(row('Prep')).findByRole('button', { name: 'Open cover.docx' });
+  const todos = await saved();
+  expect(todos).toHaveLength(1);
+  expect(todos[0].files.map((f) => f.name)).toEqual(['My resume.pdf', 'cover.docx']);
+});
+
+it('attaches from the menu, and by pasting an image but not a cell of a spreadsheet', async () => {
+  const { saved } = await start([{ id: 'a', title: 'Prep' }]);
+  const pick = vi.spyOn(HTMLInputElement.prototype, 'click');
+  fireEvent.click(screen.getByRole('button', { name: 'Prep options' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Attach file' }));
+  expect(pick).toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Files to attach'), { target: { files: [DOCX()] } });
+  await within(row('Prep')).findByRole('button', { name: 'Open cover.docx' });
+  const field = within(row('Prep')).getByRole('textbox');
+  fireEvent.paste(field, { clipboardData: { files: [PNG()], getData: (type: string) => (type === 'text/plain' ? 'A1' : '') } });
+  fireEvent.paste(field, { clipboardData: { files: [PNG()], getData: () => '' } });
+  await within(row('Prep')).findByRole('button', { name: 'Open shot.png' });
+  expect((await saved())[0].files.map((f) => f.name)).toEqual(['cover.docx', 'shot.png']);
+});
+
+it('removes one, and puts it back in its place with Undo', async () => {
+  const { saved } = await start([{ id: 'a', title: 'Prep' }]);
+  drop(row('Prep'), [PDF(), DOCX()]);
+  fireEvent.click(await within(row('Prep')).findByRole('button', { name: 'Remove My resume.pdf' }));
+  expect((await saved())[0].files.map((f) => f.name)).toEqual(['cover.docx']);
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect((await saved())[0].files.map((f) => f.name)).toEqual(['My resume.pdf', 'cover.docx']);
+});
+
+it('keeps a note that has a file but no text', async () => {
+  const { saved } = await start();
+  fireEvent.click(screen.getByRole('button', { name: 'New note' }));
+  drop(document.activeElement!, [DOCX()]);
+  await screen.findByRole('button', { name: 'Open cover.docx' });
+  act(() => (document.activeElement as HTMLElement).blur());
+  expect(await saved()).toHaveLength(1);
+  expect(screen.getByRole('checkbox', { name: 'cover.docx' })).toBeTruthy();
+});
+
+it('opens a PDF in a new tab, an image here, and downloads the rest', async () => {
+  const open = vi.spyOn(window, 'open').mockReturnValue(null);
+  await start([{ id: 'a', title: 'Prep' }]);
+  drop(row('Prep'), [PDF(), PNG(), DOCX()]);
+  const press = async (name: string) => fireEvent.click(await within(row('Prep')).findByRole('button', { name }));
+  await press('Open My resume.pdf');
+  await waitFor(() => expect(open).toHaveBeenCalledWith('blob:x', '_blank'));
+  await press('Open cover.docx');
+  await waitFor(() => expect(download).toHaveBeenCalledWith('cover.docx', expect.any(Blob)));
+  await press('Open shot.png');
+  const dialog = await screen.findByRole('dialog', { name: 'shot.png' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(open).toHaveBeenCalledTimes(1);
+});
+
+it('never opens a page that only claims to be a PDF as a page', async () => {
+  vi.spyOn(window, 'open').mockReturnValue(null);
+  const file = { id: 'f', name: 'a.pdf', type: 'application/pdf', size: 1, picture: null };
+  const { images } = await start([{ id: 'a', title: 'Prep', files: [file] }]);
+  await images.put('f', new Blob(['<script>'], { type: 'text/html' }));
+  fireEvent.click(within(row('Prep')).getByRole('button', { name: 'Open a.pdf' }));
+  await waitFor(() => expect(window.open).toHaveBeenCalled());
+  expect((vi.mocked(URL.createObjectURL).mock.lastCall![0] as Blob).type).toBe('application/pdf');
+});
+
+it('shows three beside the preview, and all of them in a window', async () => {
+  await start([{ id: 'a', title: 'Prep' }]);
+  drop(row('Prep'), [PDF(), ...['1.docx', '2.docx', '3.docx', '4.docx', '5.docx'].map(DOCX)]);
+  fireEvent.click(await within(row('Prep')).findByRole('button', { name: '2 more attachments' }));
+  const dialog = screen.getByRole('dialog', { name: 'Attachments' });
+  expect(within(dialog).getAllByRole('button', { name: /^Open / })).toHaveLength(6);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove 5.docx' }));
+  expect(within(dialog).getAllByRole('button', { name: /^Open / })).toHaveLength(5);
+});
+
+it('shows a count in the list, and takes files there too', async () => {
+  const { saved } = await start([{ id: 'a', title: 'Prep' }], 'list');
+  drop(row('Prep'), [PDF()]);
+  fireEvent.click(await within(row('Prep')).findByRole('button', { name: '1 attachment of Prep' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Attachments' })).getByRole('button', { name: 'Remove My resume.pdf' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  drop(document.querySelector('.task-list')!, [DOCX()]);
+  await screen.findByRole('checkbox', { name: 'cover' });
+  expect((await saved()).map((t) => t.title)).toEqual(['Prep', 'cover']);
+});
+
+it('gives a file dropped on a day of the calendar that date', async () => {
+  const { saved } = await start([], 'calendar');
+  const day = document.querySelector<HTMLElement>('[data-day]')!;
+  drop(day, [DOCX()]);
+  await waitFor(async () => expect((await saved())[0]?.due).toBe(day.dataset.day));
+});
+
+it('says what couldn’t be added, and adds nothing for it', async () => {
+  const { saved } = await start();
+  const big = DOCX('big.docx');
+  Object.defineProperty(big, 'size', { value: 30_000_000 });
+  drop(screen.getByRole('list', { name: 'Board' }), [big]);
+  await screen.findByText('“big.docx” is larger than 20 MB.');
+  expect(await saved()).toHaveLength(0);
+});

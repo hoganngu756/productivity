@@ -3,6 +3,7 @@ import { Menu } from '../../../components/Menu';
 import { useMedia } from '../../../lib/useMedia';
 import { ComingUp, EventItem, eventsOn, isOver, upcoming, type CalendarEvent } from '../../events';
 import { addDays, dayName, monthDays, monthName, monthOf, stepMonth, weekdayName, type Todo } from '../logic/todo';
+import { TaskFiles } from './Attachments';
 import { TaskCheck, TaskDue, TaskMenu, TaskRepeat, TaskText, taskState, type TaskProps } from './TaskParts';
 
 const ARROWS: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -345,6 +346,7 @@ function CalendarTask({ dates, fixed, dragging, onDrag, ...task }: TaskItemProps
         <TaskText {...task} />
         {dates && <TaskDue {...task} />}
       </div>
+      <TaskFiles {...task} />
       <TaskRepeat {...task} />
       <TaskMenu {...task} floating />
     </li>

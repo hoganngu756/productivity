@@ -1,3 +1,4 @@
+import { sanitizeAttachments, type Attachment } from '../../../lib/attachments';
 import { newId } from '../../../lib/id';
 import { moveInOrder } from '../../../lib/order';
 import type { SearchEntry } from '../../../lib/search';
@@ -26,6 +27,7 @@ export interface Todo extends Deletable {
   /** The list goes from low to high. */
   position: number;
   color: Color;
+  files: Attachment[];
   /** From 0, at the left of the board, to 1, at the right, so that it's in view in any window. Null until it has a place. */
   x: number | null;
   /** Pixels from the top of the board. */
@@ -50,6 +52,7 @@ export function createTodo(fields: Partial<Todo>, todos: readonly Todo[], now = 
     doneAt: null,
     position: top(todos.map((t) => t.position)) + 1,
     color: 'yellow',
+    files: [],
     x: null,
     y: null,
     z: top(todos.map((t) => t.z)) + 1,
@@ -183,18 +186,20 @@ export function monthDays(month: string): string[] {
 export const monthName = (month: string) => dateOf(`${month}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 export const weekdayName = (day: string, weekday: 'short' | 'long') => dateOf(day).toLocaleDateString(undefined, { weekday });
 /** What to call it in a sentence or a label. */
-export const todoName = (todo: Todo) => todo.title.replace(/\s+/g, ' ').trim() || 'Untitled';
+export const todoName = (todo: Todo) => todo.title.replace(/\s+/g, ' ').trim() || todo.files[0]?.name || 'Untitled';
+/** Nothing was put in it. */
+export const isBlank = (todo: Todo) => !todo.title.trim() && todo.files.length === 0;
 
 /** What the app-wide search can find here. */
 export const todoEntries = (todos: readonly Todo[]): SearchEntry[] =>
   todos
-    .filter((t) => t.title.trim())
+    .filter((t) => !isBlank(t))
     .map((todo) => ({
       key: `todo:${todo.id}`,
       title: todoName(todo),
       kind: 'Task',
       href: `#/todo/${encodeURIComponent(todo.id)}`,
-      texts: [],
+      texts: todo.files.map(({ name }) => ({ text: name })),
       updatedAt: todo.updatedAt,
     }));
 
@@ -217,6 +222,7 @@ export const sanitizeTodos = (raw: unknown): Todo[] =>
         doneAt: number(v.doneAt, null),
         position: number(v.position, 0),
         color: COLORS.find((c) => c === v.color) ?? 'yellow',
+        files: sanitizeAttachments(v.files),
         x: placed ? Math.min(1, Math.max(0, x)) : null,
         y: placed ? Math.max(0, y) : null,
         z: number(v.z, 0),

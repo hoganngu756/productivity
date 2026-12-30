@@ -1,0 +1,140 @@
+import { useContext, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
+import { isImage, isPdf, prepareAttachment, stemOf, type Attachment } from '../../../lib/attachments';
+import { download } from '../../../lib/download';
+import { ImagesContext } from '../../../lib/images';
+import type { Todo } from '../logic/todo';
+import { FilesWindow, ImageWindow } from '../components/Attachments';
+import type { TodosState } from './useTodos';
+
+/** Addresses of files opened in another tab. They stay, so that the tab can be reloaded. */
+const opened = new Map<string, string>();
+
+interface Options {
+  data: Pick<TodosState, 'latest' | 'actions'>;
+  /** Says something, with a way to undo it. An empty text takes it away. */
+  say: (text: string, undo?: () => void) => void;
+  /** For a new task: the fields it gets for being dropped here. */
+  fieldsAt: (e: DragEvent) => Partial<Pick<Todo, 'x' | 'y' | 'color' | 'due'>>;
+  /** Called with the task that one was removed from. */
+  onRemoved: (id: string) => void;
+}
+
+/** Adds files to tasks, from the disk, a drop or the clipboard, and opens and removes them. */
+export function useAttachments({ data, say, fieldsAt, onRemoved }: Options) {
+  const { actions, latest } = data;
+  const store = useContext(ImagesContext);
+  /** The task under files being dragged. Empty where they would make a new one. */
+  const [over, setOver] = useState<string | null>(null);
+  const [listing, setListing] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<Attachment | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const pickFor = useRef('');
+
+  const add = async (files: readonly File[], to: string | Partial<Todo>) => {
+    if (files.length === 0) return;
+    say(files.length === 1 ? `Adding “${files[0].name}”…` : `Adding ${files.length} files…`);
+    const problems: string[] = [];
+    for (const [i, file] of files.entries()) {
+      const added = await prepareAttachment(file, store);
+      if ('error' in added) problems.push(added.error);
+      else if (typeof to === 'string') actions.attach(to, [added]);
+      // Those after the first find their own place.
+      else actions.add({ ...to, ...(i > 0 && { x: null, y: null }), title: stemOf(added.name), files: [added] });
+    }
+    say(problems.join(' '));
+  };
+
+  const get = async (file: Attachment, then: (blob: Blob) => void) => {
+    const blob = await store.get(file.id);
+    if (blob) then(blob);
+    else say(`“${file.name}” isn’t in this browser. Importing a backup that has it brings it back.`);
+  };
+  const save = (file: Attachment) => get(file, (blob) => download(file.name, blob));
+  const open = (file: Attachment) => {
+    if (isImage(file)) return setViewing(file);
+    if (!isPdf(file)) return void save(file);
+    void get(file, (blob) => {
+      // Whatever it says it is itself: a web page from a tampered backup would run as part of this app.
+      const url = opened.get(file.id) ?? URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+      opened.set(file.id, url);
+      window.open(url, '_blank');
+    });
+  };
+  const remove = (todo: Todo, file: Attachment) => {
+    const at = todo.files.indexOf(file);
+    actions.detach(todo.id, file.id);
+    if (todo.files.length === 1) setListing(null);
+    say(`Removed “${file.name}”.`, () => actions.attach(todo.id, [file], at));
+    onRemoved(todo.id);
+  };
+  const pick = (id: string) => {
+    pickFor.current = id;
+    picker.current!.click();
+  };
+
+  const rowAt = (target: EventTarget) => (target as Element).closest<HTMLElement>('[data-id]')?.dataset.id;
+  const task = (id: string | undefined) => latest().find((t) => t.id === id);
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer.types?.includes('Files');
+  const listed = task(listing ?? undefined);
+  return {
+    over,
+    pick,
+    open,
+    remove,
+    list: (id: string) => setListing(id),
+    /** For what the tasks are in. Without them, the browser would leave the app to open a file dropped there. */
+    dropProps: {
+      onDragOver: (e: DragEvent) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        setOver(task(rowAt(e.target))?.id ?? '');
+      },
+      onDragLeave: (e: DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+      },
+      onDrop: (e: DragEvent) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        setOver(null);
+        const files = [...e.dataTransfer.files];
+        if (files.length > 0) void add(files, task(rowAt(e.target))?.id ?? fieldsAt(e));
+      },
+      onPaste: (e: ClipboardEvent) => {
+        const files = [...e.clipboardData.files];
+        const to = task(rowAt(e.target));
+        // From a spreadsheet, text comes with a picture of it.
+        if (!to || files.length === 0 || e.clipboardData.getData('text/plain')) return;
+        e.preventDefault();
+        void add(files, to.id);
+      },
+    },
+    windows: (
+      <>
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          hidden
+          aria-label="Files to attach"
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            // So picking the same file again still counts as a change.
+            e.target.value = '';
+            void add(files, pickFor.current);
+          }}
+        />
+        {listed && (
+          <FilesWindow
+            todo={listed}
+            onOpen={open}
+            onRemove={(file) => remove(listed, file)}
+            onAttach={() => pick(listed.id)}
+            onClose={() => setListing(null)}
+          />
+        )}
+        {viewing && <ImageWindow file={viewing} onDownload={() => void save(viewing)} onClose={() => setViewing(null)} />}
+      </>
+    ),
+  };
+}

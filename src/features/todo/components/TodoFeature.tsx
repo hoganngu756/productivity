@@ -12,12 +12,13 @@ import { useNotice } from '../../../lib/useNotice';
 import { useNow } from '../../../lib/useNow';
 import { useScreens } from '../../../lib/useScreens';
 import { EventRow, EventWindow, eventName, upcoming, useOpenEvent, type CalendarEvent, type EventFields, type EventsState } from '../../events';
+import { useAttachments } from '../hooks/useAttachments';
 import { useFound } from '../hooks/useFound';
 import { useHeld } from '../hooks/useHeld';
 import { DELETED_HREF, useOnDeleted } from '../hooks/useOnDeleted';
 import type { NotePlace, TodosState } from '../hooks/useTodos';
 import { firstOn, repeatLabel, type Repeat } from '../logic/repeat';
-import { byDate, dayName, doneTodos, dueLabel, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
+import { byDate, dayName, doneTodos, dueLabel, isBlank, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
 import { Board, type BoardHandle } from './Board';
 import { Calendar } from './Calendar';
 import { RepeatDialog } from './RepeatDialog';
@@ -105,16 +106,16 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
     text.closest('li')!.scrollIntoView?.({ block: 'nearest' });
   });
 
-  /** After something else about a task without text, that's what is left to do. */
+  /** After something else about an empty task, writing is what is left to do. */
   const writeOn = (todo: Todo) => {
-    if (!todo.title.trim()) writeIn.current = todo.id;
+    if (isBlank(todo)) writeIn.current = todo.id;
   };
   const emptyRow = (el: EventTarget) => {
     const row = (el as Element).closest<HTMLElement>('[data-id]');
     const todo = row && data.latest().find((t) => t.id === row.dataset.id);
-    return todo && !todo.title.trim() ? { row, todo } : null;
+    return todo && isBlank(todo) ? { row, todo } : null;
   };
-  /** A task left without text goes, but not while you use its menu, choose how often it repeats, or go to another window. */
+  /** A task left empty goes, but not while you use its menu, choose how often it repeats, or go to another window. */
   const onBlur = (e: FocusEvent) => {
     const empty = emptyRow(e.target);
     const to = e.relatedTarget as Element | null;
@@ -176,7 +177,7 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
   });
   const setRepeat = (todo: Todo, repeat: Repeat | null) => {
     setRepeating(null);
-    if (todo.title.trim()) focusMenu.current = todo.id;
+    if (!isBlank(todo)) focusMenu.current = todo.id;
     else writeOn(todo);
     if (!repeat && !todo.repeat) return;
     actions.update(todo.id, { repeat, ...(repeat && { due: firstOn(repeat, todo.due ?? today) }) });
@@ -185,6 +186,17 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
       actions.update(todo.id, { repeat: todo.repeat, due: todo.due }),
     );
   };
+
+  const attachments = useAttachments({
+    data,
+    say: (text, undo) => setNotice(text, screen, undo),
+    fieldsAt: (e) => ({
+      color,
+      ...(view === 'board' && root.current!.querySelector('.board')!.contains(e.target as Node) && board.current!.under(e)),
+      ...(view === 'calendar' && { due: (e.target as Element).closest<HTMLElement>('[data-day]')?.dataset.day ?? null }),
+    }),
+    onRemoved: (id) => (focusMenu.current = id),
+  });
 
   /** The event you're changing, or the day you're adding one on. */
   const [editing, setEditing] = useState<{ event: CalendarEvent | null; day: string } | null>(null);
@@ -265,10 +277,15 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
     },
     onRepeat: () => setRepeating(todo.id),
     onDelete: () => remove([todo], `“${todoName(todo)}”`),
+    filesOver: attachments.over === todo.id,
+    onAttach: () => attachments.pick(todo.id),
+    onOpenFile: attachments.open,
+    onRemoveFile: (file) => attachments.remove(todo, file),
+    onShowFiles: () => attachments.list(todo.id),
   });
 
   return (
-    <div ref={root} className="page todos" data-view={onDeleted ? 'deleted' : view} onBlur={onBlur} onMouseDown={onMouseDown}>
+    <div ref={root} className="page todos" data-view={onDeleted ? 'deleted' : view} onBlur={onBlur} onMouseDown={onMouseDown} data-files-over={attachments.over === '' || undefined} {...(!onDeleted && attachments.dropProps)}>
       {(saveFailed || events.saveFailed) && (
         <SaveAlert
           onExport={exportBackup}
@@ -337,6 +354,7 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
       )}
 
       <Notice notice={notice} onClose={() => setNotice('')} />
+      {attachments.windows}
       {asked && (
         <RepeatDialog
           todo={asked}
@@ -453,7 +471,8 @@ export function TodoFeature({ data, events, view: stored }: { data: TodosState; 
           onErase={(todo) => {
             const i = listed.indexOf(todo);
             writeIn.current = (listed[i - 1] ?? listed[i + 1])?.id ?? null;
-            actions.remove([todo.id]);
+            if (isBlank(todo)) actions.remove([todo.id]);
+            else remove([todo], `“${todoName(todo)}”`);
           }}
           onMove={actions.move}
         />

@@ -13,6 +13,8 @@ const MIN_HEIGHT = 480;
 export interface BoardHandle {
   /** Room for a new note. */
   free(): Pick<Todo, 'x' | 'y'>;
+  /** The place for a new note with its middle under the mouse. */
+  under(at: { clientX: number; clientY: number }): Pick<Todo, 'x' | 'y'>;
   /** Every note in its place in neat rows. */
   tidied(): NotePlace[];
 }
@@ -115,6 +117,7 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
       onArrange(width);
       return tidy(shown(), width).map((note) => ({ id: note.id, ...share(note) }));
     },
+    under: (at) => spotAt(at, NOTE.width / 2, NOTE.height / 2),
   };
   /** Before something is put in a place by hand. */
   const settle = () => {
@@ -122,6 +125,13 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
     else onArrange(width);
   };
 
+  /** On the board: the place `dx` and `dy` pixels to the left of the mouse and above it. */
+  const spotAt = ({ clientX, clientY }: { clientX: number; clientY: number }, dx: number, dy: number) => {
+    if (narrow) return { x: null, y: null };
+    const box = root.current!.getBoundingClientRect();
+    settle();
+    return share({ left: Math.min(reach, Math.max(0, clientX - box.left - dx)), top: Math.max(0, clientY - box.top - dy) });
+  };
   const height = Math.max(MIN_HEIGHT, bottom);
   const noteProps = (item: NotePlace): NoteProps => ({
     size: narrow ? null : { width, height: Math.max(height, root.current?.clientHeight ?? 0) },
@@ -140,12 +150,8 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
       style={narrow ? undefined : { minHeight: height }}
       onDoubleClick={(e) => {
         if (e.target !== e.currentTarget) return;
-        if (narrow) return onAdd({ x: null, y: null });
-        const box = e.currentTarget.getBoundingClientRect();
         // With the mouse where the text starts.
-        const left = Math.min(reach, Math.max(0, e.clientX - box.left - 24));
-        settle();
-        onAdd(share({ left, top: Math.max(0, e.clientY - box.top - 24) }));
+        onAdd(spotAt(e, 24, 24));
       }}
     >
       {todos.map((todo) => (

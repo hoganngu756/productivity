@@ -1,4 +1,5 @@
 import { useNoteDrag, type NoteProps } from '../hooks/useNoteDrag';
+import { NoteFiles, Pin } from './Attachments';
 import { TaskCheck, TaskDue, TaskMenu, TaskRepeat, TaskText, taskState, type TaskProps } from './TaskParts';
 
 /** The place in the text under the mouse, or its end where there is none. */
@@ -20,8 +21,9 @@ export function StickyNote({ size, home, onMove, onRaise, ...task }: TaskProps &
     size,
     home,
     onMove,
-    onClick: (e) => {
+    onClick: (e, pressed) => {
       onRaise();
+      if (pressed.closest('.note-cover__open')) return task.onOpenFile(task.todo.files.find((file) => file.picture)!);
       const text = e.currentTarget.querySelector('textarea')!;
       const at = clickedAt(text, e.clientX, e.clientY);
       text.focus({ preventScroll: true });
@@ -31,6 +33,8 @@ export function StickyNote({ size, home, onMove, onRaise, ...task }: TaskProps &
   const { className, ...state } = taskState(task);
   return (
     <li {...state} {...drag} className={`note-card ${className}`}>
+      {task.todo.files.length > 0 && <Pin />}
+      <NoteFiles {...task} />
       <TaskText {...task} />
       <div className="note-card__foot">
         <TaskCheck {...task} />

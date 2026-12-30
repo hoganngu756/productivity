@@ -25,13 +25,13 @@ export interface NoteProps {
 interface Options extends Omit<NoteProps, 'onRaise'> {
   id: string;
   z: number;
-  /** Pressed and let go in the same place. */
-  onClick: (e: PointerEvent<HTMLElement>) => void;
+  /** Pressed and let go in the same place, on `pressed`. */
+  onClick: (e: PointerEvent<HTMLElement>, pressed: Element) => void;
 }
 
 /** What a note on the board needs to be dragged anywhere, or moved with the arrow keys from something in it. */
 export function useNoteDrag({ id, z, size, home, onMove, onClick }: Options) {
-  const start = useRef<{ x: number; y: number } | null>(null);
+  const start = useRef<{ x: number; y: number; pressed: Element } | null>(null);
   const [drag, setDrag] = useState<Spot | null>(null);
 
   const reach = size ? Math.max(1, size.width - NOTE.width) : 1;
@@ -55,8 +55,10 @@ export function useNoteDrag({ id, z, size, home, onMove, onClick }: Options) {
     const target = e.target as HTMLElement;
     // A text you're writing in takes the mouse for itself.
     // With Control, a Mac opens a menu.
-    if (e.button !== 0 || e.ctrlKey || target.closest('a, button, input, textarea, .menu')) return;
-    start.current = onBoard(e);
+    const control = target.closest('a, button, input, textarea, .menu');
+    // The picture on a note takes up most of it, so it's also there to drag it by.
+    if (e.button !== 0 || e.ctrlKey || (control && !control.matches('.note-cover__open'))) return;
+    start.current = { ...onBoard(e), pressed: target };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
@@ -71,8 +73,9 @@ export function useNoteDrag({ id, z, size, home, onMove, onClick }: Options) {
   const onPointerUp = (e: PointerEvent<HTMLElement>) => {
     if (!start.current) return;
     if (drag) return drop();
+    const { pressed } = start.current;
     start.current = null;
-    onClick(e);
+    onClick(e, pressed);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const arrow = ARROWS[e.key];

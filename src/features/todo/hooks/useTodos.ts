@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo } from 'react';
+import type { Attachment } from '../../../lib/attachments';
 import type { ListStore } from '../../../lib/listStore';
 import { withEdit } from '../../../lib/sync';
 import { dropExpired, isLive, mergeLive } from '../../../lib/trash';
 import { useSyncedList } from '../../../lib/useSyncedList';
-import { createTodo, finishTodo, insertAfter, moveTodo, reopenTodo, type Todo } from '../logic/todo';
+import { createTodo, finishTodo, insertAfter, isBlank, moveTodo, reopenTodo, type Todo } from '../logic/todo';
 
 export interface TodoData {
   initial: Todo[];
@@ -21,7 +22,7 @@ export function useTodos({ initial, store }: TodoData) {
     const edit = (ids: readonly string[], patch: Partial<Todo>) =>
       change((todos) => todos.map((t) => (ids.includes(t.id) ? withEdit(t, patch) : t)));
     return {
-      add(fields: Partial<Pick<Todo, 'title' | 'due' | 'color' | 'x' | 'y'>>): Todo {
+      add(fields: Partial<Pick<Todo, 'title' | 'due' | 'color' | 'x' | 'y' | 'files'>>): Todo {
         const todo = createTodo(fields, latestAll());
         change((todos) => [...todos, todo]);
         return todo;
@@ -32,6 +33,11 @@ export function useTodos({ initial, store }: TodoData) {
         return added;
       },
       update: (id: string, patch: TodoPatch) => edit([id], patch),
+      /** At the end, unless given a place. */
+      attach: (id: string, files: readonly Attachment[], at = Infinity) =>
+        change((todos) => todos.map((t) => (t.id === id ? withEdit(t, { files: [...t.files.slice(0, at), ...files, ...t.files.slice(at)] }) : t))),
+      detach: (id: string, fileId: string) =>
+        change((todos) => todos.map((t) => (t.id === id ? withEdit(t, { files: t.files.filter((f) => f.id !== fileId) }) : t))),
       finish(id: string, today: string): Todo | undefined {
         const all = finishTodo(latestAll(), id, today);
         change(() => all);
@@ -64,8 +70,8 @@ export function useTodos({ initial, store }: TodoData) {
   /** Without what was deleted. */
   const latest = useCallback(() => latestAll().filter(isLive), [latestAll]);
   const todos = useMemo(() => items.filter(isLive), [items]);
-  /** Those that can still be restored. A task left without text also ends up deleted, but is nothing to restore. */
-  const deleted = useMemo(() => items.filter((t) => !isLive(t) && t.title.trim()), [items]);
+  /** Those that can still be restored. A task left without anything also ends up deleted, but is nothing to restore. */
+  const deleted = useMemo(() => items.filter((t) => !isLive(t) && !isBlank(t)), [items]);
   return useMemo(
     () => ({ todos, deleted, all: items, latest, actions, saveFailed, retrySave }),
     [todos, deleted, items, latest, actions, saveFailed, retrySave],

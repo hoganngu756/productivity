@@ -64,6 +64,10 @@
   --note-green: #d1eed1;
   --note-orange: #fddfc2;
   --note-purple: #e8ddfc;
+  /* The pin in a note with something attached: its top, its side, and where the light falls. */
+  --pin: #d8453b;
+  --pin-side: #ab2d25;
+  --pin-shine: #f3958d;
   --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Solution highlighting: at least 4.5:1 against --surface. */

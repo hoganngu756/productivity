@@ -76,15 +76,16 @@ async function bootstrap() {
   );
 
   // Only when both lists can really be read: unreadable ones would make every image look unused.
-  const [notes, problems, templates, planned] = await Promise.all([
+  const [notes, problems, templates, planned, tasks] = await Promise.all([
     notesRepository.notes.load(),
     leetcodeRepository.loadProblems(),
     // Not stored until one is changed; the starting ones have no images.
     notesRepository.templates.load(),
-    // Nor are events until there is one.
+    // Nor are events and tasks until there is one.
     events.load(),
+    todos.load(),
   ]);
-  if (notes && problems) await images.sweep(usedImages({ notes, problems, templates: templates ?? [], events: planned ?? [] }));
+  if (notes && problems) await images.sweep(usedImages({ notes, problems, templates: templates ?? [], events: planned ?? [], todos: tasks ?? [] }));
 }
 
 void bootstrap();

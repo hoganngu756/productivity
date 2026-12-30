@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
+import type { Attachment } from '../../../lib/attachments';
 import { Menu, type MenuItem } from '../../../components/Menu';
 import { useTabbed } from '../hooks/useTabbed';
 import type { TodoPatch } from '../hooks/useTodos';
@@ -19,13 +20,22 @@ export interface TaskProps {
   /** Asks how often it should repeat. */
   onRepeat: () => void;
   onDelete: () => void;
+  /** Files are being dragged over it. */
+  filesOver: boolean;
+  /** Asks for files. */
+  onAttach: () => void;
+  onOpenFile: (file: Attachment) => void;
+  onRemoveFile: (file: Attachment) => void;
+  /** All of them, in a window. */
+  onShowFiles: () => void;
 }
 
-export const taskState = ({ todo, found, leaving }: TaskProps) => ({
+export const taskState = ({ todo, found, leaving, filesOver }: TaskProps) => ({
   'data-id': todo.id,
   'data-color': todo.color,
   'data-done': todo.doneAt !== null || undefined,
   'data-leaving': leaving || undefined,
+  'data-files-over': filesOver || undefined,
   className: found ? 'found-block' : '',
 });
 
@@ -97,7 +107,7 @@ export function TaskText({ todo, onChange, onKeyDown }: TaskProps & { onKeyDown?
   );
 }
 
-export function TaskMenu({ todo, today, onChange, onRepeat, onDelete, moves = [], floating }: TaskProps & { moves?: MenuItem[]; floating?: boolean }) {
+export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onDelete, moves = [], floating }: TaskProps & { moves?: MenuItem[]; floating?: boolean }) {
   const name = todoName(todo);
   const { due } = todo;
   const date = useRef<HTMLInputElement>(null);
@@ -137,6 +147,7 @@ export function TaskMenu({ todo, today, onChange, onRepeat, onDelete, moves = []
           { label: 'Pick a date', onSelect: () => date.current?.showPicker?.() },
           ...(due ? [day('Remove date', null)] : []),
           ...(todo.doneAt === null ? [{ label: 'Repeat', onSelect: onRepeat }] : []),
+          { label: 'Attach file', onSelect: onAttach },
           ...moves,
           { label: 'Delete', danger: true, onSelect: onDelete },
         ]}

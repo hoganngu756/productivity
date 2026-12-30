@@ -3,9 +3,10 @@ import type { EventsState } from '../features/events';
 import type { ProblemsData } from '../features/leetcode';
 import type { NotesState } from '../features/notes';
 import { DEFAULT_SETTINGS, mergeSessions, type TimerHandle } from '../features/timer';
-import type { TodosState } from '../features/todo';
+import type { Todo, TodosState } from '../features/todo';
 import { backupFileName, mergeItems } from '../lib/backup';
 import { download } from '../lib/download';
+import { isImage } from '../lib/attachments';
 import type { ImageStore } from '../lib/images';
 import { readBackup, usedImages, writeBackup } from './backup';
 
@@ -14,6 +15,15 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 const counts = (entries: [n: number, one: string][]) => entries.filter(([n]) => n > 0).map(([n, one]) => count(n, one));
 const sentence = (parts: string[]) =>
   parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts.join('');
+
+/** For those that can't be looked at to see what they are. */
+const noun = (todos: readonly Todo[]) => (todos.some((t) => t.files.length > 0) ? 'file' : 'image');
+/** Images and other files, counted apart. */
+const countFiles = (blobs: Iterable<Blob>): [n: number, one: string][] => {
+  const all = [...blobs];
+  const images = all.filter(isImage).length;
+  return [[images, 'image'], [all.length - images, 'attached file']];
+};
 
 interface Sources {
   notes: Pick<NotesState, 'latest' | 'actions'>;
@@ -67,12 +77,12 @@ export function useBackups({ notes, leetcode, todos, events, timer, images, onEx
           [data.problems.length, 'problem'],
           [data.todos.length, 'task'],
           [data.events.length, 'event'],
-          [blobs.size, 'image'],
+          ...countFiles(blobs.values()),
           [data.sessions.length, 'timer session'],
         ]);
         return (
           `Exported to your downloads: ${contents.join(', ') || 'your settings'}.` +
-          (missing > 0 ? ` ${count(missing, 'image')} couldn’t be found.` : '')
+          (missing > 0 ? ` ${count(missing, noun(data.todos))} couldn’t be found.` : '')
         );
       },
 
@@ -94,7 +104,7 @@ export function useBackups({ notes, leetcode, todos, events, timer, images, onEx
         const newSettings = JSON.stringify(settings) !== JSON.stringify(mine.settings);
 
         const missing: [string, Blob][] = [];
-        for (const id of usedImages({ notes: allNotes.items, templates: templates.items, problems: problems.items, events: planned.items })) {
+        for (const id of usedImages({ notes: allNotes.items, templates: templates.items, problems: problems.items, events: planned.items, todos: tasks.items })) {
           const blob = backup.images.get(id);
           if (blob && !(await images.get(id))) missing.push([id, blob]);
         }
@@ -107,7 +117,7 @@ export function useBackups({ notes, leetcode, todos, events, timer, images, onEx
           [problems.added, 'problem'],
           [tasks.added, 'task'],
           [planned.added, 'event'],
-          [missing.length, 'image'],
+          ...countFiles(missing.map(([, blob]) => blob)),
           [sessions.added, 'timer session'],
         ]);
         const replaced = allNotes.updated + topics.updated + templates.updated + problems.updated + tasks.updated + planned.updated;
@@ -131,7 +141,7 @@ export function useBackups({ notes, leetcode, todos, events, timer, images, onEx
         timer.current!.restore(theirs.sessions, newSettings ? settings : null);
         const full =
           failed > 0
-            ? ` ${count(failed, 'image')} couldn’t be stored; free up some space, then import the file again.`
+            ? ` ${count(failed, noun(tasks.items))} couldn’t be stored; free up some space, then import the file again.`
             : '';
         return `Imported: ${summary}.${skipped}${full}`;
       },

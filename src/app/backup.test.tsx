@@ -71,7 +71,7 @@ const FULL = {
 async function exported() {
   fireEvent.click(screen.getByRole('button', { name: 'Export backup' }));
   await waitFor(() => expect(download).toHaveBeenCalled());
-  return vi.mocked(download).mock.lastCall![1];
+  return vi.mocked(download).mock.lastCall![1] as string;
 }
 const pickFile = (text: string) =>
   fireEvent.change(screen.getByLabelText('Backup file'), { target: { files: [new File([text], 'b.json')] } });
@@ -247,7 +247,7 @@ it('reminds you to export where the browser can’t save to a folder', async () 
 });
 
 it('backs up tasks, without the deleted ones, and brings them back', async () => {
-  const task = { id: 't', title: 'Email Sam', due: '2026-12-31', repeat: null, nextId: null, doneAt: null, position: 0, color: 'pink', x: 0.5, y: 40, z: 1, deletedAt: null, createdAt: 1, updatedAt: 5 };
+  const task = { id: 't', title: 'Email Sam', due: '2026-12-31', repeat: null, nextId: null, doneAt: null, position: 0, color: 'pink', files: [], x: 0.5, y: 40, z: 1, deletedAt: null, createdAt: 1, updatedAt: 5 };
   await start({ 'todo.todos': [task, { ...task, id: 'gone', deletedAt: Date.now() }] });
   const file = await exported();
   expect(JSON.parse(file).todos).toEqual([task]);
@@ -259,11 +259,38 @@ it('backs up tasks, without the deleted ones, and brings them back', async () =>
   expect((await load()).todos).toEqual([task]);
 });
 
+it('backs up attached files of any kind, and brings them back', async () => {
+  const pdf = { id: 'f', name: 'a.pdf', type: 'application/pdf', size: 4, picture: { id: 'pic', width: 3, height: 4 } };
+  const { images: before } = await start({ 'todo.todos': [{ id: 't', title: 'Prep', files: [pdf], updatedAt: 5 }] }, { pic: 'one' });
+  await before.put('f', new Blob(['%PDF'], { type: 'application/pdf' }));
+  const file = await exported();
+  await says(/1 task, 1 image, 1 attached file/);
+  expect(JSON.parse(file)).toMatchObject({ images: [{ id: 'pic' }], files: [{ id: 'f', type: 'application/pdf' }] });
+  cleanup();
+  const { images, load } = await start();
+  pickFile(file);
+  await says(/^Imported: 1 task, 1 image and 1 attached file added\.$/);
+  expect((await load()).todos?.[0].files).toEqual([pdf]);
+  expect(await (await images.get('f'))?.text()).toBe('%PDF');
+  expect(await images.get('pic')).toBeTruthy();
+});
+
+it('takes no pages or scripts from a backup as such', async () => {
+  const page = { id: 'f', name: 'a.pdf', type: 'application/pdf', size: 1, picture: null };
+  const { images } = await start();
+  pickFile(JSON.stringify({
+    kind: 'productivity.backup', version: 7, topics: [], notes: [], problems: [], images: [],
+    todos: [{ id: 't', title: 'Prep', files: [page], updatedAt: 5 }], files: [{ id: 'f', type: 'text/html', data: btoa('<script>') }],
+  }));
+  await says(/^Imported/);
+  expect((await images.get('f'))?.type).toBe('application/octet-stream');
+});
+
 it('backs up events and the images in their notes, and still reads files from before there were any', async () => {
   const event = { id: 'e', title: 'Interview', day: '2099-01-13', start: '14:00', end: '15:00', place: 'Acme', notes: 'Hi', notesDoc: doc('pic'), deletedAt: null, createdAt: 1, updatedAt: 5 };
   await start({ 'calendar.events': [event, { ...event, id: 'gone', deletedAt: Date.now() }] }, { pic: 'one' });
   const file = await exported();
-  expect(JSON.parse(file)).toMatchObject({ version: 6, events: [event] });
+  expect(JSON.parse(file)).toMatchObject({ version: 7, events: [event] });
   cleanup();
   const { images, load } = await start();
   pickFile(file);

@@ -6,23 +6,23 @@ import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
-/** Serves the fonts for diagrams from here. Without them, Excalidraw asks another website for its own. */
-function excalidrawFonts(): Plugin {
-  const dist = join(import.meta.dirname, 'node_modules/@excalidraw/excalidraw/dist/prod');
-  const fonts = globSync('fonts/**/*.woff2', { cwd: dist }).map((file) => file.replaceAll('\\', '/'));
+/** Serves the files of a package that match `glob` at `base`. */
+function packageFiles(base: string, folder: string, glob: string, type: string): Plugin {
+  const dist = join(import.meta.dirname, 'node_modules', folder);
+  const files = globSync(glob, { cwd: dist }).map((file) => file.replaceAll('\\', '/'));
   return {
-    name: 'excalidraw-fonts',
+    name: `package-files:${base}`,
     configureServer(server) {
-      server.middlewares.use('/excalidraw', (req, res, next) => {
-        const file = fonts.find((name) => `/${name}` === req.url?.split('?')[0]);
+      server.middlewares.use(`/${base}`, (req, res, next) => {
+        const file = files.find((name) => `/${name}` === req.url?.split('?')[0]);
         if (!file) return next();
-        res.setHeader('Content-Type', 'font/woff2');
+        res.setHeader('Content-Type', type);
         createReadStream(join(dist, file)).pipe(res);
       });
     },
     generateBundle() {
-      for (const file of fonts) {
-        this.emitFile({ type: 'asset', fileName: `excalidraw/${file}`, source: readFileSync(join(dist, file)) });
+      for (const file of files) {
+        this.emitFile({ type: 'asset', fileName: `${base}/${file}`, source: readFileSync(join(dist, file)) });
       }
     },
   };
@@ -52,9 +52,16 @@ function offlineCopy(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), excalidrawFonts(), offlineCopy()],
-  // Found only when a diagram is first opened, and preparing it then would reload the page.
-  optimizeDeps: { include: ['@excalidraw/excalidraw'] },
+  plugins: [
+    react(),
+    // The fonts for diagrams. Without them, Excalidraw asks another website for its own.
+    packageFiles('excalidraw', '@excalidraw/excalidraw/dist/prod', 'fonts/**/*.woff2', 'font/woff2'),
+    // For previews of scanned PDFs, whose images are of kinds that browsers can't read.
+    packageFiles('pdf', 'pdfjs-dist/wasm', '{jbig2,openjpeg,qcms_bg}.wasm', 'application/wasm'),
+    offlineCopy(),
+  ],
+  // Found only when a diagram or PDF is first opened, and preparing them then would reload the page.
+  optimizeDeps: { include: ['@excalidraw/excalidraw', 'pdfjs-dist'] },
   // Browsers keep saved data per address, port included. On another port the app would look empty, so fail
   // instead of moving to a free one. The built app, which is the one to install, has its own: trying things out in
   // development can't touch the real notes, and other projects, which often use 5173, can't get in its way.

@@ -6,12 +6,16 @@ const MAX_SIDE = 2560;
 const SMALL_FILE = 1_500_000;
 const MAX_FILE = 20_000_000;
 
-type PreparedImage = { blob: Blob; width: number; height: number } | { error: string };
+export interface PreparedImage {
+  blob: Blob;
+  width: number;
+  height: number;
+}
 
 const UNREADABLE = { error: 'can’t be read as an image. Try a PNG or JPEG' };
 
 /** Checks that the browser can show a file, and shrinks big ones so that storage and backups stay small. */
-export async function prepareImage(file: File): Promise<PreparedImage> {
+export async function prepareImage(file: File): Promise<PreparedImage | { error: string }> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
