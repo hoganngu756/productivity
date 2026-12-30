@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { addDays, createTodo, doneTodos, dueLabel, freeSpot, insertAfter, monthDays, moveTodo, openTodos, sanitizeTodos, squeezed, stepMonth, tidy, todoEntries } from './todo';
+import { describe, expect, it } from 'vitest';
+import { addDays, createTodo, doneTodos, dueLabel, freeSpot, insertAfter, monthDays, moveTodo, noteWidth, openTodos, sanitizeTodos, squeezed, stepMonth, tidy, todoEntries } from './todo';
 
 const TODAY = '2026-12-31';
 const at = (id: string, position: number, more = {}) => ({ ...createTodo({}, []), id, position, ...more });
@@ -87,7 +87,7 @@ it('says the year only of days that are far off', () => {
 
 it('keeps what it can of damaged data, and tasks from before the board', () => {
   expect(sanitizeTodos([null, { title: 'no id' }, { id: 'x', title: 4, due: 'soon', doneAt: 'yes', color: 'beige', x: 7, y: -3 }])).toEqual([
-    { id: 'x', title: '', marks: [], due: null, repeat: null, nextId: null, doneAt: null, position: 0, color: 'yellow', files: [], asNote: false, x: 1, y: 0, z: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },
+    { id: 'x', title: '', marks: [], due: null, repeat: null, nextId: null, doneAt: null, position: 0, color: 'yellow', files: [], asNote: false, width: null, x: 2, y: 0, z: 0, deletedAt: null, createdAt: 0, updatedAt: 0 },
   ]);
   expect(sanitizeTodos([{ id: 'old', title: 'Old' }])[0]).toMatchObject({ x: null, y: null });
   expect(sanitizeTodos([{ id: 'x', due: '2026-02-31' }])[0].due).toBeNull();
@@ -122,4 +122,46 @@ it('fills the weeks of a month, from Monday', () => {
 
 it('steps from month to month, past the end of the year', () => {
   expect([stepMonth('2026-12', 1), stepMonth('2027-01', -1), stepMonth('2026-05', 1)]).toEqual(['2027-01', '2026-12', '2026-06']);
+});
+
+describe('a note that was resized', () => {
+  const picture = { id: 'p', width: 400, height: 300 };
+  const file = { id: 'f', name: 'shot.png', type: 'image/png', size: 1, picture };
+  const image = (width: number | null, more = {}) => createTodo({ title: 'shot', files: [file], width, ...more }, []);
+
+  it('is as wide as you made it, within limits and the board', () => {
+    expect(noteWidth(image(null), 1000)).toBe(190);
+    expect(noteWidth(image(400), 1000)).toBe(400);
+    expect(noteWidth(image(5000), 1000)).toBe(640);
+    expect(noteWidth(image(400), 300)).toBe(300);
+    expect(noteWidth(image(120), 1000)).toBe(120);
+    // Room for its date and buttons.
+    expect(noteWidth(image(120, { asNote: true }), 1000)).toBe(190);
+    // Nothing to see larger.
+    expect(noteWidth({ ...image(400), files: [{ ...file, picture: null }] }, 1000)).toBe(190);
+  });
+
+  it('keeps a width from storage, unless it is no width', () => {
+    expect(sanitizeTodos([{ id: 'a', width: 300 }])[0].width).toBe(300);
+    expect(sanitizeTodos([{ id: 'a', width: -3 }])[0].width).toBeNull();
+    expect(sanitizeTodos([{ id: 'a', width: 'wide' }])[0].width).toBeNull();
+  });
+
+  it('gets the room it needs in rows', () => {
+    const at = (left: number, width?: number) => ({ left, top: 24, height: 170, width });
+    // Three fit in a row of this width, or a wide one and one more.
+    const rows = tidy([at(0, 400), at(300), at(500), at(600, 400)], 700);
+    expect(rows.map(({ left, top }) => [left, top])).toEqual([[24, 24], [452, 24], [24, 218], [238, 218]]);
+  });
+
+  it('is kept clear of by new notes, also with its right side', () => {
+    expect(freeSpot([{ left: 24, top: 24, height: 170, width: 400 }], 900)).toEqual({ left: 452, top: 24 });
+    // A wide one doesn't go where it would stick out.
+    expect(freeSpot([{ left: 24, top: 24, height: 170 }], 500, 170, 400).top).toBeGreaterThan(190);
+  });
+
+  it('counts as covering what is under its right side', () => {
+    const wide = { left: 0, top: 0, height: 170, width: 400 };
+    expect(squeezed([wide, { left: 420, top: 0, height: 170 }], [wide, { left: 300, top: 0, height: 170 }])).toBe(true);
+  });
 });

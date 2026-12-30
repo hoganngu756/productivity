@@ -229,3 +229,63 @@ it('says what couldn’t be added, and adds nothing for it', async () => {
   await screen.findByText('“big.docx” is larger than 20 MB.');
   expect(await saved()).toHaveLength(0);
 });
+
+const IMAGE = { id: 'f', name: 'shot.png', type: 'image/png', size: 1, picture: { id: 'f', width: 400, height: 300 } };
+const handle = (name = 'shot.png') => screen.getByRole('slider', { name: `Size of ${name}` });
+const point = (type: string, x: number, buttons = 1) =>
+  fireEvent(handle(), new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 0, button: 0, buttons }));
+
+it('resizes an image on the board by its corner, without moving or opening it', async () => {
+  const { saved } = await start([{ id: 'a', title: 'shot', files: [IMAGE] }]);
+  const card = handle().closest('li')!;
+  const { left } = card.style;
+  expect(card.style.width).toBe('190px');
+  point('pointerdown', 100);
+  point('pointermove', 210);
+  expect(card.style.width).toBe('300px');
+  expect((await saved())[0].width).toBeNull();
+  point('pointerup', 210, 0);
+  expect((await saved())[0]).toMatchObject({ width: 300, x: 0.1, y: 10 });
+  expect(card.style.left).toBe(left);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('goes back to the usual size with a double click, and to how it was when the drag is cut short', async () => {
+  const { saved } = await start([{ id: 'a', title: 'shot', files: [IMAGE], width: 300 }]);
+  point('pointerdown', 100);
+  point('pointermove', 210);
+  point('pointercancel', 210, 0);
+  expect(handle().closest('li')!.style.width).toBe('300px');
+  expect((await saved())[0].width).toBe(300);
+  fireEvent.doubleClick(handle());
+  expect((await saved())[0].width).toBeNull();
+});
+
+it('resizes with the arrow keys, and does not move the note', async () => {
+  const { saved } = await start([{ id: 'a', title: 'shot', files: [IMAGE] }]);
+  fireEvent.keyDown(handle(), { key: 'ArrowRight' });
+  expect((await saved())[0]).toMatchObject({ width: 214, x: 0.1, y: 10 });
+  expect(handle().getAttribute('aria-valuenow')).toBe('214');
+  fireEvent.keyDown(handle(), { key: 'End' });
+  expect((await saved())[0].width).toBe(640);
+  fireEvent.keyDown(handle(), { key: 'Home' });
+  expect((await saved())[0].width).toBe(100);
+});
+
+it('makes the whole note wider when the image is on a note', async () => {
+  const { saved } = await start([{ id: 'a', title: 'Look at this', files: [IMAGE] }]);
+  fireEvent.keyDown(handle(), { key: 'ArrowRight' });
+  expect(row('Look at this').style.width).toBe('214px');
+  expect((await saved())[0].width).toBe(214);
+});
+
+it('stays on the board when an image at its right edge grows', async () => {
+  await start([{ id: 'a', title: 'shot', files: [IMAGE], x: 1, width: 400 }]);
+  expect(handle().closest('li')!.style.left).toBe('600px');
+});
+
+it('has nothing to resize on a file without a picture', async () => {
+  await start([{ id: 'a', title: 'cover', files: [{ ...IMAGE, name: 'cover.docx', picture: null }] }]);
+  await pinned('cover.docx');
+  expect(screen.queryByRole('slider')).toBeNull();
+});

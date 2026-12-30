@@ -33,7 +33,9 @@ export interface Todo extends Deletable {
   files: Attachment[];
   /** On the board, a note even when it is no more than a file: see `isPinnedFile`. */
   asNote: boolean;
-  /** From 0, at the left of the board, to 1, at the right, so that it's in view in any window. Null until it has a place. */
+  /** How wide you made it on the board, in pixels, for one that shows a picture. Null means the usual size. */
+  width: number | null;
+  /** From 0, at the left of the board, to 1, where a note of the usual size is at the right, so that it's in view in any window. Null until it has a place. */
   x: number | null;
   /** Pixels from the top of the board. */
   y: number | null;
@@ -60,6 +62,7 @@ export function createTodo(fields: Partial<Todo>, todos: readonly Todo[], now = 
     color: 'yellow',
     files: [],
     asNote: false,
+    width: null,
     x: null,
     y: null,
     z: top(todos.map((t) => t.z)) + 1,
@@ -136,29 +139,46 @@ export interface Spot {
   left: number;
   top: number;
 }
-type Placed = Spot & { height: number };
+/** Of the usual width, unless it has another. */
+type Placed = Spot & { height: number; width?: number };
 
+/** A pinned picture can be small; a note needs room for its date and buttons. */
+export function widthLimits(todo: Todo, board: number) {
+  return { min: isPinnedFile(todo) ? 100 : NOTE.width, max: Math.max(NOTE.width, Math.min(640, board)) };
+}
+export const hasPicture = ({ files }: Todo) => files.some((file) => file.picture);
+/** On a board of this width. */
+export function noteWidth(todo: Todo, board: number): number {
+  if (todo.width === null || !hasPicture(todo)) return NOTE.width;
+  const { min, max } = widthLimits(todo, board);
+  return Math.min(max, Math.max(min, todo.width));
+}
+
+const widthOf = ({ width = NOTE.width }: Placed) => width;
 const columns = (width: number) => Math.max(1, Math.floor((width - GAP) / (NOTE.width + GAP)));
 const columnLeft = (i: number) => GAP + i * (NOTE.width + GAP);
 
 /** Whether notes cover each other clearly more in `now` than they did in `before`. Both hold the same notes, in the same order. */
 export function squeezed(before: readonly Placed[], now: readonly Placed[]): boolean {
   const overlap = (a: Placed, b: Placed) =>
-    a.top < b.top + b.height && b.top < a.top + a.height ? Math.max(0, NOTE.width - Math.abs(a.left - b.left)) : 0;
+    a.top < b.top + b.height && b.top < a.top + a.height
+      ? Math.max(0, Math.min(a.left + widthOf(a), b.left + widthOf(b)) - Math.max(a.left, b.left))
+      : 0;
   return now.some((a, i) => now.slice(0, i).some((b, j) => overlap(a, b) - overlap(before[i], before[j]) > 16));
 }
 
 /** The highest place on a board of this width where a note has some space around it. */
-export function freeSpot(taken: readonly Placed[], width: number, height = NOTE.height): Spot {
+export function freeSpot(taken: readonly Placed[], width: number, height = NOTE.height, own = NOTE.width): Spot {
   const free = ({ left, top }: Spot) =>
     !taken.some(
       (t) =>
-        Math.abs(t.left - left) < NOTE.width + SPACE && t.top < top + height + SPACE && top < t.top + t.height + SPACE,
+        t.left < left + own + SPACE && left < t.left + widthOf(t) + SPACE && t.top < top + height + SPACE && top < t.top + t.height + SPACE,
     );
   const tops = [GAP, ...taken.map((t) => t.top + t.height + GAP)].sort((a, b) => a - b);
   for (const top of tops) {
     for (let i = 0; i < columns(width); i++) {
       const spot = { left: columnLeft(i), top };
+      if (i > 0 && spot.left + own + GAP > width) break;
       if (free(spot)) return spot;
     }
   }
@@ -173,10 +193,19 @@ export function tidy<T extends Placed>(notes: readonly T[], width: number): T[] 
   const order = [...notes].sort((a, b) => row(a) - row(b) || a.left - b.left);
   const perRow = columns(width);
   let y = GAP;
-  return order.map((note, i) => {
-    const start = i - (i % perRow);
-    if (i > 0 && i === start) y += Math.max(...order.slice(i - perRow, i).map((n) => n.height)) + GAP;
-    return { ...note, left: columnLeft(i % perRow), top: y };
+  let column = 0;
+  let highest = 0;
+  return order.map((note) => {
+    // A wide one takes up several columns.
+    const span = Math.min(perRow, Math.ceil((widthOf(note) + GAP) / (NOTE.width + GAP)));
+    if (column + span > perRow) {
+      y += highest + GAP;
+      column = highest = 0;
+    }
+    const left = columnLeft(column);
+    column += span;
+    highest = Math.max(highest, note.height);
+    return { ...note, left, top: y };
   });
 }
 
@@ -236,7 +265,9 @@ export const sanitizeTodos = (raw: unknown): Todo[] =>
         color: COLORS.find((c) => c === v.color) ?? 'yellow',
         files: sanitizeAttachments(v.files),
         asNote: v.asNote === true,
-        x: placed ? Math.min(1, Math.max(0, x)) : null,
+        width: typeof v.width === 'number' && v.width > 0 && Number.isFinite(v.width) ? v.width : null,
+        // Beyond 1 for one that is narrower than usual.
+        x: placed ? Math.min(2, Math.max(0, x)) : null,
         y: placed ? Math.max(0, y) : null,
         z: number(v.z, 0),
         deletedAt: number(v.deletedAt, null),

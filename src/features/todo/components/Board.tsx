@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useMedia } from '../../../lib/useMedia';
 import type { NotePlace } from '../hooks/useTodos';
 import type { NoteProps } from '../hooks/useNoteDrag';
-import { NOTE, freeSpot, squeezed, tidy, type Spot, type Todo } from '../logic/todo';
+import { NOTE, freeSpot, noteWidth, squeezed, tidy, type Spot, type Todo } from '../logic/todo';
 import { StickyNote } from './StickyNote';
 import type { TaskProps } from './TaskParts';
 
@@ -30,7 +30,8 @@ interface Props {
   onRefit: (places: NotePlace[], width: number) => void;
   onAdd: (at: Pick<Todo, 'x' | 'y'>) => void;
   onPlace: (places: NotePlace[]) => void;
-  onRaise: (id: string, at?: Pick<Todo, 'x' | 'y'>) => void;
+  /** Puts it on top, along with another change. */
+  onRaise: (id: string, change?: Partial<Pick<Todo, 'x' | 'y' | 'width'>>) => void;
 }
 
 /**
@@ -43,10 +44,12 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
   const [width, setWidth] = useState(WIDTH);
   const [bottom, setBottom] = useState(0);
   const reach = Math.max(1, width - NOTE.width);
-  const share = ({ left, top }: Spot, of = width) => ({ x: Math.min(1, left / Math.max(1, of - NOTE.width)), y: top });
+  const share = ({ left, top }: Spot, of = width) => ({ x: Math.min(2, left / Math.max(1, of - NOTE.width)), y: top });
   /** Where the notes are while they're in rows for a narrow window. */
   const [fitted, setFitted] = useState<Record<string, Spot> | null>(null);
-  const homeOf = ({ id, x, y }: NotePlace): Spot => fitted?.[id] ?? { left: (x ?? 0) * reach, top: y ?? 0 };
+  /** One that is wider than usual could stick out. */
+  const leftOf = (x: number, own: number, of = width) => Math.min(x * Math.max(1, of - NOTE.width), Math.max(0, of - own));
+  const homeOf = (todo: Todo): Spot => fitted?.[todo.id] ?? { left: leftOf(todo.x ?? 0, noteWidth(todo, width)), top: todo.y ?? 0 };
 
   const heightOf = (id: string) => {
     const el = ([...root.current!.children] as HTMLElement[]).find((child) => child.dataset.id === id);
@@ -54,9 +57,11 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
   };
   /** The notes that have a place, in pixels, on a board of this width. */
   const placed = (of = width) =>
-    todos.flatMap(({ id, x, y }) => {
+    todos.flatMap((todo) => {
+      const { id, x, y } = todo;
       if (x === null || y === null) return [];
-      return [{ id, left: x * Math.max(1, of - NOTE.width), top: y, height: heightOf(id) }];
+      const own = noteWidth(todo, of);
+      return [{ id, left: leftOf(x, own, of), top: y, height: heightOf(id), width: own }];
     });
   /** The same as they are on screen. */
   const shown = () => placed().map((note) => ({ ...note, ...fitted?.[note.id] }));
@@ -91,9 +96,10 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
     const [taken, of] = rows ? [before, arranged!] : [own, width];
     if (measured > 0 && !rows) onArrange(width);
     onPlace(
-      lost.map(({ id }) => {
-        const height = heightOf(id);
-        const spot = { ...freeSpot(taken, of, height), height };
+      lost.map((todo) => {
+        const { id } = todo;
+        const [height, own] = [heightOf(id), noteWidth(todo, of)];
+        const spot = { ...freeSpot(taken, of, height, own), height, width: own };
         taken.push({ id, ...spot });
         return { id, ...share(spot, of) };
       }),
@@ -133,14 +139,19 @@ export function Board({ todos, taskProps, handle, arranged, onArrange, onRefit, 
     return share({ left: Math.min(reach, Math.max(0, clientX - box.left - dx)), top: Math.max(0, clientY - box.top - dy) });
   };
   const height = Math.max(MIN_HEIGHT, bottom);
-  const noteProps = (item: NotePlace): NoteProps => ({
+  const noteProps = (item: Todo): NoteProps => ({
     size: narrow ? null : { width, height: Math.max(height, root.current?.clientHeight ?? 0) },
+    width: noteWidth(item, width),
     home: homeOf(item),
     onMove: (spot) => {
       settle();
       onRaise(item.id, share(spot));
     },
     onRaise: () => onRaise(item.id),
+    onResize: (to) => {
+      settle();
+      onRaise(item.id, { width: to });
+    },
   });
   return (
     <ul

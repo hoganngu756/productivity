@@ -3947,7 +3947,7 @@ textarea {
   position: absolute;
   display: flex;
   flex-direction: column;
-  /* The same as NOTE in todo.ts. */
+  /* The same as NOTE in todo.ts. One with a picture can have another width. */
   width: 190px;
   min-height: 170px;
   padding: 14px 8px 4px 14px;
@@ -4092,6 +4092,38 @@ textarea {
   font-size: 0.7rem;
   font-weight: 600;
   pointer-events: none;
+}
+
+/* The corner to drag it larger or smaller by. */
+.note-resize {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.note-resize:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .note-card:not(:hover, :focus-within, [data-sizing]) .note-resize {
+    opacity: 0;
+  }
+}
+
+.note-card[data-sizing] {
+  z-index: 100001 !important;
+  rotate: 0deg;
 }
 
 /* A file by itself: no paper but its own. */

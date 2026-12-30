@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { useNoteDrag, type NoteProps } from '../hooks/useNoteDrag';
-import { isPinnedFile } from '../logic/todo';
-import { NoteFiles, Pin, PinnedFile } from './Attachments';
+import { hasPicture, isPinnedFile, widthLimits } from '../logic/todo';
+import { NoteFiles, Pin, PinnedFile, ResizeHandle } from './Attachments';
 import { TaskCheck, TaskDue, TaskMenu, TaskRepeat, TaskText, taskState, type TaskProps } from './TaskParts';
 
 /** The place in the text under the mouse, or its end where there is none. */
@@ -14,12 +15,15 @@ function clickedAt(text: HTMLTextAreaElement, x: number, y: number): number {
 }
 
 /** Drag it anywhere, or move it with the arrow keys from its checkbox. Click it to write. */
-export function StickyNote({ size, home, onMove, onRaise, ...task }: TaskProps & NoteProps) {
+export function StickyNote({ size, width, home, onMove, onRaise, onResize, ...task }: TaskProps & NoteProps) {
   const { id, z } = task.todo;
+  /** While its corner is dragged. */
+  const [sizing, setSizing] = useState<number | null>(null);
   const drag = useNoteDrag({
     id,
     z,
     size,
+    width: sizing ?? width,
     home,
     onMove,
     onClick: (e, pressed) => {
@@ -34,19 +38,25 @@ export function StickyNote({ size, home, onMove, onRaise, ...task }: TaskProps &
       text.setSelectionRange(at, at);
     },
   });
-  const { className, ...state } = taskState(task);
+  const { className, ...taskProps } = taskState(task);
+  const state = { ...taskProps, 'data-sizing': sizing !== null || undefined };
+  // On a phone, notes are as wide as their column.
+  const resize = size && hasPicture(task.todo) && (
+    <ResizeHandle todo={task.todo} width={sizing ?? width} {...widthLimits(task.todo, size.width)} onSizing={setSizing} onResize={onResize} />
+  );
   if (isPinnedFile(task.todo)) {
     return (
       <li {...state} {...drag} className={`note-card note-card--file ${className}`}>
         <Pin />
         <PinnedFile {...task} />
+        {resize}
       </li>
     );
   }
   return (
     <li {...state} {...drag} className={`note-card ${className}`}>
       {task.todo.files.length > 0 && <Pin />}
-      <NoteFiles {...task} />
+      <NoteFiles {...task} resize={resize} />
       <TaskText {...task} />
       <div className="note-card__foot">
         <TaskCheck {...task} />

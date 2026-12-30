@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { extensionOf, sizeLabel, type Attachment } from '../../../lib/attachments';
 import { Menu } from '../../../components/Menu';
 import { useModal } from '../../../components/useModal';
@@ -38,6 +38,84 @@ const Remove = ({ file, onRemove }: { file: Attachment; onRemove: () => void }) 
     </svg>
   </button>
 );
+
+const KEY_STEP = 24;
+
+/** The corner of a picture on the board: drag it, or use the arrow keys. A double click gives it its usual size. */
+export function ResizeHandle({ todo, width, min, max, onSizing, onResize }: {
+  todo: Todo;
+  width: number;
+  min: number;
+  max: number;
+  /** While it's dragged. Null when that is over. */
+  onSizing: (width: number | null) => void;
+  onResize: (width: number | null) => void;
+}) {
+  const start = useRef<{ x: number; width: number; next: number } | null>(null);
+  const within = (to: number) => Math.round(Math.min(max, Math.max(min, to)));
+  const stop = (keep: boolean) => {
+    const from = start.current;
+    if (!from) return;
+    start.current = null;
+    if (keep && from.next !== from.width) onResize(from.next);
+    onSizing(null);
+  };
+  const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    // The note would be dragged along.
+    e.stopPropagation();
+    if (e.button !== 0 || e.ctrlKey) return;
+    start.current = { x: e.clientX, width, next: width };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
+    const from = start.current;
+    if (!from) return;
+    // Released where the page didn't hear of it.
+    if (!(e.buttons & 1)) return stop(true);
+    from.next = within(from.width + e.clientX - from.x);
+    onSizing(from.next);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    const to = {
+      ArrowRight: width + KEY_STEP,
+      ArrowUp: width + KEY_STEP,
+      ArrowLeft: width - KEY_STEP,
+      ArrowDown: width - KEY_STEP,
+      Home: min,
+      End: max,
+    }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (within(to) !== width) onResize(within(to));
+  };
+  return (
+    <span
+      className="note-resize"
+      role="slider"
+      tabIndex={0}
+      aria-label={`Size of ${todo.files.find((file) => file.picture)!.name}`}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={width}
+      aria-valuetext={`${width} pixels wide`}
+      title="Drag to resize. Double-click for the usual size."
+      // Keeps the focus where it is, such as in a note you're writing.
+      onMouseDown={(e) => e.preventDefault()}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={() => stop(true)}
+      onLostPointerCapture={() => stop(true)}
+      onPointerCancel={() => stop(false)}
+      onDoubleClick={() => todo.width !== null && onResize(null)}
+      onKeyDown={onKeyDown}
+    >
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m4 4 8 8M4 8V4h4M12 8v4H8" />
+      </svg>
+    </span>
+  );
+}
 
 /** What a file looks like, to click. One that can't be shown is a sheet with its name. */
 function Preview({ file, onOpen }: { file: Attachment; onOpen: () => void }) {
@@ -85,12 +163,13 @@ export function PinnedFile({ todo, onOpenFile, onSaveFile, onMakeNote, onDelete 
   );
 }
 
-function Cover({ file, onOpen, onRemove }: { file: Attachment; onOpen: () => void; onRemove: () => void }) {
+function Cover({ file, onOpen, onRemove, resize }: { file: Attachment; onOpen: () => void; onRemove: () => void; resize: ReactNode }) {
   return (
     <div className="note-cover">
       <Preview file={file} onOpen={onOpen} />
       {file.picture!.id !== file.id && <span className="note-cover__kind">{extensionOf(file.name)}</span>}
       <Remove file={file} onRemove={onRemove} />
+      {resize}
     </div>
   );
 }
@@ -107,14 +186,14 @@ const FileRow = ({ file, onOpen, onRemove }: { file: Attachment; onOpen: () => v
 );
 
 /** The files of a note on the board: the first one that can be shown, and the names of others. */
-export function NoteFiles({ todo, onOpenFile, onRemoveFile, onShowFiles }: TaskProps) {
+export function NoteFiles({ todo, onOpenFile, onRemoveFile, onShowFiles, resize }: TaskProps & { resize: ReactNode }) {
   const cover = todo.files.find((file) => file.picture);
   const others = todo.files.filter((file) => file !== cover);
   const props = (file: Attachment) => ({ file, onOpen: () => onOpenFile(file), onRemove: () => onRemoveFile(file) });
   const more = others.length - LISTED;
   return (
     <>
-      {cover && <Cover {...props(cover)} />}
+      {cover && <Cover {...props(cover)} resize={resize} />}
       {others.length > 0 && (
         <ul className="note-files" aria-label={`Attachments of ${todoName(todo)}`}>
           {others.slice(0, LISTED).map((file) => (

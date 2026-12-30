@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
-import { NOTE, type Spot } from '../logic/todo';
+import type { Spot } from '../logic/todo';
 
 /** Less than this and it was a click. In pixels. */
 const SLACK = 4;
@@ -17,12 +17,16 @@ const tilt = (id: string) => ([...id].reduce((sum, c) => (sum * 31 + c.charCodeA
 export interface NoteProps {
   /** The board, in pixels. Null where notes just follow each other, on phones. */
   size: { width: number; height: number } | null;
+  /** Its own width, in pixels. */
+  width: number;
   /** Where it is, in pixels. */
   home: Spot;
   onMove: (spot: Spot) => void;
   onRaise: () => void;
+  /** Null for the usual size. */
+  onResize: (width: number | null) => void;
 }
-interface Options extends Omit<NoteProps, 'onRaise'> {
+interface Options extends Omit<NoteProps, 'onRaise' | 'onResize'> {
   id: string;
   z: number;
   /** Pressed and let go in the same place, on `pressed`. */
@@ -30,11 +34,11 @@ interface Options extends Omit<NoteProps, 'onRaise'> {
 }
 
 /** What a note on the board needs to be dragged anywhere, or moved with the arrow keys from something in it. */
-export function useNoteDrag({ id, z, size, home, onMove, onClick }: Options) {
+export function useNoteDrag({ id, z, size, width, home, onMove, onClick }: Options) {
   const start = useRef<{ x: number; y: number; pressed: Element } | null>(null);
   const [drag, setDrag] = useState<Spot | null>(null);
 
-  const reach = size ? Math.max(1, size.width - NOTE.width) : 1;
+  const reach = size ? Math.max(0, size.width - width) : 0;
   const within = ({ left, top }: Spot): Spot => ({
     left: Math.min(reach, Math.max(0, left)),
     top: Math.min(Math.max(0, size!.height - 60), Math.max(0, top)),
@@ -87,7 +91,7 @@ export function useNoteDrag({ id, z, size, home, onMove, onClick }: Options) {
   const at = drag ?? home;
   return {
     'data-dragging': drag !== null || undefined,
-    style: { ...(size && { left: at.left, top: at.top, zIndex: z }), '--tilt': `${tilt(id)}deg` } as object,
+    style: { ...(size && { left: Math.min(reach, at.left), top: at.top, width, zIndex: z }), '--tilt': `${tilt(id)}deg` } as object,
     onPointerDown,
     onPointerMove,
     onPointerUp,

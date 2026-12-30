@@ -10,7 +10,7 @@ export interface TodoData {
   initial: Todo[];
   store: ListStore<Todo>;
 }
-export type TodoPatch = Partial<Pick<Todo, 'title' | 'marks' | 'due' | 'repeat' | 'color' | 'asNote' | 'x' | 'y' | 'z'>>;
+export type TodoPatch = Partial<Pick<Todo, 'title' | 'marks' | 'due' | 'repeat' | 'color' | 'asNote' | 'width' | 'x' | 'y' | 'z'>>;
 /** Where a note is on the board. */
 export type NotePlace = Pick<Todo, 'id' | 'x' | 'y'>;
 
