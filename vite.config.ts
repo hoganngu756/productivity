@@ -54,7 +54,7 @@ function offlineCopy(): Plugin {
     apply: 'build',
     writeBundle({ dir }) {
       const files = globSync('**/*', { cwd: dir! })
-        .filter((file) => file !== 'sw.js' && statSync(join(dir!, file)).isFile())
+        .filter((file) => file !== 'sw.js' && file !== '404.html' && statSync(join(dir!, file)).isFile())
         .map((file) => file.replaceAll('\\', '/'))
         .sort();
       const worker = readFileSync(join(import.meta.dirname, 'src/app/serviceWorker.js'), 'utf8');

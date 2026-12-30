@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { CrashGuard, CrashScreen } from './app/CrashScreen';
 import { usedImages } from './app/backup';
 import { createAppUpdate } from './app/appUpdate';
 import { loadSetup } from './app/setup';
@@ -34,6 +35,8 @@ import './styles/slanted.css';
 import './styles/tokens.css';
 import './styles/global.css';
 
+let opened = false;
+
 async function bootstrap() {
   const repository = createTimerRepository(storage);
   const leetcodeRepository = createLeetCodeRepository(storage);
@@ -46,7 +49,7 @@ async function bootstrap() {
   // The app doesn't wait long for them: they also show once they are there.
   const calendarsLoaded = Promise.race([googleCalendars.load(), new Promise((resolve) => setTimeout(resolve, 1000))]);
   // Before anything shows, so that the text doesn't change shape and notes on the board are measured right.
-  const font = document.fonts.load("1em 'Figtree Variable'").catch(() => {});
+  const font = Promise.race([document.fonts.load("1em 'Figtree Variable'").catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
   const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial, eventsInitial, todoView, boardsInitial] = await Promise.all([
     loadTheme(),
     repository.load(),
@@ -74,22 +77,25 @@ async function bootstrap() {
   // Asks the browser not to clear the notes when the disk is full.
   if (import.meta.env.PROD) void navigator.storage?.persist?.();
 
+  opened = true;
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App
-        initialTheme={initialTheme}
-        timer={{ initial, repository }}
-        leetcode={{ initial: leetcodeInitial, repository: leetcodeRepository }}
-        notes={{ initial: notesInitial, repository: notesRepository }}
-        todos={{ initial: todosInitial ?? [], store: todos, boards: { initial: boardsInitial ?? [FIRST_BOARD], store: boards } }}
-        events={{ initial: eventsInitial ?? [], store: events }}
-        googleCalendars={googleCalendars}
-        todoView={todoView}
-        images={images}
-        backupFolder={indexedDbRecords('productivity-backups', 'folders')}
-        update={update}
-        setup={setup}
-      />
+      <CrashGuard>
+        <App
+          initialTheme={initialTheme}
+          timer={{ initial, repository }}
+          leetcode={{ initial: leetcodeInitial, repository: leetcodeRepository }}
+          notes={{ initial: notesInitial, repository: notesRepository }}
+          todos={{ initial: todosInitial ?? [], store: todos, boards: { initial: boardsInitial ?? [FIRST_BOARD], store: boards } }}
+          events={{ initial: eventsInitial ?? [], store: events }}
+          googleCalendars={googleCalendars}
+          todoView={todoView}
+          images={images}
+          backupFolder={indexedDbRecords('productivity-backups', 'folders')}
+          update={update}
+          setup={setup}
+        />
+      </CrashGuard>
     </StrictMode>,
   );
 
@@ -106,4 +112,7 @@ async function bootstrap() {
   if (notes && problems) await images.sweep(usedImages({ notes, problems, templates: templates ?? [], events: planned ?? [], todos: tasks ?? [] }));
 }
 
-void bootstrap();
+bootstrap().catch((error: unknown) => {
+  console.error(error);
+  if (!opened) createRoot(document.getElementById('root')!).render(<CrashScreen error={error} />);
+});

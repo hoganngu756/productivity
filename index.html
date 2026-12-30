@@ -9,6 +9,28 @@
     <!-- The title bar of the installed app. Kept in step with the theme by theme.ts. -->
     <meta name="theme-color" content="#f6f3ee" />
     <title>Study Desk</title>
+    <script>
+      // The app itself couldn't be read, so it can't say so. The copy of it in this browser may be damaged: without
+      // that, it comes from the server again. Your notes are kept somewhere else.
+      addEventListener(
+        'error',
+        async (e) => {
+          if (!(e.target instanceof HTMLScriptElement)) return;
+          try {
+            const last = Number(sessionStorage.getItem('productivity:mended'));
+            if (navigator.onLine && Date.now() - last > 60000) {
+              sessionStorage.setItem('productivity:mended', Date.now());
+              const copies = (await navigator.serviceWorker?.getRegistrations()) ?? [];
+              await Promise.all(copies.map((copy) => copy.unregister()));
+              return location.reload();
+            }
+          } catch {}
+          document.getElementById('root').textContent =
+            'Study Desk couldn’t be loaded. Check your internet connection, then reload. Your notes are still in this browser.';
+        },
+        true,
+      );
+    </script>
   </head>
   <body>
     <div id="root"></div>

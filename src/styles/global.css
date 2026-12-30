@@ -974,6 +974,19 @@ textarea {
   font-size: 0.9rem;
 }
 
+.crash {
+  max-width: 520px;
+  margin: 15vh auto 0;
+  padding: 24px;
+}
+
+.crash__detail {
+  margin-top: 32px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
 .page__empty {
   margin: 0;
   padding: 48px 24px;
