@@ -5504,7 +5504,7 @@ button.task-due:hover {
   position: relative;
 }
 
-.dialog .repeat__days input {
+:is(.dialog, .event-window) .repeat__days input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -6257,6 +6257,28 @@ button.cal-task__board svg {
 
 .event-window__time {
   grid-column: 1 / -1;
+}
+
+/* The errors and hints only take room when there are some. */
+.event-window__repeat {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.event-window__repeat > :not(.field) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* All seven in one row, also on a phone. */
+.event-window .repeat__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 52px));
+}
+
+.event-window .repeat__days span {
+  min-width: 0;
 }
 
 .event-window__link {

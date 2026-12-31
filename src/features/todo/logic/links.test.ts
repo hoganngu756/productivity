@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { connect, disconnect, linkedTo, linksOn } from './links';
-import { EVERY_DAY } from './repeat';
+import { EVERY_DAY } from '../../../lib/repeat';
 import { createTodo, finishTodo, reopenTodo, sanitizeTodos, type Todo } from './todo';
 
 const note = (id: string, more: Partial<Todo> = {}) => createTodo({ id, title: id, ...more }, [], 1);

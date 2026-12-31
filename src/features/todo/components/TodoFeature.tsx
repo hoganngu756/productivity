@@ -13,7 +13,7 @@ import { useNotice } from '../../../lib/useNotice';
 import { useNow } from '../../../lib/useNow';
 import { useScreens } from '../../../lib/useScreens';
 import { useShortcuts } from '../../../lib/useShortcuts';
-import { EventRow, EventWindow, eventName, upcoming, useOpenEvent, type CalendarEvent, type EventFields, type EventsState } from '../../events';
+import { EventRow, EventWindow, ONCE, SeriesDialog, eventName, happensOn, nextDay, repeatsLabel, timeToShow, upcoming, useOpenEvent, type CalendarEvent, type EventFields, type EventsState } from '../../events';
 import { FeedEventWindow } from '../../connectedCalendars';
 import { useAttachments } from '../hooks/useAttachments';
 import { useCopies, type Item } from '../hooks/useCopies';
@@ -30,7 +30,7 @@ import { deletedWith, FIRST_BOARD, homeOf, larger, smaller, type Board as TaskBo
 import type { Change } from '../logic/history';
 import { linkedTo, linksOn } from '../logic/links';
 import { cutMarks } from '../logic/marks';
-import { firstOn, repeatLabel, type Repeat } from '../logic/repeat';
+import { firstOn, repeatLabel, type Repeat } from '../../../lib/repeat';
 import { byDate, copyOf, dayName, doneTodos, dueLabel, isBlank, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
 import { Board, type BoardHandle } from './Board';
 import { BoardOrderDialog } from './BoardOrderDialog';
@@ -148,12 +148,20 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     const board = changes.find((c) => c.list === 'boards' && isBack(c) && !(c.before && isLive(c.before)));
     if (board) return pickBoard(board.id);
     if (view === 'calendar') {
+      const series: CalendarEvent[] = [];
       const days = changes.flatMap((c) => {
         const item = isBack(c) ? c.after : c.before;
+        if (item && 'day' in item && item.repeat) {
+          // Those that were left out or came back. Otherwise it's about all of them.
+          const [before, after] = [c.before, c.after].map((e) => (e && 'skipped' in e && e.skipped) || []);
+          const differ = [...before.filter((day) => !after.includes(day)), ...after.filter((day) => !before.includes(day))];
+          if (differ.length === 0) series.push(item);
+          return differ.length > 0 ? differ : [timeToShow(item, now).day];
+        }
         const day = item && ('day' in item ? item.day : 'due' in item ? item.due : null);
         return day ? [day] : [];
       });
-      if (days.length > 0) setGoTo({ day: days[0], unlessShown: days });
+      if (days.length > 0) setGoTo({ day: days[0], unlessShown: (day) => days.includes(day) || series.some((e) => happensOn(e, day)) });
     }
     const task = changes.find((c) => c.list === 'todos' && isBack(c) && !isBlank(c.after as Todo));
     if (!task) return;
@@ -454,24 +462,55 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
   });
 
   /** The event you're changing, or the day you're adding one on. */
-  const [editing, setEditing] = useState<{ event: CalendarEvent | null; day: string } | null>(null);
+  const [editing, setEditing] = useState<{ event: CalendarEvent | null; day: string; first?: string } | null>(null);
+  /** One that repeats, to delete with the keyboard, and what to focus after that. */
+  const [removing, setRemoving] = useState<{ event: CalendarEvent; next: HTMLElement | null | undefined } | null>(null);
   const dayInView = useRef(() => today);
   const newEvent = () => setEditing({ event: null, day: view === 'calendar' ? dayInView.current() : today });
   const [goTo, setGoTo] = useState<GoTo | null>(null);
   /** The one from a connected calendar that you're looking at. */
   const [reading, setReading] = useState<CalendarEvent | null>(null);
   const allEvents = useMemo(() => [...events.events, ...feedEvents], [events.events, feedEvents]);
-  const openEvent = (event: CalendarEvent) => (event.feed ? setReading(event) : setEditing({ event, day: event.day }));
+  const openEvent = (event: CalendarEvent) =>
+    event.feed ? setReading(event) : setEditing({ event, day: event.day, first: events.latest().find((e) => e.id === event.id)?.day });
   useOpenEvent((id) => {
-    const event = [...events.latest(), ...feedEvents].find((e) => e.id === id);
-    if (!event) return;
+    const named = [...events.latest(), ...feedEvents].find((e) => e.id === id);
+    if (!named) return;
+    const event = timeToShow(named, now);
     setView('calendar');
     setGoTo({ day: event.day });
     openEvent(event);
   });
-  const saveEvent = (fields: EventFields, changed: Partial<EventFields>) => {
+  /** Leaves one time out of an event that repeats. Not when nothing would be left of it. */
+  const leaveOut = ({ id, day }: CalendarEvent) => {
+    const all = events.latest().find((e) => e.id === id);
+    if (!all?.repeat) return false;
+    const skipped = [...(all.skipped ?? []), day].sort();
+    if (!nextDay({ ...all, skipped }, all.day)) return false;
+    events.actions.update(id, { skipped });
+    return true;
+  };
+  /** Makes one time of an event that repeats an event by itself. */
+  const changeOne = (event: CalendarEvent, { title, day, start, end, place, notes, notesDoc }: EventFields) => {
+    const fields = { title, day, start, end, place, notes, notesDoc };
+    if (leaveOut(event)) {
+      history.joinRest();
+      events.actions.add(fields);
+    } else events.actions.update(event.id, { ...fields, ...ONCE });
+    setGoTo({ day });
+    sayDone(`${day === event.day ? 'Changed' : 'Moved'} “${eventName(fields)}” ${day === event.day ? 'on' : 'to'} ${dayName(day)}.`);
+  };
+  const saveEvent = (fields: EventFields, changed: Partial<EventFields>, all: boolean) => {
     const { event } = editing!;
     setEditing(null);
+    if (event?.repeat && Object.keys(changed).length > 0) {
+      const anew = 'repeat' in changed;
+      if (!anew && !all) return changeOne(event, fields);
+      const patch = Object.fromEntries(Object.keys(changed).map((key) => [key, fields[key as keyof EventFields]]));
+      events.actions.update(event.id, { ...patch, ...(anew && !fields.repeat && ONCE) });
+      sayDone(anew && !fields.repeat ? `“${eventName(fields)}” no longer repeats.` : `Changed all of “${eventName(fields)}”.`);
+      return;
+    }
     if (event) {
       // What another window changed meanwhile stays.
       const patch = Object.fromEntries(Object.keys(changed).map((key) => [key, fields[key as keyof EventFields]]));
@@ -481,14 +520,17 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     }
     const added = events.actions.add(fields);
     setGoTo({ day: fields.day });
-    sayDone(`Added “${eventName(added)}” on ${dayName(added.day)}.`);
+    sayDone(added.repeat ? `Added “${eventName(added)}”. It ${repeatsLabel(added)}.` : `Added “${eventName(added)}” on ${dayName(added.day)}.`);
   };
-  const removeEvent = (event: CalendarEvent, did = 'Deleted') => {
+  /** Of one that repeats, only that time, unless `all`. */
+  const removeEvent = (event: CalendarEvent, did = 'Deleted', all = !event.repeat) => {
     setEditing(null);
+    if (!all && leaveOut(event)) return sayDone(`${did} “${eventName(event)}” on ${dayName(event.day)}.`);
     events.actions.remove(event.id);
     sayDone(`${did} “${eventName(event)}”.`);
   };
   const moveEvent = (event: CalendarEvent, day: string) => {
+    if (event.repeat) return changeOne(event, { ...event, day });
     events.actions.update(event.id, { day });
     sayDone(`Moved “${eventName(event)}” to ${dayName(day)}.`);
   };
@@ -599,9 +641,9 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     const page = root.current;
     if (onDeleted || !el || !page?.contains(el) || page.closest('[hidden]') || inWindow()) return null;
     if (isQuietFocus()) return null;
-    const eventId = el.closest<HTMLElement>('[data-event]')?.dataset.event;
+    const { event: eventId, on } = el.closest<HTMLElement>('[data-event]')?.dataset ?? {};
     const event = eventId && [...events.latest(), ...feedEvents].find((e) => e.id === eventId);
-    if (event) return { event };
+    if (event) return { event: event.repeat && on ? { ...event, day: on } : event };
     if (!el.matches('.task-check, .note-cover__open, .menu > button')) return null;
     const task = data.latest().find((t) => t.id === el.closest<HTMLElement>('[data-id]')?.dataset.id);
     return task && !isBlank(task) ? { task } : null;
@@ -647,6 +689,11 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     const those = [...(el.closest('ul')?.querySelectorAll<HTMLElement>('[data-event]') ?? [])];
     const at = those.indexOf(el as HTMLElement);
     const next = those[at + 1] ?? those[at - 1] ?? el.closest('td')?.querySelector<HTMLElement>('.cal__day') ?? root.current?.querySelector('h1');
+    // One you cut is for somewhere else, so it's only about that one.
+    if (item.event.repeat && did !== 'Cut') {
+      setRemoving({ event: item.event, next });
+      return true;
+    }
     next?.focus({ preventScroll: true });
     removeEvent(item.event, did);
     return true;
@@ -896,8 +943,22 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
         <EventWindow
           {...editing}
           onSave={saveEvent}
-          onDelete={() => removeEvent(editing.event!)}
+          onDelete={(all) => removeEvent(editing.event!, undefined, all)}
           onClose={() => setEditing(null)}
+        />
+      )}
+
+      {removing && (
+        <SeriesDialog
+          event={removing.event}
+          action="Delete"
+          onSubmit={(all) => {
+            const { event, next } = removing;
+            setRemoving(null);
+            removeEvent(event, undefined, all);
+            selectSoon(() => (next?.isConnected ? next : root.current?.querySelector('h1')));
+          }}
+          onCancel={() => setRemoving(null)}
         />
       )}
 
@@ -946,7 +1007,7 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
           })), ...events.deleted.map((event) => ({
             item: event,
             name: eventName(event),
-            detail: `Event on ${dayName(event.day)}`,
+            detail: event.repeat ? `Event that ${repeatsLabel(event)}` : `Event on ${dayName(event.day)}`,
             text: '',
             restore: () => {
               events.actions.restore(event.id);

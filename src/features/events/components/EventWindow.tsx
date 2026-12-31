@@ -1,21 +1,28 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RichTextField } from '../../../components/richText/RichTextField';
+import { WeekdayPicker } from '../../../components/WeekdayPicker';
 import { modKey, withMod } from '../../../lib/keys';
-import { isDay } from '../../../lib/day';
-import { lengthOf, placeLink, shiftedEnd, type CalendarEvent, type EventFields } from '../logic/event';
+import { addDays, dateOf, dayName, isDay } from '../../../lib/day';
+import { EVERY_DAY, WEEKDAYS, choiceOf, firstOn, repeatLabel, sameRepeat, weekdayOf, type Repeat, type RepeatChoice } from '../../../lib/repeat';
+import { lengthOf, nextDay, placeLink, shiftedEnd, type CalendarEvent, type EventFields } from '../logic/event';
+import { SeriesDialog } from './SeriesDialog';
 
 interface Props {
   /** The one to change, or null for a new one on `day`. */
   event: CalendarEvent | null;
   day: string;
-  /** Gets what you changed; for a new one, everything. */
-  onSave: (fields: EventFields, changed: Partial<EventFields>) => void;
-  onDelete: () => void;
+  /** The day it started, for one that repeats. */
+  first?: string;
+  /** Gets what you changed; for a new one, everything. `all` is for one that repeats: whether each time changes. */
+  onSave: (fields: EventFields, changed: Partial<EventFields>, all: boolean) => void;
+  onDelete: (all: boolean) => void;
   onClose: () => void;
 }
 
 const NAMES = ['title', 'day', 'start', 'end', 'place', 'notes', 'notesDoc'] as const;
+
+const daysBetween = (a: string, b: string) => Math.round((+dateOf(b) - +dateOf(a)) / 86_400_000);
 
 const isSaveKey = (e: globalThis.KeyboardEvent) => e.key === 'Enter' && withMod(e) && !e.shiftKey && !e.altKey && !e.repeat && !e.isComposing;
 
@@ -23,7 +30,7 @@ const isSaveKey = (e: globalThis.KeyboardEvent) => e.key === 'Enter' && withMod(
  * Where you fill in an event. Not a <dialog>, which would lie on top of the menus that the editor of the notes adds to
  * the page. The notes are outside the form, as the editor has windows with forms of their own.
  */
-export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
+export function EventWindow({ event, day, first, onSave, onDelete, onClose }: Props) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const titleField = useRef<HTMLInputElement>(null);
@@ -35,13 +42,39 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
   /** Whether you chose the end yourself, so that it no longer follows the start. */
   const [ownEnd, setOwnEnd] = useState(false);
   const [tried, setTried] = useState(false);
+  const [choice, setChoice] = useState<RepeatChoice>(choiceOf(before.repeat ?? null));
+  /** Null until you pick some: the one of the date. */
+  const [days, setDays] = useState(before.repeat && 'days' in before.repeat && choice === 'days' ? before.repeat.days : null);
+  /** Of one that repeats: what to ask about, all of them or this one. */
+  const [asking, setAsking] = useState<'Save' | 'Delete' | null>(null);
   const set = (patch: Partial<EventFields>) => setFields((old) => ({ ...old, ...patch }));
 
-  const changed = Object.fromEntries(NAMES.filter((n) => fields[n] !== before[n]).map((n) => [n, fields[n]])) as Partial<EventFields>;
+  const from = isDay(fields.day) ? fields.day : day;
+  const picked = days ?? [weekdayOf(from)];
+  const monthly: Repeat = before.repeat && 'date' in before.repeat ? before.repeat : { date: Number(from.slice(8)) };
+  const repeat = { none: undefined, daily: EVERY_DAY, weekdays: WEEKDAYS, days: { days: picked }, month: monthly }[choice];
+  const until = repeat ? fields.until || null : undefined;
+  const repeated = !!before.repeat;
+  const repeatsAnew = !sameRepeat(repeat ?? null, before.repeat ?? null) || (until ?? null) !== (before.until ?? null);
+  /** The first day of all, on one of its days. */
+  const starts =
+    !repeat || picked.length === 0
+      ? from
+      : firstOn(repeat, repeated ? addDays(first ?? before.day, daysBetween(before.day, from)) : from);
+
+  const changed = {
+    ...(Object.fromEntries(NAMES.filter((n) => fields[n] !== before[n]).map((n) => [n, fields[n]])) as Partial<EventFields>),
+    ...(repeatsAnew && { day: starts, repeat, until }),
+  };
   const isChanged = Object.keys(changed).length > 0;
   const problems = {
     title: fields.title.trim() ? '' : 'Give it a title.',
     day: isDay(fields.day) ? '' : 'Choose a date.',
+    days: choice === 'days' && picked.length === 0 ? 'Choose at least one day.' : '',
+    until:
+      repeat && until && picked.length > 0 && !nextDay({ day: starts, repeat, until, skipped: before.skipped }, starts)
+        ? 'It has to happen at least once by then.'
+        : '',
     time:
       fields.end && !fields.start
         ? 'Add a start time too.'
@@ -49,14 +82,17 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
           ? 'The end must be after the start.'
           : '',
   };
-  const isValid = !problems.title && !problems.day && !problems.time;
+  const isValid = Object.values(problems).every((problem) => !problem);
 
-  const save = () => onSave({ ...fields, title: fields.title.trim(), place: fields.place.trim() }, changed);
+  const save = (all = false) =>
+    onSave({ ...fields, title: fields.title.trim(), place: fields.place.trim(), repeat, until, ...(repeatsAnew && { day: starts }) }, changed, all);
+  /** A new date is for this one, and how it repeats for all of them. */
+  const isUnclear = repeated && isChanged && !repeatsAnew && !('day' in changed);
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
-    if (isValid) return save();
+    if (isValid) return isUnclear ? setAsking('Save') : save();
     setTried(true);
-    const first = problems.title ? 'title' : problems.day ? 'day' : 'end';
+    const first = problems.title ? 'title' : problems.day ? 'day' : problems.time ? 'end' : problems.days ? 'repeat' : 'until';
     document.getElementById(`${id}-${first}`)?.focus();
   };
   const close = () => {
@@ -202,6 +238,42 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
               {problems.time ? error('time', true) : <p className="field__hint">Leave the times empty for all day.</p>}
             </div>
           </div>
+          <div className="event-window__repeat">
+            <div className="field">
+              <label className="field__label" htmlFor={`${id}-repeat`}>
+                Repeat
+              </label>
+              <select id={`${id}-repeat`} value={choice} onChange={(e) => setChoice(e.target.value as RepeatChoice)} {...invalid('days')}>
+                <option value="none">Doesn’t repeat</option>
+                <option value="daily">Every day</option>
+                <option value="weekdays">Every weekday</option>
+                <option value="days">Every week</option>
+                <option value="month">{repeatLabel(monthly).replace(/^e/, 'E')}</option>
+              </select>
+            </div>
+            {repeat && (
+              <div className="field">
+                <label className="field__label" htmlFor={`${id}-until`}>
+                  Until
+                </label>
+                <input
+                  id={`${id}-until`}
+                  type="date"
+                  value={fields.until ?? ''}
+                  onChange={(e) => set({ until: e.target.value || null })}
+                  {...invalid('until')}
+                />
+              </div>
+            )}
+            {choice === 'days' && <WeekdayPicker days={picked} onChange={setDays} />}
+            {error('days')}
+            {error('until')}
+            {repeat && !repeated && picked.length > 0 && starts !== fields.day && isDay(fields.day) && (
+              <p className="field__hint">Starts on {dayName(starts)}.</p>
+            )}
+            {repeat && !fields.until && <p className="field__hint">Leave Until empty if it goes on.</p>}
+            {repeated && !repeatsAnew && 'day' in changed && <p className="field__hint">A new date only moves this one.</p>}
+          </div>
           <div className="field">
             <label className="field__label" htmlFor={`${id}-place`}>
               Place or link
@@ -226,7 +298,7 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
         </div>
         <div className="dialog__buttons">
           {event && (
-            <button type="button" className="button event-window__delete" onClick={onDelete}>
+            <button type="button" className="button event-window__delete" onClick={() => (repeated ? setAsking('Delete') : onDelete(true))}>
               Delete
             </button>
           )}
@@ -238,6 +310,14 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
           </button>
         </div>
       </div>
+      {asking && (
+        <SeriesDialog
+          event={event!}
+          action={asking}
+          onSubmit={(all) => (asking === 'Save' ? save(all) : onDelete(all))}
+          onCancel={() => setAsking(null)}
+        />
+      )}
     </div>,
     document.body,
   );

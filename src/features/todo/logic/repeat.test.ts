@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { firstOn, nextAfter, repeatLabel, sanitizeRepeat } from './repeat';
+import { firstOn, nextAfter, repeatLabel, sanitizeRepeat } from '../../../lib/repeat';
 import { createTodo, finishTodo, reopenTodo, sanitizeTodos, type Todo } from './todo';
 
 const DAILY = { days: [0, 1, 2, 3, 4, 5, 6] };

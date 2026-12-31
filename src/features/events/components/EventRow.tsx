@@ -30,7 +30,7 @@ export function EventRow({ events, today, onOpen, onMore }: Props) {
           const link = eventLink(event);
           return (
             <li key={event.id} data-today={event.day === today || undefined} data-feed={event.feed?.color}>
-              <button type="button" data-event={event.id} title={eventName(event)} onClick={() => onOpen(event)}>
+              <button type="button" data-event={event.id} data-on={event.day} title={eventName(event)} onClick={() => onOpen(event)}>
                 <span className="event-row__time">
                   {dueLabel(event.day, today)}
                   {time && `, ${time}`}

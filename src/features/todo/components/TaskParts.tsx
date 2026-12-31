@@ -6,7 +6,7 @@ import { withMod } from '../../../lib/keys';
 import { linkNames, openLink, webLinks } from '../../../lib/webLinks';
 import type { TodoPatch } from '../hooks/useTodos';
 import { editMarks, kindsAt, segments, toggleMark, type MarkKind } from '../logic/marks';
-import { repeatLabel } from '../logic/repeat';
+import { repeatLabel } from '../../../lib/repeat';
 import { COLORS, addDays, dueLabel, isBlank, isDay, todoName, type Todo } from '../logic/todo';
 
 /** What a note and a line of the list have in common. */

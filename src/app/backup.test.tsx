@@ -292,7 +292,7 @@ it('backs up events and the images in their notes, and still reads files from be
   const event = { id: 'e', title: 'Interview', day: '2099-01-13', start: '14:00', end: '15:00', place: 'Acme', notes: 'Hi', notesDoc: doc('pic'), deletedAt: null, createdAt: 1, updatedAt: 5 };
   await start({ 'calendar.events': [event, { ...event, id: 'gone', deletedAt: Date.now() }] }, { pic: 'one' });
   const file = await exported();
-  expect(JSON.parse(file)).toMatchObject({ version: 9, events: [event] });
+  expect(JSON.parse(file)).toMatchObject({ version: 10, events: [event] });
   cleanup();
   const { images, load } = await start();
   pickFile(file);

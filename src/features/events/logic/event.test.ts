@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEvent, eventEntries, eventsOn, isOver, placeLink, sanitizeEvents, shiftedEnd, timeLabel, upcoming, type CalendarEvent } from './event';
+import { createEvent, eventEntries, eventsOn, lastDay, nextDay, isOver, placeLink, sanitizeEvents, shiftedEnd, timeLabel, upcoming, type CalendarEvent } from './event';
 
 const event = (title: string, day: string, start: string | null = null, end: string | null = null): CalendarEvent => ({
   ...createEvent({ title, day, start, end }), id: title,
@@ -75,4 +75,37 @@ it('can be searched by place and notes', () => {
   const [entry] = eventEntries([{ ...event('Interview', '2027-01-13'), id: 'x/y', place: 'Acme HQ', notes: 'Ask about the team' }]);
   expect(entry).toMatchObject({ kind: 'Event', title: 'Interview', href: '#/todo/event/x%2Fy' });
   expect(entry.texts.map((t) => t.text)).toEqual(['Acme HQ', 'Ask about the team']);
+});
+
+describe('one that repeats', () => {
+  // January 13 is a Wednesday.
+  const lecture: CalendarEvent = { ...event('a', '2027-01-13', '09:00', '10:00'), repeat: { days: [1, 3] }, until: '2027-01-27', skipped: ['2027-01-18'] };
+  const days = (e: CalendarEvent) => Array.from({ length: 31 }, (_, i) => `2027-01-${String(i + 1).padStart(2, '0')}`).filter((day) => eventsOn([e], day).length > 0);
+
+  it('is on each of its days, up to the last, without those left out', () => {
+    expect(days(lecture)).toEqual(['2027-01-13', '2027-01-20', '2027-01-25', '2027-01-27']);
+    expect(eventsOn([lecture], '2027-01-20')[0]).toMatchObject({ id: 'a', day: '2027-01-20', start: '09:00' });
+    expect(days({ ...lecture, repeat: { date: 13 } })).toEqual(['2027-01-13']);
+  });
+
+  it('comes up once, the next time that it happens', () => {
+    const next = (now: number) => upcoming([lecture], now).map((e) => e.day);
+    expect(next(at('2027-01-01', '09:00'))).toEqual(['2027-01-13']);
+    expect(next(at('2027-01-13', '09:30'))).toEqual(['2027-01-13']);
+    expect(next(at('2027-01-13', '10:30'))).toEqual(['2027-01-20']);
+    expect(next(at('2027-01-27', '10:30'))).toEqual([]);
+  });
+
+  it('knows its next and its last day', () => {
+    expect(nextDay(lecture, '2027-01-14')).toBe('2027-01-20');
+    expect(nextDay(lecture, '2027-01-28')).toBeNull();
+    expect(lastDay(lecture)).toBe('2027-01-27');
+    expect(lastDay({ ...lecture, until: null })).toBeNull();
+  });
+
+  it('is kept as it is, without what is damaged', () => {
+    expect(sanitizeEvents([lecture])).toEqual([lecture]);
+    expect(sanitizeEvents([{ ...lecture, until: 'x', skipped: ['y', 5] }])[0]).toEqual({ ...lecture, until: null, skipped: [] });
+    expect(sanitizeEvents([{ ...lecture, repeat: { days: [] } }])[0].repeat).toBeUndefined();
+  });
 });

@@ -8,7 +8,7 @@ import { addDays, dateOf, isDay, monthOf } from '../../../lib/day';
 import { FIRST_BOARD, homeOf, type Board } from './board';
 import { handOver } from './links';
 import { sanitizeMarks, type TextMark } from './marks';
-import { nextAfter, sanitizeRepeat, type Repeat } from './repeat';
+import { nextAfter, sanitizeRepeat, type Repeat } from '../../../lib/repeat';
 
 export { addDays, dayName, dueLabel, isDay, monthOf, stepMonth } from '../../../lib/day';
 

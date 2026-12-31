@@ -6,19 +6,25 @@ import { sanitizeEvents } from './logic/event';
 export { ComingUp } from './components/ComingUp';
 export { EventItem } from './components/EventItem';
 export { EventRow } from './components/EventRow';
+export { SeriesDialog } from './components/SeriesDialog';
 export { EventWindow } from './components/EventWindow';
 export { useEvents, type EventData, type EventsState } from './hooks/useEvents';
 export { useOpenEvent } from './hooks/useOpenEvent';
 export {
   FEED_COLORS,
+  ONCE,
   eventEntries,
   eventHref,
   eventLink,
   eventName,
   eventsOn,
+  happensOn,
   isOver,
+  nextDay,
+  repeatsLabel,
   sanitizeEvents,
   startLabel,
+  timeToShow,
   upcoming,
   type CalendarEvent,
   type EventFields,

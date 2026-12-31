@@ -1,4 +1,4 @@
-import { addDays, dateOf, monthOf, stepMonth } from '../../../lib/day';
+import { addDays, dateOf, monthOf, stepMonth } from './day';
 
 /** On days of the week, Sunday being 0, or on a day of the month: its last one where it's too short. */
 export type Repeat = { days: number[] } | { date: number };
@@ -9,6 +9,11 @@ export const EVERY_DAY: Repeat = { days: [0, 1, 2, 3, 4, 5, 6] };
 export const WEEKDAYS: Repeat = { days: [1, 2, 3, 4, 5] };
 export const weekdayOf = (day: string) => dateOf(day).getDay();
 export const sameRepeat = (a: Repeat | null, b: Repeat | null) => JSON.stringify(a) === JSON.stringify(b);
+
+/** As you choose it. */
+export type RepeatChoice = 'none' | 'daily' | 'weekdays' | 'days' | 'month';
+export const choiceOf = (repeat: Repeat | null): RepeatChoice =>
+  repeat === null ? 'none' : 'date' in repeat ? 'month' : sameRepeat(repeat, EVERY_DAY) ? 'daily' : sameRepeat(repeat, WEEKDAYS) ? 'weekdays' : 'days';
 
 /** The first day for it, from `day` on. */
 export function firstOn(repeat: Repeat, day: string): string {
@@ -24,6 +29,7 @@ export function firstOn(repeat: Repeat, day: string): string {
   const here = inMonth(monthOf(day));
   return here >= day ? here : inMonth(stepMonth(monthOf(day), 1));
 }
+export const isOn = (repeat: Repeat, day: string) => ('days' in repeat ? repeat.days.includes(weekdayOf(day)) : firstOn(repeat, day) === day);
 export const nextAfter = (repeat: Repeat, day: string) => firstOn(repeat, addDays(day, 1));
 
 // The first of November 2026 was a Sunday.

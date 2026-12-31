@@ -1,4 +1,4 @@
-import { startLabel, eventName, timeLabel, type CalendarEvent } from '../logic/event';
+import { eventName, repeatsLabel, startLabel, timeLabel, type CalendarEvent } from '../logic/event';
 
 interface Props {
   event: CalendarEvent;
@@ -29,7 +29,7 @@ export function EventItem({ event, over, fixed, dragging, onDrag, onOpen }: Prop
       }}
       onDragEnd={() => onDrag(false)}
     >
-      <button type="button" data-event={event.id} title={`${timeLabel(event)}: ${name}`} onClick={onOpen}>
+      <button type="button" data-event={event.id} data-on={event.day} title={`${timeLabel(event)}: ${name}${event.repeat ? `, ${repeatsLabel(event)}` : ''}`} onClick={onOpen}>
         {event.start && <span className="cal-event__time">{startLabel(event)}</span>} <span>{name}</span>
       </button>
     </li>

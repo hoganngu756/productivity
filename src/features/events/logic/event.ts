@@ -1,6 +1,7 @@
 import { dayStamp } from '../../../lib/backup';
 import { addDays, dueLabel, isDay } from '../../../lib/day';
 import { newId } from '../../../lib/id';
+import { firstOn, isOn, nextAfter, repeatLabel, sanitizeRepeat, type Repeat } from '../../../lib/repeat';
 import { sanitizeDoc, type RichDoc } from '../../../lib/richDoc';
 import type { SearchEntry } from '../../../lib/search';
 import type { Deletable } from '../../../lib/trash';
@@ -36,8 +37,13 @@ export interface FeedInfo {
 export interface CalendarEvent extends Deletable {
   id: string;
   title: string;
-  /** As "2027-01-13". */
+  /** As "2027-01-13". Of one that repeats, the first; or the one it is about, for a single time of it. */
   day: string;
+  repeat?: Repeat;
+  /** The last day on which it can happen again, or null when it goes on. Only for one that repeats. */
+  until?: string | null;
+  /** The days on which it would happen, but doesn't. */
+  skipped?: string[];
   /** As "14:00", or null when it's for all day. */
   start: string | null;
   /** Later than the start. Only with one. */
@@ -54,7 +60,9 @@ export interface CalendarEvent extends Deletable {
   feed?: FeedInfo;
 }
 /** What you fill in. */
-export type EventFields = Pick<CalendarEvent, 'title' | 'day' | 'start' | 'end' | 'place' | 'notes' | 'notesDoc'>;
+export type EventFields = Pick<CalendarEvent, 'title' | 'day' | 'start' | 'end' | 'place' | 'notes' | 'notesDoc' | 'repeat' | 'until' | 'skipped'>;
+/** For what happens a single time. */
+export const ONCE = { repeat: undefined, until: undefined, skipped: undefined } satisfies Partial<EventFields>;
 
 export const createEvent = (fields: Partial<EventFields> & { day: string }, now = Date.now()): CalendarEvent => ({
   id: newId(),
@@ -73,7 +81,34 @@ export const createEvent = (fields: Partial<EventFields> & { day: string }, now 
 const order = (e: CalendarEvent) => `${e.day} ${e.start ?? ''} ${e.end ?? ''} ${e.id}`;
 const inOrder = (events: CalendarEvent[]) => events.sort((a, b) => (order(a) < order(b) ? -1 : 1));
 
-export const eventsOn = (events: readonly CalendarEvent[], day: string) => inOrder(events.filter((e) => e.day === day));
+type Times = Pick<CalendarEvent, 'day' | 'repeat' | 'until' | 'skipped'>;
+const isLeftOut = ({ skipped }: Times, day: string) => !!skipped?.includes(day);
+export const happensOn = (event: Times, day: string) =>
+  event.repeat
+    ? day >= event.day && (!event.until || day <= event.until) && !isLeftOut(event, day) && isOn(event.repeat, day)
+    : event.day === day;
+/** The first day on which it happens, from `from` on. */
+export function nextDay(event: Times, from: string): string | null {
+  const { day, repeat, until } = event;
+  if (!repeat) return day >= from ? day : null;
+  let next = firstOn(repeat, from > day ? from : day);
+  while (isLeftOut(event, next)) next = nextAfter(repeat, next);
+  return until && next > until ? null : next;
+}
+/** Null when it goes on, or never happens. */
+export function lastDay(event: Times): string | null {
+  if (!event.repeat) return event.day;
+  if (!event.until) return null;
+  let day = event.until;
+  while (day >= event.day && !happensOn(event, day)) day = addDays(day, -1);
+  return day >= event.day ? day : null;
+}
+/** One that repeats, as it is on that day. */
+const timeOn = (event: CalendarEvent, day: string): CalendarEvent => (event.repeat ? { ...event, day } : event);
+
+/** What happens on a day. One that repeats has that day there. */
+export const eventsOn = (events: readonly CalendarEvent[], day: string) =>
+  inOrder(events.filter((e) => happensOn(e, day)).map((e) => timeOn(e, day)));
 
 const HOUR = 60;
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -95,10 +130,23 @@ export function isOver(event: CalendarEvent, now: number): boolean {
   if (!start) return day < dayStamp(now);
   return now >= (end ? +new Date(`${day}T${end}`) : +new Date(`${day}T${start}`) + HOUR * 60_000);
 }
-/** Those to come. From a connected calendar, one that repeats or takes several days is there once, on its next day. */
+/** The time that it happens next, or is happening now. */
+function nextTime(event: CalendarEvent, now: number): CalendarEvent | null {
+  if (!event.repeat) return isOver(event, now) ? null : event;
+  const today = dayStamp(now);
+  const day = nextDay(event, today);
+  if (!day) return null;
+  if (!isOver({ ...event, day }, now)) return timeOn(event, day);
+  const after = nextDay(event, addDays(day, 1));
+  return after ? timeOn(event, after) : null;
+}
+/** Of one that repeats, the time to show when you don't say which: the next, or else the last. */
+export const timeToShow = (event: CalendarEvent, now: number) => nextTime(event, now) ?? timeOn(event, lastDay(event) ?? event.day);
+
+/** Those to come. One that repeats is there once, on its next day. From a connected calendar, so is one that takes several days. */
 export function upcoming(events: readonly CalendarEvent[], now: number): CalendarEvent[] {
   const seen = new Set<string>();
-  return inOrder(events.filter((e) => !isOver(e, now))).filter(({ feed }) => {
+  return inOrder(events.flatMap((e) => nextTime(e, now) ?? [])).filter(({ feed }) => {
     if (!feed) return true;
     const isNew = !seen.has(feed.series);
     seen.add(feed.series);
@@ -124,6 +172,9 @@ export function untilLabel({ day, feed }: CalendarEvent, today: string): string 
   if (!feed || feed.last <= day) return '';
   return `until ${feed.last === addDays(today, 1) ? 'tomorrow' : dueLabel(feed.last, today)}`;
 }
+
+/** As "repeats every Mon". */
+export const repeatsLabel = ({ repeat }: Pick<CalendarEvent, 'repeat'>) => (repeat ? `repeats ${repeatLabel(repeat)}` : '');
 
 export const eventName = (event: Pick<CalendarEvent, 'title'>) => event.title.trim() || 'Untitled';
 
@@ -173,6 +224,7 @@ export const sanitizeEvents = (raw: unknown): CalendarEvent[] =>
     .map((v) => {
       const start = time(v.start);
       const end = start && time(v.end);
+      const repeat = sanitizeRepeat(v.repeat);
       return {
         id: v.id,
         title: text(v.title),
@@ -185,5 +237,10 @@ export const sanitizeEvents = (raw: unknown): CalendarEvent[] =>
         deletedAt: number(v.deletedAt, null),
         createdAt: number(v.createdAt, 0),
         updatedAt: number(v.updatedAt, 0),
+        ...(repeat && {
+          repeat,
+          until: isDay(v.until) ? v.until : null,
+          skipped: Array.isArray(v.skipped) ? v.skipped.filter(isDay) : [],
+        }),
       };
     });

@@ -10,10 +10,10 @@ import { TaskCheck, TaskDue, TaskMenu, TaskRepeat, TaskText, taskState, type Tas
 
 const ARROWS: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
-/** A day to go to. After an undo, only if none of the days it was about show. */
+/** A day to go to. After an undo, only if none of the days it was about shows. */
 export interface GoTo {
   day: string;
-  unlessShown?: string[];
+  unlessShown?: (day: string) => boolean;
 }
 
 interface Props {
@@ -70,7 +70,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
 
   useLayoutEffect(() => {
     if (!goTo) return;
-    const seen = goTo.unlessShown?.find((day) => days.includes(day));
+    const seen = goTo.unlessShown && days.find(goTo.unlessShown);
     if (!seen) setMonth(monthOf(goTo.day));
     setPicked(seen ?? goTo.day);
   }, [goTo]);
@@ -206,7 +206,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
               event={event}
               over={isOver(event, now)}
               fixed={narrow}
-              dragging={!!dragged && 'event' in dragged && dragged.event.id === event.id}
+              dragging={!!dragged && 'event' in dragged && dragged.event.id === event.id && dragged.event.day === day}
               onDrag={(drag) => {
                 setDragged(drag ? { event } : null);
                 setOver(null);
@@ -266,7 +266,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
               <tr key={days[week * 7]}>
                 {days.slice(week * 7, week * 7 + 7).map((day) => {
                   const tasks = on(day);
-                  const happens = events.filter((e) => e.day === day);
+                  const happens = eventsOn(events, day);
                   const late = tasks.filter(isMissed).length;
                   const counted = (n: number, what: string) => (n === 0 ? '' : `, ${n} ${what}${n === 1 ? '' : 's'}`);
                   return (
