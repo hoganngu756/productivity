@@ -1,4 +1,4 @@
-import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../../test/memoryAdapter';
 import { createTodoStore, loadTodoView } from '..';
@@ -334,4 +334,58 @@ it('goes back to a task that is looked for twice', async () => {
   press('Next month');
   await search();
   expect(heading()).toBe('March 2027');
+});
+
+const busy = (n: number, due = '2026-12-18') => Array.from({ length: n }, (_, i) => task(`b${i}`, `Busy ${i + 1}`, due, { position: i }));
+const more = (day: string) => cell(day).querySelector<HTMLButtonElement>('.cal__more');
+
+it('shows three of a full day, and the rest when you ask for them', async () => {
+  await start([...busy(7), ...busy(4, '2026-12-21').map((t) => ({ ...t, id: `c${t.id}` }))]);
+  expect(inDay('2026-12-18')).toEqual(['Busy 1', 'Busy 2', 'Busy 3']);
+  expect(more('2026-12-18')!.textContent).toBe('+4 more');
+  // Hiding only one would save no room.
+  expect(inDay('2026-12-21')).toHaveLength(4);
+  expect(more('2026-12-21')).toBeNull();
+  press('4 more on Fri, Dec 18');
+  expect(inDay('2026-12-18')).toHaveLength(7);
+  expect(screen.queryByRole('menu')).toBeNull();
+  press('Show less of Fri, Dec 18');
+  expect(inDay('2026-12-18')).toHaveLength(3);
+});
+
+it('opens a full day for a task you add to it', async () => {
+  await start(busy(6));
+  fireEvent.click(cell('2026-12-18'));
+  pick('New task');
+  expect(inDay('2026-12-18')).toHaveLength(7);
+  type('Call');
+  expect(document.activeElement).toBe(within(cell('2026-12-18')).getByDisplayValue('Call'));
+});
+
+it('opens a full day for a task you move to it', async () => {
+  await start([...busy(6), task('m', 'Move me', '2026-12-21', { position: 9 })]);
+  drag('Move me', cell('2026-12-18'));
+  expect(inDay('2026-12-18')).toContain('Move me');
+});
+
+it('opens a full day for a task that a search opened', async () => {
+  await start(busy(6));
+  act(() => {
+    history.replaceState(null, '', '#/todo/b5');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+  await waitFor(() => expect(inDay('2026-12-18')).toContain('Busy 6'));
+});
+
+it('lists the tasks of a day under the month on a tablet too', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(hover: none) and (max-width: 1200px)', addEventListener() {}, removeEventListener() {} }));
+  await start([task('b', 'Now', '2026-12-16')]);
+  expect(inDay('2026-12-16')).toEqual([]);
+  expect(inList('Wed, Dec 16')).toEqual(['Now']);
+});
+
+it('opens the menu of a day beside its number too', async () => {
+  await start();
+  fireEvent.click(cell('2026-12-24').querySelector('.menu')!);
+  expect(screen.getByRole('menu', { name: 'Add on Thu, Dec 24' })).toBeTruthy();
 });

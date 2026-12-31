@@ -839,12 +839,6 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     },
   });
 
-  const newTask = (
-    <button type="button" className="button button--primary" title="New task (N)" onClick={() => addField.current?.focus()}>
-      New task
-    </button>
-  );
-
   return (
     <div ref={root} className="page todos" data-view={onDeleted ? 'deleted' : view} onBlur={onBlur} onMouseDown={onMouseDown} data-files-over={attachments.over === '' || undefined} {...(!onDeleted && attachments.dropProps)}>
       {(saveFailed || events.saveFailed) && (
@@ -894,8 +888,11 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
                 </button>
               </>
             )}
-            {/* In a wider window it is beside the list, which is far from here. */}
-            {view === 'list' && narrow && newTask}
+            {view === 'list' && (
+              <button type="button" className="button button--primary" title="New task (N)" onClick={() => addField.current?.focus()}>
+                New task
+              </button>
+            )}
             {view === 'calendar' && (
               <>
                 {!narrow && (
@@ -1135,7 +1132,6 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
           todos={listed}
           addTo={showsAll ? target.name : undefined}
           field={addField}
-          newTask={!narrow && newTask}
           sort={sort}
           onSort={(next) => {
             setSort(next);

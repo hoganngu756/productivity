@@ -210,17 +210,17 @@ export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onConnect,
         )}
         items={[
           ...links.map((href, i) => ({ label: `Open ${names[i]}`, onSelect: () => openLink(href) })),
-          day('Today', today),
+          { ...day('Today', today), group: 'Due' },
           day('Tomorrow', addDays(today, 1)),
           { label: 'Pick a date', onSelect: () => date.current?.showPicker?.() },
           ...(due ? [day('Remove date', null)] : []),
           ...(todo.doneAt === null ? [{ label: 'Repeat', onSelect: onRepeat }] : []),
-          { label: 'Attach file', onSelect: onAttach },
+          { label: 'Attach file', group: '', onSelect: onAttach },
           ...(onConnect ? [{ label: 'Connect', onSelect: onConnect }] : []),
           ...(onSize ? [{ label: 'Resize', onSelect: onSize }] : []),
           ...(onMoveTo ? [{ label: 'Move to board', onSelect: onMoveTo }] : []),
           ...moves,
-          { label: 'Delete', danger: true, onSelect: onDelete },
+          { label: 'Delete', group: '', danger: true, onSelect: onDelete },
         ]}
       />
       <input

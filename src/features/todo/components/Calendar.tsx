@@ -10,6 +10,9 @@ import { TaskCheck, TaskDue, TaskMenu, TaskRepeat, TaskText, taskState, type Tas
 
 const ARROWS: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
+/** How many events and tasks a day shows, unless it is opened. One more than that shows too: "+1 more" would take its place. */
+const SHOWN = 3;
+
 /** A day to go to. After an undo, only if none of the days it was about shows. */
 export interface GoTo {
   day: string;
@@ -42,13 +45,18 @@ const dayOf = (dragged: Dragged) => ('todo' in dragged ? dragged.todo.due : drag
 /** The events and tasks on their days, a month at a time. Tasks without a date are beside it. */
 export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAfter, onMove, onAddEvent, onOpenEvent, onMoveEvent, goTo, dayInView }: Props) {
   const root = useRef<HTMLDivElement>(null);
-  const narrow = useMedia('(max-width: 640px)');
+  const small = useMedia('(max-width: 640px)');
+  /** Its days have less room, as the "..." buttons always show. The same as in global.css. */
+  const tablet = useMedia('(hover: none) and (max-width: 1200px)');
+  const narrow = small || tablet;
   const [month, setMonth] = useState(monthOf(today));
   /** Where the arrow keys are. On a phone, also the day whose tasks are listed. */
   const [picked, setPicked] = useState(today);
   const [dragged, setDragged] = useState<Dragged | null>(null);
   /** The day under the dragged task, or "none" for the list without dates. */
   const [over, setOver] = useState<string | null>(null);
+  /** The full day that shows all it has. */
+  const [opened, setOpened] = useState<string | null>(null);
   const days = monthDays(month);
   const on = (day: string) => todos.filter((t) => t.due === day);
   const undated = todos.filter((t) => t.due === null);
@@ -59,12 +67,26 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
     setPicked(next === monthOf(today) ? today : `${next}-01`);
   };
 
+  // What you add or move to a full day doesn't end up among what it hides.
+  const places = [
+    ...todos.flatMap(({ id, due }) => (due ? [`${due} ${id}`] : [])),
+    ...events.flatMap(({ id, day, feed }) => (feed ? [] : [`${day} ${id}`])),
+  ];
+  const [knownPlaces, setKnownPlaces] = useState(places);
+  if (places.join() !== knownPlaces.join()) {
+    setKnownPlaces(places);
+    const came = places.filter((place) => !knownPlaces.includes(place));
+    // With several, such as those of another board, it's not about one day.
+    if (came.length === 1) setOpened(came[0].split(' ')[0]);
+  }
+
   const found = todos.find((t) => taskProps(t).found);
   const foundId = found?.id;
   useLayoutEffect(() => {
     if (!found?.due) return;
     setMonth(monthOf(found.due));
     setPicked(found.due);
+    setOpened(found.due);
     // Only when it is opened, not when its date changes.
   }, [foundId]);
 
@@ -73,6 +95,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
     const seen = goTo.unlessShown && days.find(goTo.unlessShown);
     if (!seen) setMonth(monthOf(goTo.day));
     setPicked(seen ?? goTo.day);
+    setOpened(seen ?? goTo.day);
   }, [goTo]);
 
   /** What to focus once it's where it goes: a day, or a task that moved. */
@@ -164,7 +187,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
     },
   });
 
-  const list = (label: string, tasks: Todo[], dates = false) =>
+  const list = (label: string, tasks: Todo[], { dates = false, inMonth = false } = {}) =>
     tasks.length > 0 && (
       <ul className="cal-tasks" aria-label={label}>
         {tasks.map((todo) => {
@@ -174,6 +197,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
               key={todo.id}
               {...props}
               dates={dates}
+              inMonth={inMonth}
               overdue={isMissed(todo)}
               fixed={narrow}
               // Not among the overdue ones: it would be late right away.
@@ -195,8 +219,8 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
       </ul>
     );
 
-  const eventList = (day: string) => {
-    const those = eventsOn(events, day);
+  const eventList = (day: string, limit?: number) => {
+    const those = eventsOn(events, day).slice(0, limit);
     return (
       those.length > 0 && (
         <ul className="cal-tasks" aria-label={`Events on ${dayName(day)}`}>
@@ -267,6 +291,9 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
                 {days.slice(week * 7, week * 7 + 7).map((day) => {
                   const tasks = on(day);
                   const happens = eventsOn(events, day);
+                  const total = happens.length + tasks.length;
+                  const full = total > SHOWN + 1;
+                  const limit = full && opened !== day ? SHOWN : total;
                   const late = tasks.filter(isMissed).length;
                   const counted = (n: number, what: string) => (n === 0 ? '' : `, ${n} ${what}${n === 1 ? '' : 's'}`);
                   return (
@@ -278,7 +305,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
                       data-picked={(narrow && day === focusable) || undefined}
                       {...dropProps(day, day)}
                       onClick={(e) => {
-                        if (narrow || (e.target as HTMLElement).closest('li, .menu') || wasWriting.current || wasInMenu.current) return;
+                        if (narrow || (e.target as HTMLElement).closest('li, button, [role="menu"]') || wasWriting.current || wasInMenu.current) return;
                         // Counted as one with the mouse, so that the menu doesn't choose an item yet.
                         const click = new MouseEvent('click', { bubbles: true, detail: 1 });
                         e.currentTarget.querySelector('.cal__day')!.dispatchEvent(click);
@@ -314,8 +341,19 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
                           ]}
                         />
                       )}
-                      {!narrow && eventList(day)}
-                      {!narrow && list(dayName(day), tasks)}
+                      {!narrow && eventList(day, limit)}
+                      {!narrow && list(dayName(day), tasks.slice(0, Math.max(0, limit - happens.length)), { inMonth: true })}
+                      {!narrow && full && (
+                        <button
+                          type="button"
+                          className="link-button cal__more"
+                          aria-expanded={limit === total}
+                          aria-label={limit === total ? `Show less of ${dayName(day)}` : `${total - limit} more on ${dayName(day)}`}
+                          onClick={() => setOpened(limit === total ? null : day)}
+                        >
+                          {limit === total ? 'Show less' : `+${total - limit} more`}
+                        </button>
+                      )}
                     </td>
                   );
                 })}
@@ -343,7 +381,7 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAft
         {missed.length > 0 && (
           <section aria-label="Overdue">
             <h3>Overdue</h3>
-            {list('Overdue', missed, true)}
+            {list('Overdue', missed, { dates: true })}
           </section>
         )}
         <section aria-label="No date" {...dropProps('none', null)}>
@@ -366,6 +404,8 @@ const Step = ({ label, keys, path, onClick }: { label: string; keys: string; pat
 interface TaskItemProps extends TaskProps {
   /** Says its date, where that isn't clear from its place. */
   dates: boolean;
+  /** In a day of the month, where there is little room. */
+  inMonth: boolean;
   /** Said without the date, where its place shows that. */
   overdue: boolean;
   /** Can't be dragged. */
@@ -376,7 +416,7 @@ interface TaskItemProps extends TaskProps {
 }
 
 /** Click it to write, or drag it to another day. */
-function CalendarTask({ dates, overdue, fixed, dragging, onDrag, onAddAfter, ...task }: TaskItemProps) {
+function CalendarTask({ dates, inMonth, overdue, fixed, dragging, onDrag, onAddAfter, ...task }: TaskItemProps) {
   const [writing, setWriting] = useState(false);
   const row: RefObject<HTMLLIElement> = useRef(null);
   const { className, ...state } = taskState(task);
@@ -396,7 +436,7 @@ function CalendarTask({ dates, overdue, fixed, dragging, onDrag, onAddAfter, ...
       ref={row}
       {...state}
       className={`cal-task ${className}`}
-      title={writing ? undefined : task.todo.title}
+      title={writing ? undefined : task.board ? `${task.todo.title} (${task.board})` : task.todo.title}
       data-dragging={dragging || undefined}
       // Text you're writing in is selected with the mouse instead.
       draggable={!fixed && !writing}
@@ -446,7 +486,7 @@ function CalendarTask({ dates, overdue, fixed, dragging, onDrag, onAddAfter, ...
               items={task.boardChoice}
             />
           ) : (
-            <span className="cal-task__board">{task.board}</span>
+            <span className={inMonth ? 'cal-task__board visually-hidden' : 'cal-task__board'}>{task.board}</span>
           ))}
       </div>
       <TaskFiles {...task} />

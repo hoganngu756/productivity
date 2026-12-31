@@ -8,9 +8,9 @@ afterEach(() => {
 });
 
 /** Opens a menu 200px high in a window 768px high, from a button 30px high. */
-function open(buttonTop: number, floating = false) {
+function open(buttonTop: number, floating = false, fromStart = false) {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
-  render(<Menu label="Options" floating={floating} items={[{ label: 'Delete', onSelect: () => {} }]} />);
+  render(<Menu label="Options" floating={floating} fromStart={fromStart} items={[{ label: 'Delete', onSelect: () => {} }]} />);
   const button = screen.getByRole('button', { name: 'Options' });
   button.getBoundingClientRect = () => new DOMRect(300, buttonTop, 30, 30);
   fireEvent.click(button);
@@ -33,12 +33,27 @@ it('does so too when floating', () => {
   expect(open(700, true).top).toBe('496px');
 });
 
-it('ends at the bottom of a window that is too low for it, when floating', () => {
+it('goes beside its button, all in view, when it fits neither below nor above', () => {
   vi.stubGlobal('innerHeight', 300);
-  expect(open(100, true).maxHeight).toBe('158px');
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000);
+  // From 92 to 292.
+  const style = open(100);
+  expect(style.top).toBe('92px');
+  expect(style.left).toBe('296px');
+  cleanup();
+  const floating = open(100, true);
+  expect(floating.top).toBe('92px');
+  expect(floating.left).toBe('296px');
+  expect(floating.maxHeight).toBe('');
+  vi.unstubAllGlobals();
+});
+
+it('ends at the bottom of a window that is too low for it, when it opens from the start of its row', () => {
+  vi.stubGlobal('innerHeight', 300);
+  expect(open(100, true, true).maxHeight).toBe('158px');
   vi.unstubAllGlobals();
   cleanup();
-  expect(open(100, true).maxHeight).toBe('');
+  expect(open(100, true, true).maxHeight).toBe('');
 });
 
 it('points at the first item only when opened with the keyboard', () => {
@@ -71,4 +86,18 @@ it('keeps what comes after the line in view, and scrolls the rest to the picked 
   fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
   expect(document.activeElement?.textContent).toBe('One');
   Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+});
+
+it('has groups with a line between them, and a name where one needs it', () => {
+  const onSelect = vi.fn();
+  const item = (label: string) => ({ label, onSelect });
+  render(<Menu label="Options" items={[item('Open'), { ...item('Today'), group: 'Due' }, item('Tomorrow'), { ...item('Attach'), group: '' }, item('Delete')]} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Options' }));
+  const labels = (el: Element) => [...el.querySelectorAll('button')].map((b) => b.textContent);
+  expect(labels(screen.getByRole('group', { name: 'Due' }))).toEqual(['Today', 'Tomorrow']);
+  expect(screen.getAllByRole('group').map(labels)).toEqual([['Open'], ['Today', 'Tomorrow'], ['Attach', 'Delete']]);
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'End' });
+  expect(document.activeElement?.textContent).toBe('Delete');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Tomorrow' }));
+  expect(onSelect).toHaveBeenCalledOnce();
 });

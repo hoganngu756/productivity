@@ -7,6 +7,8 @@ export interface MenuItem {
   danger?: boolean;
   /** With a line above it. */
   apart?: boolean;
+  /** Starts a group, with a line above it, up to the next one that does. Its name shows too, unless it's ''. Not together with `apart`. */
+  group?: string;
   /** For a menu to pick one of several from: whether it is this one. */
   checked?: boolean;
   /** A picture of the choice, shown above its label. */
@@ -59,15 +61,32 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
     const above = top - GAP - offsetHeight;
     // Above the button when it would run off the bottom of the window, if it fits there.
     const up = bottom + GAP + offsetHeight > window.innerHeight - EDGE && above >= EDGE;
+    // Where it fits neither below nor above: beside the button, as low as the window allows. Not over it, where a second click would choose something.
+    const beside = !up && !(floating && fromStart) && bottom + GAP + offsetHeight > window.innerHeight - EDGE;
+    const lowest = Math.max(EDGE, window.innerHeight - EDGE - offsetHeight);
+    const before = start - GAP - offsetWidth >= EDGE;
     if (!floating) {
+      if (beside) {
+        const wanted = before ? start - GAP - offsetWidth : right + GAP;
+        const x = Math.max(EDGE, Math.min(wanted, document.documentElement.clientWidth - offsetWidth - EDGE));
+        // Its place counts from the button, in pixels that are smaller on a board that is zoomed out.
+        const at = (px: number) => {
+          Object.assign(style, { top: `${px}px`, left: `${px}px`, right: 'auto', transformOrigin: 'top left' });
+          return list.current!.getBoundingClientRect();
+        };
+        const [from, to] = [at(0), at(100)];
+        const size = (to.top - from.top) / 100 || 1;
+        Object.assign(style, { top: `${(lowest - from.top) / size}px`, left: `${(x - from.left) / size}px` });
+      }
       if (up) Object.assign(style, { top: 'auto', bottom: `calc(100% + ${GAP}px)`, transformOrigin: 'bottom right' });
       return;
     }
-    const left = Math.min(fromStart ? start : right - offsetWidth, document.documentElement.clientWidth - offsetWidth - EDGE);
-    Object.assign(style, { position: 'fixed', top: `${up ? above : bottom + GAP}px`, left: `${Math.max(EDGE, left)}px`, right: 'auto' });
+    const wanted = beside ? (before ? start - GAP - offsetWidth : right + GAP) : fromStart ? start : right - offsetWidth;
+    const left = Math.min(wanted, document.documentElement.clientWidth - offsetWidth - EDGE);
+    Object.assign(style, { position: 'fixed', top: `${up ? above : beside ? lowest : bottom + GAP}px`, left: `${Math.max(EDGE, left)}px`, right: 'auto' });
     // It scrolls instead of running off the bottom.
     const room = window.innerHeight - EDGE - bottom - GAP;
-    if (!up && offsetHeight > room) style.maxHeight = `${Math.max(room, 120)}px`;
+    if (!up && !beside && offsetHeight > room) style.maxHeight = `${Math.max(room, 120)}px`;
     // It would stay behind while its button moves on.
     const onScroll = () => {
       const now = anchor.getBoundingClientRect();
@@ -134,6 +153,22 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
     </button>
   );
 
+  const starts = items.flatMap((item, i) => (item.group === undefined ? [] : [i]));
+  const groups = [...new Set([0, ...starts])].map((from, i, all) => ({ from, items: items.slice(from, all[i + 1]) }));
+  const rows = () => {
+    if (starts.length === 0) return items.slice(Math.max(line, 0)).map((item, i) => row(item, Math.max(line, 0) + i));
+    return groups.map(({ from, items: those }) => (
+      <div key={from} className="menu__group" role="group" aria-label={those[0].group || undefined}>
+        {those[0].group && (
+          <div className="menu__heading" aria-hidden="true">
+            {those[0].group}
+          </div>
+        )}
+        {those.map((item, i) => row(item, from + i))}
+      </div>
+    ));
+  };
+
   return (
     <div
       className="menu"
@@ -165,7 +200,7 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
         <div ref={list} className="menu__list" role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}>
           {top?.(close)}
           {line > 0 && <div className="menu__scroll">{items.slice(0, line).map(row)}</div>}
-          {items.slice(Math.max(line, 0)).map((item, i) => row(item, Math.max(line, 0) + i))}
+          {rows()}
         </div>
       )}
     </div>

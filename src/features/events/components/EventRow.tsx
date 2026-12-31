@@ -16,10 +16,10 @@ export function EventRow({ events, today, onOpen, onMore }: Props) {
   // So that the date fits, also beside a link.
   const small = useMedia('(max-width: 960px)');
   const medium = useMedia('(max-width: 1240px)');
-  // Little room in both directions: the same size as in global.css.
-  const oneLine = useMedia('(max-width: 640px) and (max-height: 600px)');
+  // So that the board or the list isn't pushed down: the same size as in global.css.
+  const phone = useMedia('(max-width: 640px)');
   if (events.length === 0) return null;
-  const next = events.slice(0, oneLine ? 1 : small ? 2 : medium ? 3 : 4);
+  const next = events.slice(0, phone ? 1 : small ? 2 : medium ? 3 : 4);
   const more = events.length - next.length;
   return (
     <section className="event-row" aria-label="Coming up">

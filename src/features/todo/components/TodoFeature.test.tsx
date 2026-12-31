@@ -343,15 +343,13 @@ it('opens the calendar from a date', async () => {
   delete (HTMLInputElement.prototype as Partial<HTMLInputElement>).showPicker;
 });
 
-it('has New task beside the list, or in the header of a narrow window', async () => {
-  await start([task('a', 'One', 0)], 'list');
+it('has New task in the header, where the other views have their button, also for an empty list', async () => {
   const button = () => screen.getByRole('button', { name: 'New task' });
-  expect(button().closest('.task-list')).toBeTruthy();
-  cleanup();
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('640px'), addEventListener() {}, removeEventListener() {} }));
   await start([task('a', 'One', 0)], 'list');
   expect(button().closest('header')).toBeTruthy();
-  vi.unstubAllGlobals();
+  cleanup();
+  await start([], 'list');
+  expect(button().closest('header')).toBeTruthy();
 });
 
 it('goes to the end of the list to add a task', async () => {

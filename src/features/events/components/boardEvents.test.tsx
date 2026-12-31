@@ -106,8 +106,8 @@ it('says how to start on a board without tasks', async () => {
   expect(screen.getByText(/^Click anywhere/)).toBeTruthy();
 });
 
-it('keeps to the next event on one line in a small window, to leave room for the board', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: /max-height/.test(query), addEventListener() {}, removeEventListener() {} }));
+it('keeps to the next event on a phone, so that the tasks are in view', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 640px)' || query === '(max-width: 960px)', addEventListener() {}, removeEventListener() {} }));
   try {
     await start([event('Interview', '2026-12-17'), event('Exam', '2026-12-18'), event('Trip', '2026-12-20')]);
     expect(shown()).toEqual(['TomorrowInterview']);

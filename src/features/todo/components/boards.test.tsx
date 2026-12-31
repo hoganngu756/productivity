@@ -441,3 +441,13 @@ it('zooms from beside the other buttons, where it covers no notes', async () => 
   await start([task('One')]);
   expect(screen.getByRole('group', { name: 'Zoom' }).closest('header')).toBeTruthy();
 });
+
+it('says on the calendar which board a task is on when you point at it, to leave room for its name', async () => {
+  await start([task('One', undefined, { due: dayStamp() }), task('Two', 'work')], TWO);
+  choose('Calendar');
+  const item = (title: string) => screen.getByRole('checkbox', { name: title }).closest('li')!;
+  expect(item('One').querySelector('.cal-task__board')!.className).toContain('visually-hidden');
+  expect(item('One').title).toBe('One (My board)');
+  // Beside the month there is room.
+  expect(item('Two').querySelector('.cal-task__board')!.className).not.toContain('visually-hidden');
+});

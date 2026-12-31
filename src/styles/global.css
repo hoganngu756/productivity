@@ -263,6 +263,20 @@ textarea {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 }
 
+/* Easier to hit with a finger: 36px high, and some more around it that doesn't show. */
+@media (hover: none) {
+  .segmented__option {
+    position: relative;
+    padding-block: 8px;
+  }
+
+  .segmented__option::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+}
+
 /* On the Timer's link while it runs. Doesn't say for how long. */
 .segmented__option:has(.running-mark) {
   position: relative;
@@ -1494,6 +1508,18 @@ textarea {
   inset: -5px 0 auto;
   height: 1px;
   background: var(--border);
+}
+
+.menu__group + .menu__group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.menu__heading {
+  padding: 4px 12px 2px;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .menu__item[data-danger] {
@@ -4450,28 +4476,10 @@ textarea {
   flex: none;
 }
 
+/* On a phone: only the next event, without the heading, so that the board or the list isn't pushed out of view. */
 @media (max-width: 640px) {
   .event-row {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .event-row ul {
-    flex: 1 0 100%;
-    order: 1;
-    flex-direction: column;
-  }
-
-  .event-row li {
-    flex: none;
-  }
-}
-
-/* A small window: one event on one line, so that the board isn't pushed out of view. */
-@media (max-width: 640px) and (max-height: 600px) {
-  .event-row {
-    flex-wrap: nowrap;
+    gap: 12px;
   }
 
   .event-row h2 {
@@ -4482,11 +4490,17 @@ textarea {
     clip-path: inset(50%);
   }
 
-  .event-row ul {
+  .event-row li {
     flex: 1;
-    order: 0;
   }
 
+  .event-row__more {
+    padding: 8px 0;
+  }
+}
+
+/* A small window: it's on one line. */
+@media (max-width: 640px) and (max-height: 600px) {
   .event-row li > button {
     display: flex;
     align-items: baseline;
@@ -5614,6 +5628,13 @@ button.pin .pin__grip {
   inset: -9px;
 }
 
+@media (hover: none) {
+  /* Mostly to the left: beside it is the date, or the text. */
+  .task-check::before {
+    inset: -13px -9px -13px -15px;
+  }
+}
+
 .task-check::after {
   content: '';
   position: absolute;
@@ -5807,6 +5828,8 @@ button.task-due[data-overdue]:hover {
 }
 
 .task-menu .menu__list {
+  /* All of it shows where the window is high enough. */
+  max-height: min(560px, calc(100vh - 16px));
   cursor: default;
 }
 
@@ -5942,18 +5965,6 @@ button.task-due[data-overdue]:hover {
   margin: -12px 0 4px;
 }
 
-.task-list .note-list-bar:has(.button) {
-  margin: 0 0 8px;
-}
-
-.task-list .note-list-bar:has(.button) label {
-  margin-left: 0;
-}
-
-.task-list .note-list-bar .button {
-  margin-left: auto;
-}
-
 .task-list__add {
   display: flex;
   align-items: center;
@@ -5977,6 +5988,21 @@ button.task-due[data-overdue]:hover {
   line-height: 34px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Under the task, which would have little room beside it. */
+@media (max-width: 640px) {
+  .task-line:has(.task-line__board) .task-text {
+    margin-bottom: 18px;
+  }
+
+  .task-line__board {
+    position: absolute;
+    bottom: 5px;
+    left: 30px;
+    max-width: calc(100% - 72px);
+    line-height: 18px;
+  }
 }
 
 .task-line button.task-due {
@@ -6118,6 +6144,15 @@ button.task-due[data-overdue]:hover {
   background: var(--text);
   color: var(--bg);
   font-weight: 600;
+}
+
+.cal__more {
+  display: block;
+  width: 100%;
+  min-height: 26px;
+  padding: 2px 6px;
+  font-size: 0.8rem;
+  text-align: left;
 }
 
 .cal [data-over] {
@@ -6606,8 +6641,8 @@ button.cal-task__board svg {
   }
 }
 
-/* Only dots fit in a day; the tasks of the one you pick are below. */
-@media (max-width: 640px) {
+/* Only dots fit in a day; the tasks of the one you pick are below. The same as in Calendar.tsx. */
+@media (max-width: 640px), (hover: none) and (max-width: 1200px) {
   .cal__grid {
     height: auto;
   }
@@ -6668,8 +6703,23 @@ button.cal-task__board svg {
   }
 
   .cal-task {
-    padding: 8px 40px 8px 10px;
+    padding: 10px 40px 10px 10px;
     cursor: pointer;
+  }
+
+  /* As large as on a note. */
+  .page .cal-task .task-check {
+    width: 20px;
+    height: 20px;
+  }
+
+  .cal-task .task-check::before {
+    inset: -12px -8px -12px -16px;
+  }
+
+  .cal-task .task-check::after {
+    top: 3px;
+    left: 6px;
   }
 
   .page .cal-task .task-text textarea,
