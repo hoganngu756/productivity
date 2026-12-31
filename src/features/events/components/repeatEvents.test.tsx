@@ -20,10 +20,15 @@ async function start(events: CalendarEvent[] = [LECTURE]) {
   const storage = createMemoryAdapter();
   await storage.set('calendar.events', events);
   await storage.set('todo.view', 'calendar');
-  const store = createEventStore(storage);
+  const changed: (() => void)[] = [];
+  const store = { ...createEventStore(storage), subscribe: (tell: () => void) => (changed.push(tell), () => {}) };
   const todoStore = createTodoStore(storage);
   const initial = (await store.load())!;
   const view = await loadTodoView(storage);
+  otherWindow = async (events) => {
+    await storage.set('calendar.events', events);
+    await act(async () => changed.forEach((tell) => tell()));
+  };
   const Page = () => <TodoFeature data={useTodos({ initial: [], store: todoStore })} events={useEvents({ initial, store })} view={view} />;
   render(<Page />);
   return async () => {
@@ -31,6 +36,9 @@ async function start(events: CalendarEvent[] = [LECTURE]) {
     return (await store.load())!.filter((e) => e.deletedAt === null);
   };
 }
+/** Stores these from another window. */
+let otherWindow: (events: CalendarEvent[]) => Promise<void>;
+const key = (name: string, more: KeyboardEventInit) => fireEvent.keyDown(document.activeElement ?? document.body, { key: name, ...more });
 const cell = (day: string) => document.querySelector<HTMLElement>(`td[data-day="${day}"]`)!;
 const shown = () => [...document.querySelectorAll<HTMLElement>('td [data-event]')].map((el) => `${el.closest('td')!.dataset.day!.slice(5)} ${el.textContent!.replace(/^.*M/, '').trim()}`);
 const ALL = ['12-02 Lecture', '12-09 Lecture', '12-16 Lecture', '12-23 Lecture', '12-30 Lecture'];
@@ -177,4 +185,89 @@ it('lists it once under Coming up, and opens the next one from a search', async 
   expect(screen.getByLabelText<HTMLInputElement>('Date').value).toBe('2026-12-23');
   press('Cancel');
   expect(within(screen.getByRole('region', { name: 'Coming up' })).getAllByRole('button')).toHaveLength(1);
+});
+
+it('can be undone after an event starts to repeat', async () => {
+  const saved = await start([{ ...createEvent({ title: 'Lecture', day: '2026-12-09' }), id: 'p', updatedAt: 1 }]);
+  openOn('2026-12-09');
+  fill('Repeat', 'daily');
+  press('Save');
+  expect(shown().length).toBeGreaterThan(20);
+  key('z', { ctrlKey: true });
+  expect(shown()).toEqual(['12-09 Lecture']);
+  expect((await saved())[0].repeat).toBeUndefined();
+});
+
+it('moves one and changes how all repeat at once, without losing the first', async () => {
+  await start();
+  openOn('2026-12-16');
+  fill('Date', '2026-12-17');
+  fill('Until', '2026-12-23');
+  expect(screen.getByText('This changes all of them. The new date only moves this one.')).toBeTruthy();
+  press('Save');
+  expect(shown()).toEqual(['12-02 Lecture', '12-09 Lecture', '12-17 Lecture', '12-23 Lecture']);
+  expect(screen.getByText('Changed all of “Lecture”, and moved this one to Thu, Dec 17.')).toBeTruthy();
+  press('Undo');
+  expect(shown()).toEqual(ALL);
+  // The new day is one of those it repeats on now.
+  openOn('2026-12-16');
+  fill('Date', '2026-12-17');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Wednesday' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Thursday' }));
+  press('Save');
+  expect(shown().map((one) => one.slice(0, 5))).toEqual(['12-03', '12-10', '12-17', '12-24', '12-31']);
+});
+
+it('says when a change is for all of them, or removes the others', async () => {
+  await start();
+  openOn('2026-12-16');
+  fill('Title', 'Seminar');
+  expect(screen.queryByText(/This changes all/)).toBeNull();
+  fill('Until', '2026-12-23');
+  expect(screen.getByText('This changes all of them.')).toBeTruthy();
+  fill('Repeat', 'none');
+  expect(screen.getByText('This keeps only this one, and removes the others.')).toBeTruthy();
+});
+
+it('shows on the calendar that it repeats', async () => {
+  await start([LECTURE, { ...createEvent({ title: 'Once', day: '2026-12-10' }), id: 'o', updatedAt: 1 }]);
+  expect(within(cell('2026-12-09')).getByRole('img', { name: 'Repeats every Wed' })).toBeTruthy();
+  expect(within(cell('2026-12-10')).queryByRole('img')).toBeNull();
+});
+
+it.each([['one of them', LECTURE, ONE, 1], ['all', LECTURE, new RegExp(EACH), 5], ['a single one', { ...createEvent({ title: 'Lecture', day: '2026-12-09' }), id: 'l', updatedAt: 1 }, null, 1]] as const)(
+  'keeps what you change about %s when another window deleted it',
+  async (_, event, which, count) => {
+    const saved = await start([event]);
+    openOn('2026-12-09');
+    fill('Title', 'Exam');
+    await otherWindow([{ ...event, deletedAt: Date.now(), updatedAt: Date.now() + 5 }]);
+    expect(shown()).toEqual([]);
+    press('Save');
+    if (which) answer(which, 'Save');
+    expect(shown()).toHaveLength(count);
+    expect(shown()).toContain('12-09 Exam');
+    expect(screen.getByText('“Exam” had been deleted, so it was added again.')).toBeTruthy();
+    expect(await saved()).toHaveLength(1);
+  },
+);
+
+it('keeps the focus near an event that you delete or move', async () => {
+  await start([LECTURE, { ...createEvent({ title: 'Once', day: '2026-12-10' }), id: 'o', updatedAt: 1 }]);
+  const focusOn = (day: string) => act(() => cell(day).querySelector<HTMLElement>('[data-event]')!.focus());
+  const has = (find: () => Element | null) => waitFor(() => {
+    expect(find()).toBeTruthy();
+    expect(document.activeElement).toBe(find());
+  });
+  focusOn('2026-12-10');
+  openOn('2026-12-10');
+  press('Delete');
+  await has(() => cell('2026-12-10').querySelector('.cal__day'));
+  focusOn('2026-12-09');
+  openOn('2026-12-09');
+  fill('Date', '2026-12-11');
+  press('Save');
+  await has(() => cell('2026-12-11').querySelector('[data-event]'));
+  key('z', { ctrlKey: true });
+  await has(() => cell('2026-12-09').querySelector('[data-event]'));
 });

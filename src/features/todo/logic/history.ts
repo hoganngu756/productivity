@@ -21,7 +21,8 @@ export interface Change {
 export const LISTS = ['todos', 'boards', 'events'] as const;
 
 const keysOf = (item: Item) => Object.keys(item) as (keyof Item)[];
-const changedKeys = (a: Item, b: Item) => keysOf(b).filter((key) => key !== 'updatedAt' && JSON.stringify(a[key]) !== JSON.stringify(b[key]));
+/** Also those that only one of them has, such as how an event repeats. */
+const changedKeys = (a: Item, b: Item) => keysOf({ ...a, ...b }).filter((key) => key !== 'updatedAt' && JSON.stringify(a[key]) !== JSON.stringify(b[key]));
 /** An empty note is nothing to bring back. */
 const isNothing = ({ list }: Change, item: Item | undefined) => !item || (list === 'todos' && (!isLive(item) || isBlank(item as Todo)));
 

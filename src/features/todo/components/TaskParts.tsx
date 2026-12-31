@@ -6,7 +6,7 @@ import { withMod } from '../../../lib/keys';
 import { linkNames, openLink, webLinks } from '../../../lib/webLinks';
 import type { TodoPatch } from '../hooks/useTodos';
 import { editMarks, kindsAt, segments, toggleMark, type MarkKind } from '../logic/marks';
-import { repeatLabel } from '../../../lib/repeat';
+import { RepeatSign } from '../../../components/RepeatSign';
 import { COLORS, addDays, dueLabel, isBlank, isDay, todoName, type Todo } from '../logic/todo';
 
 /** What a note and a line of the list have in common. */
@@ -86,14 +86,7 @@ export function TaskDue({ todo, today }: TaskProps) {
 /** Marks a task that comes back. */
 export function TaskRepeat({ todo: { repeat, doneAt } }: TaskProps) {
   if (!repeat || doneAt !== null) return null;
-  const label = `Repeats ${repeatLabel(repeat)}`;
-  return (
-    <span className="task-repeat" role="img" aria-label={label} title={label}>
-      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 7.5V7a2.5 2.5 0 0 1 2.5-2.5H13M11 2.5l2 2-2 2M13 8.5V9a2.5 2.5 0 0 1-2.5 2.5H3M5 13.5l-2-2 2-2" />
-      </svg>
-    </span>
-  );
+  return <RepeatSign repeat={repeat} className="task-repeat" />;
 }
 
 const KEYS: Partial<Record<string, MarkKind>> = { b: 'bold', i: 'italic', u: 'underline' };

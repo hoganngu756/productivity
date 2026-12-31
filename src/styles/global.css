@@ -6128,6 +6128,12 @@ button.cal-task__board svg {
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
 
+.cal-event__repeat svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+
 .cal-event__time {
   font-weight: 600;
 }
@@ -6279,6 +6285,10 @@ button.cal-task__board svg {
 
 .event-window .repeat__days span {
   min-width: 0;
+}
+
+.event-window__repeat > :empty {
+  display: none;
 }
 
 .event-window__link {

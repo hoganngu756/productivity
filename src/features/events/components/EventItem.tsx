@@ -1,3 +1,4 @@
+import { RepeatSign } from '../../../components/RepeatSign';
 import { eventName, repeatsLabel, startLabel, timeLabel, type CalendarEvent } from '../logic/event';
 
 interface Props {
@@ -30,7 +31,8 @@ export function EventItem({ event, over, fixed, dragging, onDrag, onOpen }: Prop
       onDragEnd={() => onDrag(false)}
     >
       <button type="button" data-event={event.id} data-on={event.day} title={`${timeLabel(event)}: ${name}${event.repeat ? `, ${repeatsLabel(event)}` : ''}`} onClick={onOpen}>
-        {event.start && <span className="cal-event__time">{startLabel(event)}</span>} <span>{name}</span>
+        {event.start && <span className="cal-event__time">{startLabel(event)}</span>}{' '}
+        {event.repeat && <RepeatSign repeat={event.repeat} className="cal-event__repeat" />} <span>{name}</span>
       </button>
     </li>
   );
