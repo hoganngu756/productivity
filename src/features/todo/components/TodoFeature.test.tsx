@@ -445,7 +445,24 @@ it('remembers how the board and the list were left', async () => {
   first.saveWidths!({ board: 800 });
   first.saveSort!('date');
   first.saveColor!('pink');
-  expect(await loadTodoView(storage)).toMatchObject({ initial: 'list', widths: { board: 800 }, sort: 'date', color: 'pink' });
+  first.saveDraft!('Half');
+  expect(await loadTodoView(storage)).toMatchObject({ initial: 'list', widths: { board: 800 }, sort: 'date', color: 'pink', draft: 'Half' });
+});
+
+it('keeps what you were typing in the field for a new task, in another view and after a reload', async () => {
+  const saveDraft = vi.fn();
+  const { saved } = await start([], 'list', { draft: 'Buy', saveDraft });
+  const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Add a task' });
+  expect(field().value).toBe('Buy');
+  write(field(), 'Buy milk');
+  expect(saveDraft).toHaveBeenLastCalledWith('Buy milk');
+  choose('Board');
+  choose('List');
+  expect(field().value).toBe('Buy milk');
+  fireEvent.submit(field());
+  expect(field().value).toBe('');
+  expect(saveDraft).toHaveBeenLastCalledWith('');
+  expect((await saved()).map((t) => t.title)).toEqual(['Buy milk']);
 });
 
 it('lets go of a note when the button was released unseen, such as over a menu of the system', async () => {
@@ -524,4 +541,54 @@ it('writes on at the end after a click below the text', async () => {
   pointer(note('One'), 'pointerup', 50, 120);
   delete document_.caretPositionFromPoint;
   expect(field.selectionStart).toBe(3);
+});
+
+const enterAt = (title: string, from: number, to = from) => {
+  const el = text(title) as HTMLTextAreaElement;
+  act(() => el.focus());
+  el.setSelectionRange(from, to);
+  fireEvent.keyDown(el, { key: 'Enter' });
+};
+
+it('splits a task in the list where you press Enter, as one change', async () => {
+  const { saved } = await start([task('a', 'Milk and eggs', 0, { due: '2099-01-01', marks: [{ kind: 'bold', from: 9, to: 13 }] }), task('b', 'Two', 1)], 'list');
+  enterAt('Milk and eggs', 4, 8);
+  expect(titles('Tasks')).toEqual(['Milk', 'eggs', 'Two']);
+  const field = document.activeElement as HTMLTextAreaElement;
+  expect([field.value, field.selectionStart]).toEqual(['eggs', 0]);
+  expect((await saved()).find((t) => t.title === 'eggs')).toMatchObject({ due: '2099-01-01', marks: [{ kind: 'bold', from: 0, to: 4 }] });
+  fireEvent.keyDown(field, { key: 'z', ctrlKey: true });
+  expect(titles('Tasks')).toEqual(['Milk and eggs', 'Two']);
+});
+
+it('starts an empty one at the start and at the end of a text', async () => {
+  await start([task('a', 'Milk', 0)], 'list');
+  enterAt('Milk', 0);
+  expect(titles('Tasks')).toEqual(['Milk', '']);
+});
+
+it('gives the next one the same date while the list is sorted by that', async () => {
+  const today = dayStamp(Date.now());
+  const { saved } = await start([task('a', 'Late', 0, { due: '2020-01-01' }), task('b', 'Far', 1, { due: '2099-01-01' }), task('c', 'Farther', 2, { due: '2099-02-01' }), task('d', 'Some day', 3)], 'list', { sort: 'date' });
+  enterAt('Far', 3);
+  expect(titles('Tasks')).toEqual(['Late', 'Far', '', 'Farther', 'Some day']);
+  write(document.activeElement!, 'New');
+  enterAt('Late', 4);
+  write(document.activeElement!, 'Not late');
+  const due = Object.fromEntries((await saved()).map((t) => [t.title, t.due]));
+  expect([due.New, due['Not late']]).toEqual(['2099-01-01', today]);
+});
+
+it('makes a task of each line you paste in the field, as one change', async () => {
+  await start([], 'list', { draft: 'Buy ' });
+  const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Add a task' });
+  const paste = (value: string) => fireEvent.paste(field, { clipboardData: { files: [], types: ['text/plain'], getData: () => value } });
+  expect(paste('one line\n')).toBe(true);
+  field.setSelectionRange(4, 4);
+  expect(paste('milk\r\n\n- Eggs\n• Bread\n- [ ] 2-ply paper\n')).toBe(false);
+  expect(titles('Tasks')).toEqual(['Buy milk', 'Eggs', 'Bread', '2-ply paper']);
+  expect(field.value).toBe('');
+  expect(screen.getByText('Added 4 tasks.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(titles('Tasks')).toEqual([]);
 });

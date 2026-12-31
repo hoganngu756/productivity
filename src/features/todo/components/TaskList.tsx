@@ -19,20 +19,29 @@ interface Props {
   sort: TodoSort;
   onSort: (sort: TodoSort) => void;
   taskProps: (todo: Todo) => TaskProps;
+  /** What is typed in the field so far. */
+  draft: string;
+  onDraft: (draft: string) => void;
   onAdd: (title: string) => void;
-  onAddAfter: (todo: Todo) => void;
+  /** One for each line that was pasted. */
+  onAddAll: (titles: string[]) => void;
+  /** Enter in the text of one. */
+  onAddAfter: (todo: Todo, field: HTMLTextAreaElement) => void;
   /** Backspace in an empty one. */
   onErase: (todo: Todo) => void;
   onMove: (from: number, to: number) => void;
 }
 
+/** What starts a line in a list from somewhere else: a dash or a bullet, a box to check, or both. */
+const BULLET = /^(?:[-*•–]\s+)?(?:\[[ xX]?\]\s+)?/;
+const linesOf = (text: string) => text.split(/\r?\n|\r/).map((line) => line.trim().replace(BULLET, '').trim()).filter(Boolean);
+
 /** The same tasks as a plain bulleted list, written like one: Enter starts the next. */
-export function TaskList({ todos, field, newTask, addTo, sort, onSort, taskProps, onAdd, onAddAfter, onErase, onMove }: Props) {
+export function TaskList({ todos, field, newTask, addTo, sort, onSort, taskProps, draft, onDraft, onAdd, onAddAll, onAddAfter, onErase, onMove }: Props) {
   const addLabel = addTo ? `Add a task to ${addTo}` : 'Add a task';
   const byHand = sort === 'mine';
   /** There is nothing to sort by without dates. */
   const sortable = !byHand || todos.some((t) => t.due);
-  const [text, setText] = useState('');
   const [moved, setMoved] = useState('');
   const rows = useRef<HTMLUListElement>(null);
   const tabbed = useTabbed();
@@ -147,7 +156,7 @@ export function TaskList({ todos, field, newTask, addTo, sort, onSort, taskProps
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && !withMod(e)) {
                     e.preventDefault();
-                    if (todo.title.trim()) onAddAfter(todo);
+                    if (todo.title.trim()) onAddAfter(todo, e.currentTarget);
                     else field.current?.focus();
                   } else if (e.key === 'Backspace' && !todo.title) {
                     e.preventDefault();
@@ -164,8 +173,8 @@ export function TaskList({ todos, field, newTask, addTo, sort, onSort, taskProps
         {...tabbed}
         onSubmit={(e) => {
           e.preventDefault();
-          if (text.trim()) onAdd(text.trim());
-          setText('');
+          if (draft.trim()) onAdd(draft.trim());
+          onDraft('');
         }}
       >
         <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
@@ -178,8 +187,16 @@ export function TaskList({ todos, field, newTask, addTo, sort, onSort, taskProps
           placeholder={addLabel}
           autoComplete="off"
           enterKeyHint="done"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
+          value={draft}
+          onChange={(e) => onDraft(e.target.value)}
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData('text/plain');
+            if (linesOf(pasted).length < 2) return;
+            e.preventDefault();
+            const { selectionStart, selectionEnd } = e.currentTarget;
+            onAddAll(linesOf(draft.slice(0, selectionStart ?? draft.length) + pasted + draft.slice(selectionEnd ?? draft.length)));
+            onDraft('');
+          }}
           onKeyDown={(e) => {
             const last = [...(rows.current?.querySelectorAll('textarea') ?? [])].at(-1);
             if (e.key !== 'ArrowUp' || !last) return;

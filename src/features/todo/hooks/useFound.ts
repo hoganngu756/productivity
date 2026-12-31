@@ -18,7 +18,11 @@ export function useFound() {
   }, []);
   useEffect(() => {
     if (found === null) return;
-    const clear = () => setFound(null);
+    const clear = () => {
+      setFound(null);
+      // So that a search can open the same one again.
+      if (window.location.hash === ADDRESS + encodeURIComponent(found)) history.replaceState(history.state, '', '#/todo');
+    };
     const events = ['pointerdown', 'keydown'] as const;
     events.forEach((type) => window.addEventListener(type, clear));
     return () => events.forEach((type) => window.removeEventListener(type, clear));

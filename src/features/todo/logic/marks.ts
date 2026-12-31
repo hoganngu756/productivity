@@ -60,6 +60,10 @@ export function editMarks(marks: readonly TextMark[], before: string, after: str
   ]);
 }
 
+/** Those of a part of the text, for when that goes on by itself. */
+export const cutMarks = (marks: readonly TextMark[], from: number, to: number): TextMark[] =>
+  tidyMarks(marks.map((m) => ({ ...m, from: Math.max(m.from, from) - from, to: Math.min(m.to, to) - from })));
+
 /** The text in pieces that look the same all through, also cut at the places in `at`. */
 export function segments(text: string, marks: readonly TextMark[], at: readonly number[] = []): { text: string; kinds: MarkKind[] }[] {
   const cuts = [...new Set([0, text.length, ...at, ...marks.flatMap((m) => [m.from, m.to])])].sort((a, b) => a - b);

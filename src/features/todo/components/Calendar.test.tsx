@@ -194,3 +194,144 @@ it('lists what is due today at T, also in a narrow window', async () => {
   fireEvent.keyDown(document.body, { key: 't' });
   expect(screen.getByRole('checkbox', { name: 'Now' })).toBeTruthy();
 });
+
+const type = (text: string) => fireEvent.change(document.activeElement!, { target: { value: text } });
+const key = (name: string, more: KeyboardEventInit = {}) => fireEvent.keyDown(document.activeElement!, { key: name, ...more });
+
+it('starts the next task on the same day with Enter, and stops at an empty one', async () => {
+  const saved = await start([task('a', 'Rent', '2026-12-18')]);
+  press('Add on Fri, Dec 18');
+  pick('New task');
+  type('Milk');
+  key('Enter');
+  type('Eggs');
+  expect(key('Enter', { shiftKey: true })).toBe(true);
+  key('Enter');
+  expect(inDay('2026-12-18')).toEqual(['Rent', 'Milk', 'Eggs', '']);
+  key('Enter');
+  expect(inDay('2026-12-18')).toEqual(['Rent', 'Milk', 'Eggs']);
+  expect(document.activeElement).toBe(within(cell('2026-12-18')).getByRole('button', { name: 'Add on Fri, Dec 18' }));
+  expect((await saved()).map((t) => [t.title, t.due])).toEqual([['Rent', '2026-12-18'], ['Milk', '2026-12-18'], ['Eggs', '2026-12-18']]);
+});
+
+it('does not carry over a repeat, nor add to what is overdue', async () => {
+  const saved = await start([task('a', 'Quiz', '2026-12-18', { repeat: { days: [5] } }), task('b', 'Late', '2026-10-02')]);
+  act(() => row('Quiz').querySelector('textarea')!.focus());
+  key('Enter');
+  type('Milk');
+  expect((await saved()).find((t) => t.title === 'Milk')!.repeat).toBeNull();
+  act(() => row('Late').querySelector('textarea')!.focus());
+  key('Enter');
+  expect(inList('Overdue')).toEqual(['Late']);
+  expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Late' }));
+});
+
+const laterOn = (now: Date) => {
+  vi.setSystemTime(now);
+  act(() => void vi.advanceTimersByTime(31_000));
+};
+it('goes along to the next month at midnight, but not while you write', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(2026, 11, 31, 23, 59) });
+  await start([task('a', 'Rent', '2026-12-18')]);
+  const text = row('Rent').querySelector('textarea')!;
+  act(() => text.focus());
+  laterOn(new Date(2027, 0, 1, 0, 1));
+  expect(heading()).toBe('December 2026');
+  act(() => text.blur());
+  laterOn(new Date(2027, 0, 1, 0, 2));
+  expect(heading()).toBe('January 2027');
+});
+
+it('stays in a month you went to', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(2026, 11, 31, 23, 59) });
+  await start();
+  press('Previous month');
+  laterOn(new Date(2027, 0, 1, 0, 1));
+  expect(heading()).toBe('November 2026');
+});
+
+it('lists the new day on a phone after midnight, unless you picked another', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('640px'), addEventListener() {}, removeEventListener() {} }));
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(2026, 11, 16, 23, 59) });
+  await start([task('a', 'Rent', '2026-12-17')]);
+  laterOn(new Date(2026, 11, 17, 0, 1));
+  expect(inList('Thu, Dec 17')).toEqual(['Rent']);
+  fireEvent.click(within(cell('2026-12-20')).getByRole('button'));
+  laterOn(new Date(2026, 11, 18, 0, 1));
+  expect(within(cell('2026-12-20')).getByRole('button').getAttribute('aria-pressed')).toBe('true');
+});
+
+it('goes to the month of what was undone or done again', async () => {
+  await start([task('a', 'Rent', '2026-12-18')]);
+  drag('Rent', cell('2026-12-22'));
+  press('Next month');
+  press('Next month');
+  fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+  expect(heading()).toBe('December 2026');
+  expect(inDay('2026-12-18')).toEqual(['Rent']);
+  press('Next month');
+  press('Next month');
+  fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true, shiftKey: true });
+  expect(heading()).toBe('December 2026');
+});
+
+it('goes to the day of an event that is undone, and stays where that shows already', async () => {
+  await start();
+  press('Next month');
+  fireEvent.click(cell('2027-01-31').querySelector('.cal__day')!);
+  pick('New event');
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Exam' } });
+  press('Add event');
+  press('Next month');
+  // The first week of February has the end of January too.
+  expect(cell('2027-01-31')).toBeNull();
+  fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+  expect(heading()).toBe('January 2027');
+});
+
+it('keeps the keys on the calendar when it goes along at midnight', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(2026, 11, 31, 23, 59) });
+  await start();
+  fireEvent.keyDown(document.body, { key: 't' });
+  laterOn(new Date(2027, 0, 1, 0, 1));
+  expect(document.activeElement!.closest('td')!.dataset.day).toBe('2027-01-01');
+});
+
+it('splits a task where you press Enter, on its day', async () => {
+  const saved = await start([task('a', 'Milk eggs', '2026-12-18')]);
+  const text = row('Milk eggs').querySelector('textarea')!;
+  act(() => text.focus());
+  text.setSelectionRange(4, 4);
+  key('Enter');
+  expect((await saved()).map((t) => [t.title, t.due])).toEqual([['Milk', '2026-12-18'], ['eggs', '2026-12-18']]);
+});
+
+it('starts a new event in the month you see, or on the day that has the focus', async () => {
+  await start();
+  const date = () => screen.getByLabelText<HTMLInputElement>('Date').value;
+  press('New event');
+  expect(date()).toBe('2026-12-16');
+  press('Cancel');
+  press('Next month');
+  press('New event');
+  expect(date()).toBe('2027-01-01');
+  press('Cancel');
+  act(() => cell('2027-01-20').querySelector<HTMLElement>('.cal__day')!.focus());
+  key('e');
+  expect(date()).toBe('2027-01-20');
+});
+
+it('goes back to a task that is looked for twice', async () => {
+  await start([task('c', 'Later', '2027-03-20')]);
+  const search = () =>
+    act(async () => {
+      window.location.hash = '#/todo/c';
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  await search();
+  expect(heading()).toBe('March 2027');
+  fireEvent.pointerDown(document.body);
+  press('Next month');
+  await search();
+  expect(heading()).toBe('March 2027');
+});

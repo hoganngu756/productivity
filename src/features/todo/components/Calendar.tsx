@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MutableRefObject, type RefObject } from 'react';
 import { Menu } from '../../../components/Menu';
+import { withMod } from '../../../lib/keys';
 import { useMedia } from '../../../lib/useMedia';
 import { useShortcuts } from '../../../lib/useShortcuts';
 import { ComingUp, EventItem, eventsOn, isOver, upcoming, type CalendarEvent } from '../../events';
@@ -9,6 +10,12 @@ import { TaskCheck, TaskDue, TaskMenu, TaskRepeat, TaskText, taskState, type Tas
 
 const ARROWS: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
+/** A day to go to. After an undo, only if none of the days it was about show. */
+export interface GoTo {
+  day: string;
+  unlessShown?: string[];
+}
+
 interface Props {
   /** In the order of the list. */
   todos: Todo[];
@@ -17,19 +24,23 @@ interface Props {
   now: number;
   taskProps: (todo: Todo) => TaskProps;
   onAdd: (due: string | null) => void;
+  /** Another one on the same day, for Enter. */
+  onAddAfter: (todo: Todo, field: HTMLTextAreaElement) => void;
   onMove: (todo: Todo, due: string | null) => void;
   onAddEvent: (day: string) => void;
   onOpenEvent: (event: CalendarEvent) => void;
   onMoveEvent: (event: CalendarEvent, day: string) => void;
   /** A day to show, each time this changes. */
-  goTo: { day: string } | null;
+  goTo: GoTo | null;
+  /** Tells which day a new event is probably for. */
+  dayInView: MutableRefObject<() => string>;
 }
 
 type Dragged = { todo: Todo } | { event: CalendarEvent };
 const dayOf = (dragged: Dragged) => ('todo' in dragged ? dragged.todo.due : dragged.event.day);
 
 /** The events and tasks on their days, a month at a time. Tasks without a date are beside it. */
-export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, onAddEvent, onOpenEvent, onMoveEvent, goTo }: Props) {
+export function Calendar({ todos, events, today, now, taskProps, onAdd, onAddAfter, onMove, onAddEvent, onOpenEvent, onMoveEvent, goTo, dayInView }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const narrow = useMedia('(max-width: 640px)');
   const [month, setMonth] = useState(monthOf(today));
@@ -59,8 +70,9 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
 
   useLayoutEffect(() => {
     if (!goTo) return;
-    setMonth(monthOf(goTo.day));
-    setPicked(goTo.day);
+    const seen = goTo.unlessShown?.find((day) => days.includes(day));
+    if (!seen) setMonth(monthOf(goTo.day));
+    setPicked(seen ?? goTo.day);
   }, [goTo]);
 
   /** What to focus once it's where it goes: a day, or a task that moved. */
@@ -75,6 +87,24 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
     const row = find('li[data-id]', (el) => el.dataset.id === next.task);
     // It may have gone to a day that isn't shown.
     (row?.querySelector<HTMLElement>('.menu > button') ?? root.current!.querySelector('h2'))?.focus({ preventScroll: true });
+  });
+
+  /** The day that it goes along with: at midnight, to the next one. After the above, which would look for that day too early. */
+  const followed = useRef(today);
+  useLayoutEffect(() => {
+    const before = followed.current;
+    if (before === today) return;
+    const active = document.activeElement;
+    const isHere = root.current!.contains(active);
+    // It waits until you're done writing, or with a menu.
+    if (isHere && (active instanceof HTMLTextAreaElement || root.current!.querySelector('[role="menu"]'))) return;
+    followed.current = today;
+    // Not when you went to another month, or on a phone picked another day.
+    if (month !== monthOf(before) || (narrow && picked !== before)) return;
+    if (month === monthOf(today) && picked !== before) return;
+    if (isHere && active!.closest('td')) focusNext.current = { day: today };
+    setMonth(monthOf(today));
+    setPicked(today);
   });
 
   const onArrow = (e: KeyboardEvent, day: string) => {
@@ -146,6 +176,8 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
               dates={dates}
               overdue={isMissed(todo)}
               fixed={narrow}
+              // Not among the overdue ones: it would be late right away.
+              onAddAfter={dates ? undefined : (field) => onAddAfter(todo, field)}
               dragging={!!dragged && 'todo' in dragged && dragged.todo.id === todo.id}
               onDrag={(drag) => {
                 setDragged(drag ? { todo } : null);
@@ -188,6 +220,12 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
   };
 
   const focusable = days.includes(picked) ? picked : `${month}-01`;
+  dayInView.current = () => {
+    const active = document.activeElement?.closest<HTMLElement>('td[data-day]');
+    if (active && root.current?.contains(active)) return active.dataset.day!;
+    if (narrow) return focusable;
+    return month === monthOf(today) ? today : `${month}-01`;
+  };
   const dayButton = (day: string) => ({
     tabIndex: day === focusable ? 0 : -1,
     'aria-current': day === today ? ('date' as const) : undefined,
@@ -334,13 +372,25 @@ interface TaskItemProps extends TaskProps {
   fixed: boolean;
   dragging: boolean;
   onDrag: (drag: boolean) => void;
+  onAddAfter?: (field: HTMLTextAreaElement) => void;
 }
 
 /** Click it to write, or drag it to another day. */
-function CalendarTask({ dates, overdue, fixed, dragging, onDrag, ...task }: TaskItemProps) {
+function CalendarTask({ dates, overdue, fixed, dragging, onDrag, onAddAfter, ...task }: TaskItemProps) {
   const [writing, setWriting] = useState(false);
   const row: RefObject<HTMLLIElement> = useRef(null);
   const { className, ...state } = taskState(task);
+  /** As in the list, Enter starts the next one. In an empty one, it's the end of that. */
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Enter' || e.shiftKey || withMod(e)) return;
+    e.preventDefault();
+    if (!task.todo.title.trim()) {
+      const day = row.current!.closest('td')?.querySelector<HTMLElement>('.cal__day');
+      if (day) day.focus({ preventScroll: true });
+      else e.currentTarget.blur();
+    } else if (onAddAfter) onAddAfter(e.currentTarget);
+    else row.current!.querySelector<HTMLElement>('.task-check')!.focus({ preventScroll: true });
+  };
   return (
     <li
       ref={row}
@@ -367,7 +417,7 @@ function CalendarTask({ dates, overdue, fixed, dragging, onDrag, ...task }: Task
     >
       <TaskCheck {...task} />
       <div className="cal-task__text">
-        <TaskText {...task} />
+        <TaskText {...task} onKeyDown={onKeyDown} />
         {dates ? (
           <TaskDue {...task} />
         ) : (

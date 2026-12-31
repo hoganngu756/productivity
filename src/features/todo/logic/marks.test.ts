@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { editMarks, kindsAt, sanitizeMarks, segments, toggleMark, type TextMark } from './marks';
+import { cutMarks, editMarks, kindsAt, sanitizeMarks, segments, toggleMark, type TextMark } from './marks';
 
 const bold = (from: number, to: number): TextMark => ({ kind: 'bold', from, to });
 
@@ -43,4 +43,8 @@ it('uses what was chosen for the text typed next', () => {
 it('drops what doesn’t fit the text', () => {
   expect(sanitizeMarks([bold(0, 99), bold(5, 6), { kind: 'big', from: 0, to: 1 }, null, { kind: 'italic', from: 'x', to: 2 }], 4)).toEqual([bold(0, 4)]);
   expect(sanitizeMarks(undefined, 4)).toEqual([]);
+});
+
+it('keeps the formatting of a part of the text', () => {
+  expect(cutMarks([bold(0, 3), bold(5, 9)], 2, 7)).toEqual([bold(0, 1), bold(3, 5)]);
 });

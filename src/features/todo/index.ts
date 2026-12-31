@@ -20,9 +20,10 @@ const isWidth = (v: unknown): v is number => typeof v === 'number' && v > 0;
 const ZOOM_KEY = 'todo.boardZoom';
 const SORT_KEY = 'todo.sort';
 const COLOR_KEY = 'todo.color';
+const DRAFT_KEY = 'todo.draft';
 /** How each view was left. */
 export const loadTodoView = async (storage: StorageAdapter): Promise<TodoViewStore> => {
-  const [view, width, widths, board, all, zooms, sort, color] = await Promise.all([VIEW_KEY, WIDTH_KEY, WIDTHS_KEY, BOARD_KEY, ALL_KEY, ZOOM_KEY, SORT_KEY, COLOR_KEY].map((key) => storage.get<unknown>(key)));
+  const [view, width, widths, board, all, zooms, sort, color, draft] = await Promise.all([VIEW_KEY, WIDTH_KEY, WIDTHS_KEY, BOARD_KEY, ALL_KEY, ZOOM_KEY, SORT_KEY, COLOR_KEY, DRAFT_KEY].map((key) => storage.get<unknown>(key)));
   return {
     initial: view === 'list' || view === 'calendar' ? view : 'board',
     save: (next) => void storage.set(VIEW_KEY, next),
@@ -43,6 +44,8 @@ export const loadTodoView = async (storage: StorageAdapter): Promise<TodoViewSto
     saveSort: (next) => void storage.set(SORT_KEY, next),
     color: COLORS.find((c) => c === color) ?? null,
     saveColor: (next) => void storage.set(COLOR_KEY, next),
+    draft: typeof draft === 'string' ? draft : '',
+    saveDraft: (next) => void storage.set(DRAFT_KEY, next),
   };
 };
 export const createTodoStore = (storage: StorageAdapter) => createListStore(storage, 'todo.todos', sanitizeTodos);

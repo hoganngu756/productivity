@@ -29,12 +29,13 @@ import type { NotePlace, TodosState } from '../hooks/useTodos';
 import { deletedWith, FIRST_BOARD, homeOf, larger, smaller, type Board as TaskBoard } from '../logic/board';
 import type { Change } from '../logic/history';
 import { linkedTo, linksOn } from '../logic/links';
+import { cutMarks } from '../logic/marks';
 import { firstOn, repeatLabel, type Repeat } from '../logic/repeat';
 import { byDate, copyOf, dayName, doneTodos, dueLabel, isBlank, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
 import { Board, type BoardHandle } from './Board';
 import { BoardOrderDialog } from './BoardOrderDialog';
 import { BoardPicker } from './BoardPicker';
-import { Calendar } from './Calendar';
+import { Calendar, type GoTo } from './Calendar';
 import { ConnectDialog } from './ConnectDialog';
 import { GroupBar } from './GroupBar';
 import { MoveDialog } from './MoveDialog';
@@ -66,6 +67,9 @@ export interface TodoViewStore {
   /** The color picked last. */
   color?: Color | null;
   saveColor?: (color: Color) => void;
+  /** What was typed in the list's field for a new task, and not added yet. */
+  draft?: string;
+  saveDraft?: (draft: string) => void;
 }
 const VIEWS = [
   { value: 'board', label: 'Board', key: 'B' },
@@ -98,6 +102,7 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
   const [view, setView] = useState(stored.initial);
   const [sort, setSort] = useState<TodoSort>(stored.sort ?? 'mine');
   const [picked, setPicked] = useState(stored.color ?? null);
+  const [draft, setDraft] = useState(stored.draft ?? '');
   const addField = useRef<HTMLInputElement>(null);
   const narrow = useMedia('(max-width: 640px)');
   const touch = useMedia('(hover: none)');
@@ -142,6 +147,14 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     const isBack = (c: Change) => c.after !== undefined && isLive(c.after);
     const board = changes.find((c) => c.list === 'boards' && isBack(c) && !(c.before && isLive(c.before)));
     if (board) return pickBoard(board.id);
+    if (view === 'calendar') {
+      const days = changes.flatMap((c) => {
+        const item = isBack(c) ? c.after : c.before;
+        const day = item && ('day' in item ? item.day : 'due' in item ? item.due : null);
+        return day ? [day] : [];
+      });
+      if (days.length > 0) setGoTo({ day: days[0], unlessShown: days });
+    }
     const task = changes.find((c) => c.list === 'todos' && isBack(c) && !isBlank(c.after as Todo));
     if (!task) return;
     if (!showsAll) {
@@ -227,6 +240,8 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
 
   /** The task to write in once it's on the page. */
   const writeIn = useRef<string | null>(null);
+  /** At the start of it, instead of at the end. */
+  const atStart = useRef(false);
   /** Selects something once it's on the page, unless you went on to write somewhere by then. */
   const selectSoon = (find: () => HTMLElement | null | undefined) =>
     whenShown(
@@ -242,10 +257,30 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     const text = writeIn.current && rowOf(writeIn.current)?.querySelector('textarea');
     if (!text) return;
     writeIn.current = null;
+    const at = atStart.current ? 0 : text.value.length;
+    atStart.current = false;
     text.focus({ preventScroll: true });
-    text.setSelectionRange(text.value.length, text.value.length);
+    text.setSelectionRange(at, at);
     text.closest('li')!.scrollIntoView?.({ block: 'nearest' });
   });
+
+  /** Enter in the text of a task: another one after it, which gets the text behind the cursor. */
+  const addAfter = (todo: Todo, { selectionStart, selectionEnd }: HTMLTextAreaElement, due: string | null) => {
+    const { id, title, marks } = todo;
+    const [head, tail] = [title.slice(0, selectionStart).trimEnd(), title.slice(selectionEnd).trimStart()];
+    const splits = head.trim() !== '' && tail !== '';
+    if (splits) {
+      // Not along with what you typed before.
+      history.seal();
+      actions.update(id, { title: head, marks: cutMarks(marks, 0, head.length) });
+      history.joinRest();
+    }
+    const rest = splits && { title: tail, due: todo.due, marks: cutMarks(marks, title.length - tail.length, title.length) };
+    const added = actions.addAfter(id, showsAll ? null : here.id, { due, ...rest });
+    writeIn.current = added.id;
+    atStart.current = splits;
+    return added.id;
+  };
 
   /** After something else about an empty task, writing is what is left to do. */
   const writeOn = (todo: Todo) => {
@@ -420,8 +455,9 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
 
   /** The event you're changing, or the day you're adding one on. */
   const [editing, setEditing] = useState<{ event: CalendarEvent | null; day: string } | null>(null);
-  const newEvent = () => setEditing({ event: null, day: today });
-  const [goTo, setGoTo] = useState<{ day: string } | null>(null);
+  const dayInView = useRef(() => today);
+  const newEvent = () => setEditing({ event: null, day: view === 'calendar' ? dayInView.current() : today });
+  const [goTo, setGoTo] = useState<GoTo | null>(null);
   /** The one from a connected calendar that you're looking at. */
   const [reading, setReading] = useState<CalendarEvent | null>(null);
   const allEvents = useMemo(() => [...events.events, ...feedEvents], [events.events, feedEvents]);
@@ -791,9 +827,12 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
         </header>
       )}
 
-      <span className="visually-hidden" aria-live="polite">
-        {group.length > 0 && !onDeleted && `${group.length} selected`}
-      </span>
+      {/* The list would stretch it, past the edge of a phone. */}
+      {view === 'board' && (
+        <span className="visually-hidden" aria-live="polite">
+          {group.length > 0 && !onDeleted && `${group.length} selected`}
+        </span>
+      )}
       {group.length > 0 && !onDeleted && (
         <GroupBar
           notes={group}
@@ -973,11 +1012,13 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
           now={now}
           taskProps={taskProps}
           onAdd={addOn}
+          onAddAfter={(todo, field) => setAdding(addAfter(todo, field, todo.due))}
           onMove={replan}
           onAddEvent={(day) => setEditing({ event: null, day })}
           onOpenEvent={openEvent}
           onMoveEvent={moveEvent}
           goTo={goTo}
+          dayInView={dayInView}
         />
       ) : (
         <TaskList
@@ -992,10 +1033,21 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
             stored.saveSort?.(next);
           }}
           taskProps={taskProps}
-          onAdd={(title) => actions.add({ title, color, boardId: target.id })}
-          onAddAfter={(todo) => {
-            writeIn.current = actions.addAfter(todo.id, showsAll ? null : here.id).id;
+          draft={draft}
+          onDraft={(next) => {
+            setDraft(next);
+            stored.saveDraft?.(next);
           }}
+          onAdd={(title) => actions.add({ title, color, boardId: target.id })}
+          onAddAll={(titles) => {
+            for (const title of titles) {
+              actions.add({ title, color, boardId: target.id });
+              history.joinRest();
+            }
+            sayDone(`Added ${titles.length} tasks.`);
+          }}
+          // By date, it only stays there with the same one. After a late one it's for today, or it would be late too.
+          onAddAfter={(todo, field) => addAfter(todo, field, sort === 'date' && todo.due ? (todo.due < today ? today : todo.due) : null)}
           onErase={(todo) => {
             const i = listed.indexOf(todo);
             writeIn.current = (listed[i - 1] ?? listed[i + 1])?.id ?? null;
