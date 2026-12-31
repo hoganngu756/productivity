@@ -11,11 +11,11 @@ interface Props {
 export function SessionEndNotice({ end, onStart, onClose }: Props) {
   const next = end && PHASE_LABELS[end.next].toLowerCase();
   return (
-    <div className="notice session-end" data-open={end !== null || undefined}>
+    <div className="notice session-end" data-open={end !== null || undefined} data-next={end?.next}>
       {/* Stays in the page while empty, so screen readers announce what appears in it. */}
       <p aria-live="polite">{end && endText(end)}</p>
       {end && !end.started && (
-        <button type="button" className="link-button" onClick={onStart}>
+        <button type="button" className="button button--primary" onClick={onStart}>
           Start {next}
         </button>
       )}

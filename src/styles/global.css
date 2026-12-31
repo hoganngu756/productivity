@@ -500,6 +500,102 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
+.timer__clock[data-paused] {
+  color: var(--muted);
+}
+
+.timer__clock button,
+.timer__clock form {
+  position: relative;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.timer__clock button {
+  padding: 0 0.08em;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  cursor: pointer;
+}
+
+.timer__clock button:hover {
+  background: var(--surface-2);
+}
+
+/* In the corner, so that the time stays in the middle. */
+.timer__clock svg {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.timer__clock form {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.timer__clock input {
+  width: 1.95em;
+  height: 1em;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
+}
+
+.timer__clock form span {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 1.1rem;
+  letter-spacing: 0;
+}
+
+.timer__clock .field__error {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  margin: 5px 0 0;
+  line-height: 1.2;
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.timer__controls .icon-button {
+  position: relative;
+}
+
+.timer__controls .icon-button span {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  translate: -50%;
+  font-size: 0.75rem;
+}
+
+.timer__controls .icon-button[aria-disabled] {
+  background: none;
+  color: color-mix(in srgb, var(--muted) 55%, transparent);
+  border-color: var(--border);
+  cursor: default;
+}
+
 .timer__controls {
   display: flex;
   align-items: center;
@@ -564,8 +660,19 @@ textarea {
 }
 
 .timer__prompt {
+  text-wrap: balance;
   margin: 0;
   font-weight: 500;
+}
+
+.timer__round {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .timer__dots {
@@ -660,10 +767,36 @@ textarea {
     padding-block: 10px;
   }
 
+  /* Room for the names under them. */
+  .timer__controls {
+    margin-bottom: 14px;
+  }
+
   .timer__meta {
     flex-flow: row wrap;
     justify-content: center;
-    gap: 4px 14px;
+    gap: 4px 12px;
+  }
+
+  .timer__round,
+  .timer__today {
+    font-size: 0.8rem;
+  }
+
+  .timer__key {
+    display: none;
+  }
+
+  .timer__clock:has(.field__error:not(:empty)) {
+    margin-bottom: 16px;
+  }
+}
+
+/* Large enough for a finger. Not in a low window, where Start would have to move down. */
+@media (pointer: coarse) and (min-height: 561px) {
+  .phase-tabs__tab,
+  .timer__settings {
+    min-height: 44px;
   }
 }
 
@@ -928,6 +1061,22 @@ textarea {
   font-size: 0.85rem;
 }
 
+/* Two in a row, with what the last one counts under it. */
+@media (max-width: 480px) {
+  .settings__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .number-field:has(.number-field__suffix) {
+    grid-column: auto;
+  }
+
+  .number-field__row {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+}
+
 /* ---------- Wide views ---------- */
 
 .app[data-view='leetcode'] .app__main,
@@ -1089,7 +1238,35 @@ textarea {
 
 /* Above the view's own messages. */
 .notice.session-end {
+  --accent: var(--focus);
   bottom: calc(72px + var(--dock));
+}
+
+.notice.session-end[data-open] {
+  padding: 12px 12px 12px 16px;
+  font-size: 0.95rem;
+}
+
+.notice.session-end[data-next='shortBreak'] {
+  --accent: var(--short-break);
+  --on-accent: var(--on-break);
+}
+
+.notice.session-end[data-next='longBreak'] {
+  --accent: var(--long-break);
+  --on-accent: var(--on-break);
+}
+
+@media (max-width: 640px) {
+  .session-end[data-open] {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    width: calc(100% - 32px);
+  }
+
+  .session-end p {
+    flex-basis: 100%;
+  }
 }
 
 /* Above the warning that nothing is saved. */

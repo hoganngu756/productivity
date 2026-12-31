@@ -12,3 +12,7 @@ export function endText({ phase, next, started }: SessionEnd): string {
   const name = (p: Phase) => (p === 'focus' ? 'focus session' : PHASE_LABELS[p].toLowerCase());
   return `Your ${name(phase)} is over. ${started ? 'Now it’s' : 'Next is'} a ${name(next)}.`;
 }
+
+/** The same in the timer itself, where you see what comes next. */
+export const doneText = ({ phase, next }: SessionEnd): string =>
+  phase === 'focus' ? `Focus session done. Time for a ${PHASE_LABELS[next].toLowerCase()}.` : 'Break over. Time to focus.';

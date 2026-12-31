@@ -216,7 +216,7 @@ describe('TimerFeature: stopping and counting', () => {
     const ended = (ago: number) => ({ settings, state: { phase: 'focus', status: 'running', endsAt: Date.now() - ago, remainingMs: 1, completedFocus: 0 } });
     await setup(ended(20 * hour));
     expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
-    expect(screen.getByText('Take a short break.')).toBeTruthy();
+    expect(screen.getByText('Focus session done. Time for a short break.')).toBeTruthy();
     expect(chime).not.toHaveBeenCalled();
     cleanup();
     await setup(ended(60_000));
@@ -232,7 +232,7 @@ describe('TimerFeature: stopping and counting', () => {
     press('Start');
     advance(25 * 60_000 + 500);
     expect(dots()).toBe(1);
-    expect(screen.getByText('Take a short break.')).toBeTruthy();
+    expect(screen.getByText('Focus session done. Time for a short break.')).toBeTruthy();
     cleanup();
 
     await setup({ state: { ...state, completedFocus: 0 }, sessions: [session(3), session(2), session(1)] });
@@ -242,7 +242,7 @@ describe('TimerFeature: stopping and counting', () => {
     press('Focus', 'tab');
     press('Start');
     advance(25 * 60_000 + 500);
-    expect(screen.getByText('Take a long break.')).toBeTruthy();
+    expect(screen.getByText('Focus session done. Time for a long break.')).toBeTruthy();
     expect(dots()).toBe(4);
   });
 });
