@@ -6,6 +6,7 @@ import { usedImages } from './app/backup';
 import { createAppUpdate } from './app/appUpdate';
 import { loadSetup } from './app/setup';
 import { loadColors } from './app/colors';
+import { loadFont } from './app/font';
 import { applyTheme, loadTheme } from './app/theme';
 import { createEventStore } from './features/events';
 import { createConnectedCalendars } from './features/connectedCalendars';
@@ -20,7 +21,8 @@ import { startScrollMemory } from './lib/scrollMemory';
 import { storage } from './lib/storage';
 import '@fontsource-variable/figtree/wght.css';
 import '@fontsource-variable/figtree/wght-italic.css';
-// The other fonts that notes can be written in. Each is only read once it is used.
+// The other fonts, for the app and for notes. Each is only read once it is used.
+import './styles/fonts.css';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/inter/wght-italic.css';
 import '@fontsource-variable/ibm-plex-sans/wght.css';
@@ -49,7 +51,8 @@ async function bootstrap() {
   // The app doesn't wait long for them: they also show once they are there.
   const calendarsLoaded = Promise.race([connectedCalendars.load(), new Promise((resolve) => setTimeout(resolve, 1000))]);
   // Before anything shows, so that the text doesn't change shape and notes on the board are measured right.
-  const font = Promise.race([document.fonts.load("1em 'Figtree Variable'").catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
+  const readFont = () => document.fonts.load(`1em ${getComputedStyle(document.documentElement).getPropertyValue('--font-ui')}`);
+  const font = Promise.race([loadFont().then(readFont).catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
   const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial, eventsInitial, todoView, boardsInitial] = await Promise.all([
     loadTheme(),
     repository.load(),

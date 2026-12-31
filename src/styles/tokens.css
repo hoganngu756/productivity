@@ -6,6 +6,8 @@
 :root {
   color-scheme: light;
   --font-ui: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* For italics in tasks: see slanted.css. */
+  --font-slanted: 'Figtree Slanted';
   --font-clock: var(--font-ui);
 
   --bg: #f6f3ee;
@@ -186,6 +188,31 @@
   --code-comment: #a39b91;
   --code-function: #8fb3ea;
   --code-type: #4bb8a8;
+}
+
+/* The other fonts for the whole app. Also on each choice in the settings. */
+[data-font='figtree'] {
+  --font-ui: 'Figtree Variable', system-ui, sans-serif;
+}
+[data-font='google-sans'] {
+  --font-ui: 'Google Sans Variable', system-ui, sans-serif;
+  --font-slanted: 'Google Sans Variable';
+}
+[data-font='inter'] {
+  --font-ui: 'Inter Variable', system-ui, sans-serif;
+  --font-slanted: 'Inter Slanted';
+}
+[data-font='roboto'] {
+  --font-ui: 'Roboto Variable', system-ui, sans-serif;
+  --font-slanted: 'Roboto Variable';
+}
+[data-font='open-sans'] {
+  --font-ui: 'Open Sans Variable', system-ui, sans-serif;
+  --font-slanted: 'Open Sans Variable';
+}
+[data-font='atkinson'] {
+  --font-ui: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --font-slanted: 'Atkinson Hyperlegible Next Variable';
 }
 
 /* The fonts that notes can be written in. */

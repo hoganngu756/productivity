@@ -15,7 +15,9 @@ Everything each part of the app does. To install or change the app, see the [REA
 
 The first time the app opens, it asks what you study or work in: computer science, engineering, medicine and health, science and math, business and finance, law, humanities and languages, arts and design, education or something else. Pick as many as you like. Notes then starts with topics and templates that fit, and the LeetCode tab shows if you want it. **Skip** gives you general ones, such as Lectures and Readings. If you already use the app in another browser, **Import a backup** brings everything over instead.
 
-**Settings**, the gear at the top right, has everything you can set, in four sections: **General** (light and dark themes, colors, fields and the click sound on buttons), **Timer**, **Calendar** and **Backup**. **Change fields** is under **General**. Adding a field adds its topics and templates, and removing one deletes nothing. **Show the LeetCode tab** is there too. While it is hidden, your problems are kept and links to them still open, but search leaves them out. Importing a backup with new problems shows it again.
+**Settings**, the gear at the top right, has everything you can set, in four sections: **General** (light and dark themes, colors, the font, fields and the click sound on buttons), **Timer**, **Calendar** and **Backup**. **Change fields** is under **General**. Adding a field adds its topics and templates, and removing one deletes nothing. **Show the LeetCode tab** is there too. While it is hidden, your problems are kept and links to them still open, but search leaves them out. Importing a backup with new problems shows it again.
+
+**Font** changes the letters of the whole app: Figtree, Google Sans, Inter, Roboto, Open Sans, or Atkinson Hyperlegible, which was made to be easy to read with low vision. Your notes follow it, unless you picked another font for them with **Aa** above a note.
 
 **Your own colors** are there as well. **Main color** is for buttons, outlines and the focus timer, and **Background** is for the page, board, cards and menus. With another background, an open note or problem is a sheet on it. Pick a ready-made one, or **Custom** for any color. Each choice has a shade for light and one for dark, and a color that would be hard to see is made darker or lighter: bright yellow becomes olive on a light page. Sticky notes, links, events, difficulties and overdue dates keep their colors. So do the timer's breaks, unless one would look like your main color. **Reset colors** brings the first ones back.
 
@@ -137,7 +139,7 @@ Everything is stored in this browser only, and clearing its site data erases it,
 
 **Export backup** and **Import backup** are there too, and cover the whole app.
 
-- One file holds your notes, topics, templates, images, LeetCode problems, tasks with their attachments, boards, events, timer settings and focus sessions. The light or dark theme, your own colors, the notes font, your choice of fields, the running timer, connected calendars and recently deleted items aren't included.
+- One file holds your notes, topics, templates, images, LeetCode problems, tasks with their attachments, boards, events, timer settings and focus sessions. The light or dark theme, your own colors, the fonts, your choice of fields, the running timer, connected calendars and recently deleted items aren't included.
 - Importing adds to what you have. Nothing is deleted, and when both have the same note, topic, template, problem, task, board or event, the more recently edited copy wins. Notes and problems you've deleted since come back if the file has them.
 - Timer settings are only taken from the file if you haven't changed yours. Turn on desktop notifications again yourself, since each browser asks for permission.
 - The separate Notes and LeetCode files from earlier versions can still be imported.

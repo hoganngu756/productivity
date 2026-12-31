@@ -1781,6 +1781,56 @@ textarea {
   gap: 14px;
 }
 
+.fonts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.fonts label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  font-family: var(--font-ui);
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.fonts label:hover {
+  background: var(--surface-2);
+}
+
+/* The whole box is the button. */
+.fonts input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+}
+
+.fonts label:has(:checked) {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+  font-weight: 600;
+}
+
+.fonts input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .colors {
   display: grid;
   gap: 8px;
@@ -5553,7 +5603,7 @@ button.pin .pin__grip {
 }
 
 .task-italic {
-  font-family: 'Figtree Slanted', var(--font-ui);
+  font-family: var(--font-slanted), var(--font-ui);
   font-style: italic;
 }
 

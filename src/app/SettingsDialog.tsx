@@ -9,6 +9,7 @@ import { TimerSettingsPanel, type TimerSettingsProps } from '../features/timer';
 import { useMedia } from '../lib/useMedia';
 import { ColorSettings } from './ColorSettings';
 import { CalendarSettings } from './CalendarSettings';
+import { FontSettings } from './FontSettings';
 import type { Setup } from './setup';
 import { THEMES, type ThemePreference } from './theme';
 
@@ -64,6 +65,10 @@ export function SettingsDialog({ openAt, theme, onTheme, setup, onLeetcode, onCh
             <Segmented label="Theme" options={THEMES.map((value) => ({ value, label: THEME_LABELS[value] }))} value={theme} onChange={onTheme} />
           </div>
           <ColorSettings />
+        </fieldset>
+        <fieldset className="settings__group">
+          <legend>Font</legend>
+          <FontSettings />
         </fieldset>
         <fieldset className="settings__group">
           <legend>Fields</legend>

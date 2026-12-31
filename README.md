@@ -15,7 +15,7 @@ This is a personal project. I built it to have one hub for the things I use ever
 - **LeetCode** (optional)**:** the problems you work on, each with notes and several solutions in highlighted code. Problems from the NeetCode 250 are filled in for you and can be grouped by pattern.
 - **Notes:** an editor that works like Notion or Google Docs, with images, diagrams, math, code, templates and links between notes.
 - **Your field:** the first time it opens, the app asks what you study or work in, such as engineering, medicine or law, and starts Notes with topics and templates that fit.
-- **Search** across all of it with ⌘K, **automatic backups** to a folder you choose, light and dark themes in your own colors, and eight fonts for your notes.
+- **Search** across all of it with ⌘K, **automatic backups** to a folder you choose, light and dark themes in your own colors, and a choice of fonts for the app and for your notes.
 
 ![A LeetCode problem with a brute force and an optimal solution](docs/leetcode.png)
 
