@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Menu } from '../../../components/Menu';
 import { useMedia } from '../../../lib/useMedia';
 import { useBoardPan } from '../hooks/useBoardPan';
@@ -24,11 +24,18 @@ const ROOM = 120;
 /** The board grows by this much at a time while you drag something to the right. */
 const GROWTH = 240;
 
+/** From a note to its copy. */
+const ASIDE = 24;
+
 export interface BoardHandle {
   /** Room for a new note. */
   free(): Pick<Todo, 'x' | 'y'>;
   /** The place for a new note with its middle under the mouse. */
   under(at: { clientX: number; clientY: number }): Pick<Todo, 'x' | 'y'>;
+  /** The place for something pasted: where you clicked, under the mouse if nothing is there, or else where there is room. */
+  aimed(): Pick<Todo, 'x' | 'y'>;
+  /** The place for a copy of a note: a little below it and to the right. */
+  beside(id: string): Pick<Todo, 'x' | 'y'>;
   /** Every note in its place in neat rows. */
   tidied(): NotePlace[];
 }
@@ -154,21 +161,42 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
     if (el instanceof HTMLTextAreaElement && root.current!.contains(el)) el.closest('li')!.scrollIntoView?.({ block: 'nearest' });
   }, [fitted]);
 
+  const mouse = useRef<{ clientX: number; clientY: number } | null>(null);
+  useEffect(() => {
+    const onMove = ({ clientX, clientY, pointerType }: PointerEvent) => {
+      mouse.current = pointerType === 'touch' ? null : { clientX, clientY };
+    };
+    window.addEventListener('pointermove', onMove);
+    return () => window.removeEventListener('pointermove', onMove);
+  }, []);
+
+  const middle = (at: { clientX: number; clientY: number }) => spotAt(at, NOTE.width / 2, NOTE.height / 2);
+  const free = () => {
+    if (narrow) return { x: null, y: null };
+    if (fitted) return share(freeSpot(placed(arranged!), arranged!), arranged!);
+    settle();
+    // In the part of it that you see.
+    const from = window.scrollX / zoom;
+    const spot = freeSpot(placed().map((note) => ({ ...note, left: note.left - from })), width);
+    return share({ left: spot.left + from, top: spot.top });
+  };
   handle.current = {
-    free: () => {
-      if (narrow) return { x: null, y: null };
-      if (fitted) return share(freeSpot(placed(arranged!), arranged!), arranged!);
-      settle();
-      // In the part of it that you see.
-      const from = window.scrollX / zoom;
-      const spot = freeSpot(placed().map((note) => ({ ...note, left: note.left - from })), width);
-      return share({ left: spot.left + from, top: spot.top });
+    free,
+    aimed: () => {
+      if (adding.current?.querySelector('[role="menu"]')) return middle(spot.current);
+      const at = mouse.current;
+      const onEmpty = at && document.elementFromPoint?.(at.clientX, at.clientY) === root.current;
+      return onEmpty ? middle(at) : free();
+    },
+    beside: (id) => {
+      const note = narrow || fitted ? undefined : placed().find((n) => n.id === id);
+      return note ? share({ left: note.left + ASIDE, top: note.top + ASIDE }) : free();
     },
     tidied: () => {
       onArrange(width);
       return tidy(shown(), width).map((note) => ({ id: note.id, ...share(note) }));
     },
-    under: (at) => spotAt(at, NOTE.width / 2, NOTE.height / 2),
+    under: middle,
   };
   /** Before something is put in a place by hand. */
   const settle = () => {

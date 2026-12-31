@@ -1,7 +1,8 @@
-import { useCallback, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { useButtonSounds, useSpaceToToggle, useTimer, type TimerHandle, type UseTimerOptions } from '../hooks/useTimer';
 import { Notice } from '../../../components/Notice';
+import { useShortcuts } from '../../../lib/useShortcuts';
 import { PHASE_LABELS } from '../logic/phases';
 import { playClick } from '../services/chime';
 import { formatClock } from '../logic/title';
@@ -35,6 +36,21 @@ export function TimerFeature({ active = true, handleRef, onOpenSettings, setting
     actions.toggle();
   }, [buttonSounds, actions]);
   useSpaceToToggle(toggleFromKeyboard, active);
+  const root = useRef<HTMLDivElement>(null);
+  const withClick = (act: () => void) => () => {
+    if (buttonSounds) playClick();
+    act();
+  };
+  useShortcuts({
+    root,
+    keys: { r: withClick(actions.reset), s: withClick(actions.skip) },
+    onUndo: (way, field) => {
+      if (way === 'redo' || field || !stopped) return false;
+      stopped.resume();
+      actions.forgetStopped();
+      return true;
+    },
+  });
 
   const interval = settings.longBreakInterval;
   const inRound = todayFocus % interval;
@@ -53,7 +69,7 @@ export function TimerFeature({ active = true, handleRef, onOpenSettings, setting
   }, [stopped]);
 
   return (
-    <div className="timer" data-phase={state.phase}>
+    <div ref={root} className="timer" data-phase={state.phase}>
       <h1 className="visually-hidden" tabIndex={-1}>
         Timer
       </h1>
@@ -83,7 +99,7 @@ export function TimerFeature({ active = true, handleRef, onOpenSettings, setting
         </div>
 
         <div className="timer__controls">
-          <button type="button" className="icon-button" onClick={actions.reset} aria-label="Reset" title="Reset">
+          <button type="button" className="icon-button" onClick={actions.reset} aria-label="Reset" title="Reset (R)">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" />
             </svg>
@@ -91,7 +107,7 @@ export function TimerFeature({ active = true, handleRef, onOpenSettings, setting
           <button type="button" className="primary-button" onClick={actions.toggle}>
             {running ? 'Pause' : state.status === 'paused' ? 'Resume' : 'Start'}
           </button>
-          <button type="button" className="icon-button" onClick={actions.skip} aria-label="Skip" title="Skip">
+          <button type="button" className="icon-button" onClick={actions.skip} aria-label="Skip" title="Skip (S)">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 5l10 7-10 7zM19 5v14" />
             </svg>

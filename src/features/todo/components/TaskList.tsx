@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useDragOrder } from '../../../components/useDragOrder';
+import { withMod } from '../../../lib/keys';
 import { TODO_SORTS, todoName, type Todo, type TodoSort } from '../logic/todo';
 import { useTabbed } from '../hooks/useTabbed';
 import { enterFrom, linesAt } from '../logic/caret';
@@ -59,6 +60,31 @@ export function TaskList({ todos, field, newTask, addTo, sort, onSort, taskProps
     onMove(from, to);
     setMoved(`${todoName(todos[from])} moved to position ${to + 1} of ${todos.length}`);
   };
+  /** Keys for the task that has the focus, in its text or not. */
+  const onRowKey = (e: KeyboardEvent<HTMLElement>) => {
+    const el = e.target as HTMLElement;
+    const i = todos.findIndex((t) => t.id === el.closest<HTMLElement>('[data-id]')?.dataset.id);
+    if (i < 0 || e.nativeEvent.isComposing || e.shiftKey || el.closest('[role="menu"]')) return;
+    if (e.key === 'Enter' && withMod(e) && !e.altKey) {
+      e.preventDefault();
+      if (!e.repeat && todos[i].title.trim()) taskProps(todos[i]).onToggle();
+      return;
+    }
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!step || e.metaKey || e.ctrlKey) return;
+    if (!e.altKey && el.matches('.task-check')) {
+      e.preventDefault();
+      const next = rows.current!.children[i + step];
+      next?.querySelector<HTMLElement>('.task-check')?.focus({ preventScroll: true });
+      next?.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
+    if (!byHand || !e.altKey) return;
+    e.preventDefault();
+    if (!todos[i + step]) return;
+    move(i, i + step);
+    requestAnimationFrame(() => el.closest('li')?.scrollIntoView?.({ block: 'nearest' }));
+  };
   const dragProps = useDragOrder({ type: 'application/x-todo', direction: 'vertical', count: todos.length, onMove: move });
   return (
     <div className="task-list">
@@ -81,7 +107,7 @@ export function TaskList({ todos, field, newTask, addTo, sort, onSort, taskProps
         </div>
       )}
       {todos.length > 0 && (
-        <ul ref={rows} aria-label="Tasks">
+        <ul ref={rows} aria-label="Tasks" onKeyDown={onRowKey}>
           {todos.map((todo, i) => {
             // Only the handle is dragged, so that text can still be selected with the mouse.
             const { draggable, onDragStart, onDragEnd, ...rowProps } = dragProps(i);
@@ -119,7 +145,7 @@ export function TaskList({ todos, field, newTask, addTo, sort, onSort, taskProps
                     : []
                 }
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (e.key === 'Enter' && !e.shiftKey && !withMod(e)) {
                     e.preventDefault();
                     if (todo.title.trim()) onAddAfter(todo);
                     else field.current?.focus();

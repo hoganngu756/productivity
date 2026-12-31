@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RichTextField } from '../../../components/richText/RichTextField';
+import { modKey, withMod } from '../../../lib/keys';
 import { isDay } from '../../../lib/day';
 import { lengthOf, placeLink, shiftedEnd, type CalendarEvent, type EventFields } from '../logic/event';
 
@@ -15,6 +16,8 @@ interface Props {
 }
 
 const NAMES = ['title', 'day', 'start', 'end', 'place', 'notes', 'notesDoc'] as const;
+
+const isSaveKey = (e: globalThis.KeyboardEvent) => e.key === 'Enter' && withMod(e) && !e.shiftKey && !e.altKey && !e.repeat && !e.isComposing;
 
 /**
  * Where you fill in an event. Not a <dialog>, which would lie on top of the menus that the editor of the notes adds to
@@ -49,8 +52,8 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
   const isValid = !problems.title && !problems.day && !problems.time;
 
   const save = () => onSave({ ...fields, title: fields.title.trim(), place: fields.place.trim() }, changed);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
     if (isValid) return save();
     setTried(true);
     const first = problems.title ? 'title' : problems.day ? 'day' : 'end';
@@ -77,8 +80,8 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
     };
   }, []);
 
-  const latest = useRef({ isChanged, isValid, save, close, onClose });
-  latest.current = { isChanged, isValid, save, close, onClose };
+  const latest = useRef({ isChanged, isValid, save, submit, close, onClose });
+  latest.current = { isChanged, isValid, save, submit, close, onClose };
   useEffect(() => {
     // Following a link in the notes, or going back, leaves the calendar. What you wrote is kept.
     const onLeave = () => {
@@ -92,9 +95,11 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
     };
     // After a click beside its fields, nothing in it has the focus, so it doesn't hear of keys itself.
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.target !== document.body || document.querySelector('dialog[open]')) return;
+      const saves = isSaveKey(e);
+      if (!(saves || e.key === 'Escape') || e.defaultPrevented || e.target !== document.body || document.querySelector('dialog[open]')) return;
       e.preventDefault();
-      latest.current.close();
+      if (saves) latest.current.submit();
+      else latest.current.close();
     };
     document.addEventListener('keydown', onKey);
     window.addEventListener('hashchange', onLeave);
@@ -106,6 +111,14 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
     };
   }, []);
 
+  /** Before the editor of the notes, which would start a new line. */
+  const onKeyDownCapture = (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement;
+    if (!isSaveKey(e.nativeEvent) || !root.current!.contains(target) || target.closest('dialog')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    submit();
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     const target = e.target as HTMLElement;
     // Windows of the editor, and menus in it, close by themselves.
@@ -127,7 +140,7 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
     'aria-describedby': `${id}-${name}-error`,
   });
   return createPortal(
-    <div ref={root} className="event-layer" onKeyDown={onKeyDown}>
+    <div ref={root} className="event-layer" onKeyDownCapture={onKeyDownCapture} onKeyDown={onKeyDown}>
       <div className="event-window" role="dialog" aria-modal="true" aria-labelledby={`${id}-heading`}>
         <h2 id={`${id}-heading`} className="dialog__title">
           {event ? 'Event' : 'New event'}
@@ -220,7 +233,7 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
           <button type="button" className="button" onClick={close}>
             Cancel
           </button>
-          <button ref={saveButton} type="submit" form={`${id}-form`} className="button button--primary">
+          <button ref={saveButton} type="submit" form={`${id}-form`} className="button button--primary" title={`${event ? 'Save' : 'Add event'} (${modKey('Enter')})`}>
             {event ? 'Save' : 'Add event'}
           </button>
         </div>

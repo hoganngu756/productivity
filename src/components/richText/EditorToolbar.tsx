@@ -1,8 +1,9 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Menu } from '../Menu';
 import { LANGUAGES, LANGUAGE_LABELS, languageFrom } from '../../lib/languages';
+import { modKey } from '../../lib/keys';
 import { normalizeUrl } from '../../lib/url';
 import { CALLOUTS, CALLOUT_LABELS, setCallout, type CalloutKind } from './callout';
 import { LinkDialog } from './LinkDialog';
@@ -63,14 +64,16 @@ const SIZES = [25, 50, 75, 100];
 
 interface Props {
   editor: Editor;
+  /** Asking for the address of a link. */
+  linking: boolean;
+  onLinking: (open: boolean) => void;
   onMath: (target: MathTarget) => void;
   onImage: () => void;
   onDiagram: () => void;
 }
 
 /** Formatting for the text the cursor is in. Links, code, tables, callouts and images show their own controls while you're on one. */
-export function EditorToolbar({ editor, onMath, onImage, onDiagram }: Props) {
-  const [linking, setLinking] = useState(false);
+export function EditorToolbar({ editor, linking, onLinking: setLinking, onMath, onImage, onDiagram }: Props) {
   const on = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -117,8 +120,6 @@ export function EditorToolbar({ editor, onMath, onImage, onDiagram }: Props) {
       {content}
     </button>
   );
-  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
-
   const saveLink = (href: string) => {
     setLinking(false);
     if (!href) run().extendMarkRange('link').unsetLink().run();
@@ -157,9 +158,9 @@ export function EditorToolbar({ editor, onMath, onImage, onDiagram }: Props) {
           <option value={3}>Heading 3</option>
         </select>
         <div className="toolbar__group">
-          {button('Bold', on.bold, <b>B</b>, () => run().toggleBold().run(), { keys: `${mod}B` })}
-          {button('Italic', on.italic, <i>I</i>, () => run().toggleItalic().run(), { keys: `${mod}I` })}
-          {button('Underline', on.underline, <u>U</u>, () => run().toggleUnderline().run(), { keys: `${mod}U` })}
+          {button('Bold', on.bold, <b>B</b>, () => run().toggleBold().run(), { keys: modKey('B') })}
+          {button('Italic', on.italic, <i>I</i>, () => run().toggleItalic().run(), { keys: modKey('I') })}
+          {button('Underline', on.underline, <u>U</u>, () => run().toggleUnderline().run(), { keys: modKey('U') })}
         </div>
         <div className="toolbar__group">
           {button('Bulleted list', on.bullets, ICONS.bullets, () => run().toggleBulletList().run())}
@@ -167,7 +168,7 @@ export function EditorToolbar({ editor, onMath, onImage, onDiagram }: Props) {
           {button('Checklist', on.checks, ICONS.checks, () => run().toggleTaskList().run())}
         </div>
         <div className="toolbar__group">
-          {button('Link', on.link !== null, ICONS.link, () => setLinking(true))}
+          {button('Link', on.link !== null, ICONS.link, () => setLinking(true), { keys: modKey('K') })}
           {button('Link to a note or problem', undefined, ICONS.page, () => startPageLink(editor), {
             keys: '@',
             disabled: textOnly,

@@ -6,6 +6,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { finishJump, useJump, whenShown } from '../../lib/jump';
+import { withMod } from '../../lib/keys';
 import { isPageKind } from '../../lib/pages';
 import { ImagesContext } from '../../lib/images';
 import type { RichDoc } from '../../lib/richDoc';
@@ -60,6 +61,16 @@ const BracketKeys = Extension.create({
     return { 'Mod-]': tab(false), 'Mod-[': tab(true) };
   },
 });
+
+/** Whether there is selected text that a link can go on, which code isn't. */
+function canLink({ state }: Editor['view']) {
+  const { from, to } = state.selection;
+  let can = false;
+  state.doc.nodesBetween(from, to, (node, _pos, parent) => {
+    if (node.isText && parent?.type.allowsMarkType(state.schema.marks.link)) can = true;
+  });
+  return from < to && can;
+}
 
 /** Typing --> makes an arrow, except in code. Backspace right after puts it back. */
 const Arrows = Extension.create({
@@ -198,6 +209,7 @@ export default function RichTextEditor({
     for (const type of ends) window.addEventListener(type, release, true);
     return () => ends.forEach((type) => window.removeEventListener(type, release, true));
   }, []);
+  const [linking, setLinking] = useState(false);
   /** Escape was pressed last, so that Tab leaves the text instead of indenting. */
   const leaving = useRef(false);
   const [extensions] = useState(() => [
@@ -233,6 +245,18 @@ export default function RichTextEditor({
           if (e.key === 'Tab' && (leaving.current || e.target !== view.dom)) {
             leaving.current = false;
             // Keeps the editor from handling it, so the browser moves the focus.
+            return true;
+          }
+          if (withMod(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && canLink(view)) {
+            // Without selected text, it opens the search.
+            e.preventDefault();
+            setLinking(true);
+            return true;
+          }
+          if (e.key === 'Escape' && leaving.current) {
+            // For the keys of the page.
+            leaving.current = false;
+            view.dom.blur();
             return true;
           }
           // Shift comes first when going backwards. An open menu takes the Escape for itself.
@@ -288,7 +312,7 @@ export default function RichTextEditor({
     <div className="rich-editor-frame">
       <Outline editor={editor} />
       <div className="rich-editor">
-        <EditorToolbar editor={editor} onMath={setMath} onImage={pickImages} onDiagram={newDiagram} />
+        <EditorToolbar editor={editor} linking={linking} onLinking={setLinking} onMath={setMath} onImage={pickImages} onDiagram={newDiagram} />
         <input
           ref={filePicker}
           type="file"

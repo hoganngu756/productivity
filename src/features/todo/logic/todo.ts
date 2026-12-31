@@ -107,14 +107,17 @@ export function moveTodo(todos: readonly Todo[], from: number, to: number, on = 
   return todos.map((t) => changed.get(t.id) ?? t);
 }
 /** An empty task under the one with `id`, on the same board. */
-export function insertAfter(todos: readonly Todo[], id: string, on = anywhere): [added: Todo, todos: Todo[]] {
+export function insertAfter(todos: readonly Todo[], id: string, on = anywhere, fields: Partial<Todo> = {}): [added: Todo, todos: Todo[]] {
   const { color, boardId } = todos.find((t) => t.id === id) ?? {};
-  const added = createTodo({ ...(color && { color, boardId }) }, todos);
+  const added = createTodo({ ...(color && { color, boardId }), ...fields }, todos);
   const all = [...todos, added];
   const from = openTodos(all.filter(on)).length - 1;
   const to = openTodos(todos.filter(on)).findIndex((t) => t.id === id) + 1;
   return [added, to > 0 && to < from ? moveTodo(all, from, to, on) : all];
 }
+
+/** What a copy of it has too. Its strings, its place and whether it's done are its own. */
+export const copyOf = ({ title, marks, due, repeat, color, files, asNote, width, height }: Todo) => ({ title, marks, due, repeat, color, files, asNote, width, height });
 
 /** Checks one off. If it repeats, the next one takes its place, on the first day for it that is still to come. */
 export function finishTodo(todos: readonly Todo[], id: string, today: string, now = Date.now()): Todo[] {

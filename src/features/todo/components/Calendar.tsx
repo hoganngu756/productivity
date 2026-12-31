@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from 'react';
 import { Menu } from '../../../components/Menu';
 import { useMedia } from '../../../lib/useMedia';
+import { useShortcuts } from '../../../lib/useShortcuts';
 import { ComingUp, EventItem, eventsOn, isOver, upcoming, type CalendarEvent } from '../../events';
-import { addDays, dayName, monthDays, monthName, monthOf, stepMonth, weekdayName, type Todo } from '../logic/todo';
+import { addDays, dayName, isDay, monthDays, monthName, monthOf, stepMonth, weekdayName, type Todo } from '../logic/todo';
 import { TaskFiles } from './Attachments';
 import { TaskCheck, TaskDue, TaskMenu, TaskRepeat, TaskText, taskState, type TaskProps } from './TaskParts';
 
@@ -85,6 +86,24 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
     setPicked(next);
     if (!days.includes(next)) setMonth(monthOf(next));
   };
+
+  const buttonOf = (day: string) => root.current!.querySelector<HTMLElement>(`td[data-day="${day}"] button`);
+  const goToDay = (day: string) => {
+    setPicked(day);
+    // Without a change, nothing would come after it.
+    if (monthOf(day) === month) return buttonOf(day)?.focus();
+    focusNext.current = { day };
+    setMonth(monthOf(day));
+  };
+  const stepBy = (months: number) => {
+    const next = stepMonth(month, months);
+    const from = document.activeElement?.closest<HTMLElement>('td[data-day]')?.dataset.day;
+    if (!from || !root.current!.contains(document.activeElement)) return show(next);
+    // The same day there, or the last one where it's shorter.
+    const day = `${next}-${from.slice(8)}`;
+    goToDay(isDay(day) ? day : addDays(`${stepMonth(next, 1)}-01`, -1));
+  };
+  useShortcuts({ root, keys: { t: () => goToDay(today), pageup: () => stepBy(-1), pagedown: () => stepBy(1) } });
 
   /** A click that ends writing somewhere doesn't also start a new task. */
   const wasWriting = useRef(false);
@@ -188,11 +207,11 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
           <h2 tabIndex={-1} aria-live="polite">
             {monthName(month)}
           </h2>
-          <button type="button" className="button" onClick={() => show(monthOf(today))}>
+          <button type="button" className="button" title="Today (T)" onClick={() => show(monthOf(today))}>
             Today
           </button>
-          <Step label="Previous month" path="M10 3 5 8l5 5" onClick={() => show(stepMonth(month, -1))} />
-          <Step label="Next month" path="m6 3 5 5-5 5" onClick={() => show(stepMonth(month, 1))} />
+          <Step label="Previous month" keys="Page Up" path="M10 3 5 8l5 5" onClick={() => show(stepMonth(month, -1))} />
+          <Step label="Next month" keys="Page Down" path="m6 3 5 5-5 5" onClick={() => show(stepMonth(month, 1))} />
         </div>
         <table className="cal__grid" aria-label={monthName(month)}>
           <thead>
@@ -298,8 +317,8 @@ export function Calendar({ todos, events, today, now, taskProps, onAdd, onMove, 
   );
 }
 
-const Step = ({ label, path, onClick }: { label: string; path: string; onClick: () => void }) => (
-  <button type="button" className="button button--icon" aria-label={label} title={label} onClick={onClick}>
+const Step = ({ label, keys, path, onClick }: { label: string; keys: string; path: string; onClick: () => void }) => (
+  <button type="button" className="button button--icon" aria-label={label} title={`${label} (${keys})`} onClick={onClick}>
     <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={path} />
     </svg>

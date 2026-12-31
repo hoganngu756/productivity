@@ -7,7 +7,9 @@ import { SaveAlert } from '../../../components/SaveAlert';
 import { Segmented } from '../../../components/Segmented';
 import { useBackup } from '../../../components/useBackup';
 import { useNotice } from '../../../lib/useNotice';
+import { useRowKeys } from '../../../lib/useRowKeys';
 import { useScreens } from '../../../lib/useScreens';
+import { useShortcuts } from '../../../lib/useShortcuts';
 import { LIST_HREF, useOpenProblem } from '../hooks/useOpenProblem';
 import type { ProblemsData } from '../hooks/useProblems';
 import { EMPTY_FILTER, displayTitle, findExisting, type ParsedInput, type ProblemFilter } from '../logic/problem';
@@ -37,8 +39,14 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
   const [closed, setClosed] = useState(data.closed);
   const [adding, setAdding] = useState(false);
 
-  const [notice, setNotice] = useNotice(screen);
+  const [notice, setNotice, undoLast] = useNotice(screen);
   const root = useScreens(screen);
+  useRowKeys(root);
+  useShortcuts({
+    root,
+    keys: { n: screen === null || problem ? () => setAdding(true) : undefined },
+    onUndo: (way, field) => way === 'undo' && !field && undoLast(),
+  });
 
   const add = (fields: ParsedInput) => {
     const existing = findExisting(problems, fields);
@@ -83,7 +91,7 @@ export function LeetCodeFeature({ data }: { data: ProblemsData }) {
                 }}
               />
             )}
-            <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
+            <button type="button" className="button button--primary" title="Add problem (N)" onClick={() => setAdding(true)}>
               Add problem
             </button>
             <Menu

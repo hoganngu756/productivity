@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Notice } from '../components/Notice';
 import { BackupsContext } from '../components/useBackup';
 import { useEvents, type EventData } from '../features/events';
 import { createConnectedCalendars, type ConnectedCalendars } from '../features/connectedCalendars';
@@ -15,7 +16,10 @@ import {
 } from '../features/timer';
 import { TodoFeature, useTodos, type TodoData, type TodoViewStore } from '../features/todo';
 import { createPageStore, pageHref } from '../lib/pages';
+import { inWindow, modKey, withMod } from '../lib/keys';
 import { returnTo } from '../lib/scrollMemory';
+import { useNotice } from '../lib/useNotice';
+import { useShortcuts } from '../lib/useShortcuts';
 import { PagesContext, usePublishPages } from '../lib/usePages';
 import { ImagesContext, type ImageStore } from '../lib/images';
 import { memoryRecords, type Records } from '../lib/records';
@@ -24,6 +28,7 @@ import { BackupBanner } from './BackupBanner';
 import { EventBanner } from './EventBanner';
 import { SearchButton } from './SearchButton';
 import { SettingsDialog, type SettingsSection } from './SettingsDialog';
+import { ShortcutsWindow } from './ShortcutsWindow';
 import { SetupDialog } from './SetupDialog';
 import { SessionEndNotice } from './SessionEndNotice';
 import { createAutoBackup, type FolderRecord } from './autoBackup';
@@ -171,6 +176,46 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, conne
   if (!visited.includes(view)) setVisited([...visited, view]);
 
   const showsLeetCode = setup?.leetcode ?? false;
+  const shownViews = VIEWS.filter((v) => v !== 'leetcode' || showsLeetCode || view === v);
+
+  const [showKeys, setShowKeys] = useState(false);
+  const openKeys = useCallback(() => setShowKeys(true), []);
+  useShortcuts({
+    keys: {
+      ...Object.fromEntries(
+        shownViews.map((v, i) => [
+          String(i + 1),
+          () => {
+            returnTo(links[v]);
+            window.location.hash = links[v];
+          },
+        ]),
+      ),
+      '?': openKeys,
+    },
+  });
+  const [said, say] = useNotice(view);
+  const saveFailed = noteData.saveFailed || problemData.saveFailed || todoData.saveFailed || eventData.saveFailed;
+  // These work while you write too.
+  const onModKey = useRef((_: KeyboardEvent) => {});
+  onModKey.current = (e) => {
+    if (e.defaultPrevented || !withMod(e) || e.shiftKey || e.altKey) return;
+    if (e.key === ',' && !inWindow()) {
+      e.preventDefault();
+      if (!e.repeat) setSettingsAt('general');
+    }
+    if (e.key.toLowerCase() !== 's') return;
+    // The browser would save the page as a file.
+    e.preventDefault();
+    // A window has its own way to save.
+    if (e.repeat || inWindow()) return;
+    say(saveFailed ? 'Not saved: this browser didn’t store your latest changes.' : 'Already saved. Everything here is saved as you go.', view, undefined, true);
+  };
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => onModKey.current(e);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <div className="app" data-view={view}>
@@ -178,11 +223,12 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, conne
         <header className="app__header">
           <span className="app__brand">Study Desk</span>
           <nav className="segmented" aria-label="Views">
-            {VIEWS.filter((v) => v !== 'leetcode' || showsLeetCode || view === v).map((v) => (
+            {shownViews.map((v, i) => (
               <a
                 key={v}
                 href={links[v]}
                 className="segmented__option"
+                title={`${VIEW_LABELS[v]} (${i + 1})`}
                 aria-current={view === v ? 'page' : undefined}
                 aria-label={v === 'timer' && timerStatus?.running ? `Timer (${PHASE_LABELS[timerStatus.phase].toLowerCase()} running)` : undefined}
                 onClick={() => returnTo(links[v])}
@@ -196,7 +242,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, conne
           </nav>
           <div className="app__tools">
             <SearchButton topics={noteData.topics} notes={noteData.notes} problems={showsLeetCode ? problemData.problems : NO_PROBLEMS} todos={todoData.todos} boards={todoData.boards} events={allEvents} />
-            <button type="button" className="settings-button" aria-label="App settings" aria-haspopup="dialog" onClick={() => setSettingsAt('general')}>
+            <button type="button" className="settings-button" aria-label="App settings" title={`Settings (${modKey(',')})`} aria-haspopup="dialog" onClick={() => setSettingsAt('general')}>
               <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
                 <circle cx="12" cy="12" r="3" />
                 <path d="M10.3 3h3.4l.5 2.6 1.7 1 2.5-.9 1.7 3-2 1.7v2l2 1.7-1.7 3-2.5-.9-1.7 1-.5 2.6h-3.4l-.5-2.6-1.7-1-2.5.9-1.7-3 2-1.7v-2l-2-1.7 1.7-3 2.5.9 1.7-1z" />
@@ -242,7 +288,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, conne
           </div>
           <PagesContext.Provider value={pages}>
             <ImagesContext.Provider value={images}>
-              <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} events={eventData} feedEvents={feedEvents} view={todoView} />}</div>
+              <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} events={eventData} feedEvents={feedEvents} view={todoView} onShowKeys={openKeys} />}</div>
               <div hidden={view !== 'leetcode'}>{visited.includes('leetcode') && <LeetCode data={problemData} />}</div>
               <div hidden={view !== 'notes'}>{visited.includes('notes') && <Notes data={noteData} />}</div>
             </ImagesContext.Provider>
@@ -269,6 +315,8 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, conne
           onClose={() => setAsking(null)}
         />
       )}
+      <Notice notice={said} onClose={() => say('')} />
+      {showKeys && <ShortcutsWindow views={shownViews.map((v) => VIEW_LABELS[v])} leetcode={showsLeetCode} onClose={() => setShowKeys(false)} />}
       {showAuto && <AutoBackupDialog auto={auto} state={autoState} onClose={() => setShowAuto(false)} />}
     </div>
   );

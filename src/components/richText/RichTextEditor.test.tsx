@@ -551,3 +551,29 @@ describe('RichTextEditor', () => {
     expect(open('the text', damaged).box.textContent).toBe('the text');
   });
 });
+
+describe('⌘K and Escape', () => {
+  const K = { key: 'k', ctrlKey: true };
+  it('turns selected text into a link', () => {
+    const { editor, box } = open('word');
+    act(() => void editor.commands.selectAll());
+    expect(fireEvent.keyDown(box, K)).toBe(false);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+  it('leaves the key to the search without selected text, or in code', () => {
+    const { editor, box } = open('word');
+    act(() => void editor.commands.setTextSelection(1));
+    expect(fireEvent.keyDown(box, K)).toBe(true);
+    act(() => void editor.chain().selectAll().setCodeBlock().selectAll().run());
+    expect(fireEvent.keyDown(box, K)).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('leaves the text at the second Escape', () => {
+    const { box } = open('word');
+    act(() => box.focus());
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(document.activeElement).toBe(box);
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(document.activeElement).not.toBe(box);
+  });
+});

@@ -43,14 +43,14 @@ export function useTodos({ initial, store, boards: boardData = ONE_BOARD }: Todo
     };
     const editBoard = (id: string, patch: Partial<Board>) => changeBoards((all) => all.map((b) => (b.id === id ? withEdit(b, patch) : b)));
     return {
-      add(fields: Partial<Pick<Todo, 'title' | 'due' | 'color' | 'boardId' | 'x' | 'y' | 'files'>>): Todo {
+      add(fields: Partial<Omit<Todo, 'id'>>): Todo {
         const todo = createTodo(fields, latestAll());
         change((todos) => [...todos, todo]);
         return todo;
       },
       /** On the same board. Null when the list has all boards. */
-      addAfter(id: string, boardId: string | null): Todo {
-        const [added, all] = insertAfter(latestAll(), id, on(boardId));
+      addAfter(id: string, boardId: string | null, fields?: Partial<Omit<Todo, 'id'>>): Todo {
+        const [added, all] = insertAfter(latestAll(), id, on(boardId), fields);
         change(() => all);
         return added;
       },

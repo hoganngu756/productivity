@@ -5,8 +5,11 @@ import { NameDialog } from '../../../components/NameDialog';
 import { Notice } from '../../../components/Notice';
 import { SaveAlert } from '../../../components/SaveAlert';
 import { useBackup } from '../../../components/useBackup';
+import { isQuietFocus } from '../../../lib/quietFocus';
 import { useNotice } from '../../../lib/useNotice';
+import { useRowKeys } from '../../../lib/useRowKeys';
 import { useScreens } from '../../../lib/useScreens';
+import { useShortcuts } from '../../../lib/useShortcuts';
 import type { NotesState } from '../hooks/useNotes';
 import { TEMPLATES_HREF, topicHref, useNotesAddress } from '../hooks/useNotesAddress';
 import { lastTopic, noteTitle, sortTopics, type Note, type Topic } from '../logic/note';
@@ -37,7 +40,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
   /** The open topic dialog: for renaming `topic`, or for adding one without it. */
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [dialog, setDialog] = useState<{ topic?: Topic } | null>(null);
-  const [notice, setNotice] = useNotice(screen);
+  const [notice, setNotice, undoLast] = useNotice(screen);
   const root = useScreens(screen);
 
   /** Whether the note was opened from all notes, which is then where its back link goes. */
@@ -69,6 +72,30 @@ export function NotesFeature({ data }: { data: NotesState }) {
     setQuery('');
     goToNote(actions.addNote((topic ?? lastTopic(topics, notes))?.id ?? '').id);
   };
+
+  const removeNote = (gone: Note) => {
+    actions.removeNote(gone.id);
+    setNotice(`Deleted “${noteTitle(gone)}”.`, screen, () => actions.restoreNote(gone.id));
+  };
+  /** The note in the list that has the focus, by the arrow keys or Tab. */
+  const removeSelected = () => {
+    const el = document.activeElement;
+    const links = [...(root.current?.querySelectorAll<HTMLElement>('.note-list [data-item]') ?? [])];
+    const at = links.findIndex((link) => link === el);
+    const selected = notes.find((n) => n.id === links[at]?.dataset.item);
+    if (!selected || isQuietFocus()) return false;
+    const next = links[at + 1] ?? links[at - 1];
+    if (next) next.focus({ preventScroll: true });
+    else focusHeading();
+    removeNote(selected);
+  };
+
+  useRowKeys(root);
+  useShortcuts({
+    root,
+    keys: { n: screen === null || note ? addNote : undefined, delete: removeSelected, backspace: removeSelected },
+    onUndo: (way, field) => way === 'undo' && !field && undoLast(),
+  });
 
   const focusHeading = () => root.current?.querySelector('h1')?.focus({ preventScroll: true });
 
@@ -136,7 +163,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
             <header className="page-head">
               <h1 tabIndex={-1}>{topic?.name ?? 'All notes'}</h1>
               <div className="page-head__actions">
-                <button type="button" className="button button--primary" onClick={addNote}>
+                <button type="button" className="button button--primary" title="New note (N)" onClick={addNote}>
                   New note
                 </button>
                 <Menu
@@ -164,8 +191,7 @@ export function NotesFeature({ data }: { data: NotesState }) {
               onPin={(n) => actions.updateNote(n.id, { pinned: !n.pinned })}
               onMove={moveNote}
               onDelete={(n) => {
-                actions.removeNote(n.id);
-                setNotice(`Deleted “${noteTitle(n)}”.`, screen, () => actions.restoreNote(n.id));
+                removeNote(n);
                 focusHeading();
               }}
               dragged={dragged}

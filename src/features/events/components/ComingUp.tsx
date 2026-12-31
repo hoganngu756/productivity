@@ -15,7 +15,7 @@ export function ComingUp({ events, today, onOpen }: { events: CalendarEvent[]; t
           const until = untilLabel(event, today);
           return (
             <li key={event.id} data-feed={event.feed?.color}>
-              <button type="button" onClick={() => onOpen(event)}>
+              <button type="button" data-event={event.id} onClick={() => onOpen(event)}>
                 <span className="coming-up__name">{eventName(event)}</span>
                 <span className="coming-up__time">
                   {dueLabel(event.day, today)}

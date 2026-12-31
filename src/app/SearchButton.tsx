@@ -4,8 +4,7 @@ import { problemEntries, type Problem } from '../features/leetcode';
 import { noteEntries, type Note, type Topic } from '../features/notes';
 import { todoEntries, type Board, type Todo } from '../features/todo';
 import { SearchDialog } from './SearchDialog';
-import { isMac, withMod } from '../lib/keys';
-
+import { inWindow, modKey, withMod } from '../lib/keys';
 
 interface Props {
   topics: Topic[];
@@ -23,12 +22,13 @@ export function SearchButton(props: Props) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = withMod(e);
-      if (!mod || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return;
+      // With selected text, the editor makes a link of it.
+      if (e.defaultPrevented || !mod || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return;
       // Browsers use it for their address bar.
       e.preventDefault();
       if (e.repeat) return;
       if (open) setOpen(false);
-      else if (!document.querySelector('dialog[open], [aria-modal="true"]')) setOpen(true);
+      else if (!inWindow()) setOpen(true);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -42,7 +42,7 @@ export function SearchButton(props: Props) {
           <path d="m12.7 12.7 4.3 4.3" />
         </svg>
         <span>Search</span>
-        <kbd>{isMac ? '⌘K' : 'Ctrl+K'}</kbd>
+        <kbd>{modKey('K')}</kbd>
       </button>
       {open && <OpenSearch {...props} onClose={() => setOpen(false)} />}
     </>

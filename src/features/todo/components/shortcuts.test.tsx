@@ -208,11 +208,9 @@ it('leaves keys alone with others held down, in a window, or on another tab of t
   container.hidden = true;
   expect([press('l', {}, document.body), press('z', { ctrlKey: true }, document.body)]).toEqual([true, true]);
   container.hidden = false;
-  press('?', { shiftKey: true }, document.body);
-  const list = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
-  expect(list.textContent).toContain('Ctrl+Z');
+  press('e', {}, document.body);
   expect(undo()).toBe(true);
-  fireEvent.click(within(list).getByRole('button', { name: 'Close' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
   undo();
   expect(shown()).toHaveLength(3);
 });

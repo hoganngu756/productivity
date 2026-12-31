@@ -12,22 +12,25 @@ import { whenShown } from '../../../lib/jump';
 import { useNotice } from '../../../lib/useNotice';
 import { useNow } from '../../../lib/useNow';
 import { useScreens } from '../../../lib/useScreens';
+import { useShortcuts } from '../../../lib/useShortcuts';
 import { EventRow, EventWindow, eventName, upcoming, useOpenEvent, type CalendarEvent, type EventFields, type EventsState } from '../../events';
 import { FeedEventWindow } from '../../connectedCalendars';
 import { useAttachments } from '../hooks/useAttachments';
+import { useCopies, type Item } from '../hooks/useCopies';
 import { useFound } from '../hooks/useFound';
 import { useHeld } from '../hooks/useHeld';
 import { useHistory, type Step } from '../hooks/useHistory';
 import { DELETED_HREF, useOnDeleted } from '../hooks/useOnDeleted';
-import { useShortcuts } from '../hooks/useShortcuts';
+import { fieldOf, inWindow } from '../../../lib/keys';
 import { isLive } from '../../../lib/trash';
+import { isQuietFocus } from '../../../lib/quietFocus';
 import { useMedia } from '../../../lib/useMedia';
 import type { NotePlace, TodosState } from '../hooks/useTodos';
 import { deletedWith, FIRST_BOARD, homeOf, larger, smaller, type Board as TaskBoard } from '../logic/board';
 import type { Change } from '../logic/history';
 import { linkedTo, linksOn } from '../logic/links';
 import { firstOn, repeatLabel, type Repeat } from '../logic/repeat';
-import { byDate, dayName, doneTodos, dueLabel, isBlank, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
+import { byDate, copyOf, dayName, doneTodos, dueLabel, isBlank, openTodos, todoName, type Color, type Todo, type TodoSort } from '../logic/todo';
 import { Board, type BoardHandle } from './Board';
 import { BoardOrderDialog } from './BoardOrderDialog';
 import { BoardPicker } from './BoardPicker';
@@ -35,10 +38,9 @@ import { Calendar } from './Calendar';
 import { ConnectDialog } from './ConnectDialog';
 import { MoveDialog } from './MoveDialog';
 import { RepeatDialog } from './RepeatDialog';
-import { ShortcutsWindow } from './ShortcutsWindow';
 import { TaskLine } from './TaskLine';
 import { TaskList } from './TaskList';
-import type { TaskProps } from './TaskParts';
+import { checkOf, type TaskProps } from './TaskParts';
 import { ZoomControl } from './ZoomControl';
 
 export type TodoView = 'board' | 'list' | 'calendar';
@@ -65,9 +67,9 @@ export interface TodoViewStore {
   saveColor?: (color: Color) => void;
 }
 const VIEWS = [
-  { value: 'board', label: 'Board' },
-  { value: 'list', label: 'List' },
-  { value: 'calendar', label: 'Calendar' },
+  { value: 'board', label: 'Board', key: 'B' },
+  { value: 'list', label: 'List', key: 'L' },
+  { value: 'calendar', label: 'Calendar', key: 'C' },
 ] as const;
 
 const TIDIED = 'Tidied up.';
@@ -82,10 +84,12 @@ interface Props {
   /** From connected calendars: only to look at. */
   feedEvents?: CalendarEvent[];
   view: TodoViewStore;
+  /** Opens the list of all keys. */
+  onShowKeys?: () => void;
 }
 
 /** The tasks, as sticky notes on a board, as a list or on a calendar, which has the events too. */
-export function TodoFeature({ data: source, events: eventSource, feedEvents = NO_EVENTS, view: stored }: Props) {
+export function TodoFeature({ data: source, events: eventSource, feedEvents = NO_EVENTS, view: stored, onShowKeys }: Props) {
   const history = useHistory(source, eventSource);
   const data = { ...source, actions: history.todos };
   const events = { ...eventSource, actions: history.events };
@@ -126,7 +130,9 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
   const now = Math.max(useNow(), Date.now());
   const today = dayStamp(now);
   const found = useFound();
-  const [showKeys, setShowKeys] = useState(false);
+  const rowOf = (id: string) =>
+    [...(root.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === id);
+  const scrollToTask = (id: string) => rowOf(id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   /** After something was undone or done again: goes to the board where that shows. */
   const reveal = (changes: readonly Change[]) => {
     const isBack = (c: Change) => c.after !== undefined && isLive(c.after);
@@ -140,10 +146,7 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     }
     // With several, such as after tidying up, you see what happened.
     if (changes.filter((c) => c.list === 'todos').length > 1) return;
-    requestAnimationFrame(() => {
-      const el = [...(root.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === task.id);
-      el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    });
+    requestAnimationFrame(() => scrollToTask(task.id));
   };
   /** Says what the last action did, with a way to undo that. */
   const sayDone = (text: string, also?: Step['also']) => {
@@ -186,15 +189,13 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     // Only when it is opened.
   }, [found]);
 
-  const rowOf = (id: string) =>
-    [...(root.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === id);
   /** What gets the focus once `gone` are, of which `row` is one. */
   const nextTo = (row: HTMLElement, gone: readonly string[]) => {
     const rows = ([...row.parentElement!.children] as HTMLElement[]).filter((el) => el.dataset.id);
     const stays = (el: HTMLElement) => !gone.includes(el.dataset.id!);
     const at = rows.indexOf(row);
     const next = rows.slice(at).find(stays) ?? rows.slice(0, at).reverse().find(stays);
-    return next?.querySelector<HTMLElement>('.task-check, .note-cover__open') ?? root.current?.querySelector('h1');
+    return checkOf(next) ?? root.current?.querySelector('h1');
   };
   /** `gone` are about to go: gives the focus, if one of them has it, to the next one. */
   const focusAfter = (gone: readonly string[]) => {
@@ -218,6 +219,17 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
 
   /** The task to write in once it's on the page. */
   const writeIn = useRef<string | null>(null);
+  /** Selects something once it's on the page, unless you went on to write somewhere by then. */
+  const selectSoon = (find: () => HTMLElement | null | undefined) =>
+    whenShown(
+      () => find() ?? undefined,
+      () => {
+        if (fieldOf(document.activeElement)) return;
+        const el = find()!;
+        (el.closest('[data-id]') ?? el).scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        el.focus({ preventScroll: true });
+      },
+    );
   useLayoutEffect(() => {
     const text = writeIn.current && rowOf(writeIn.current)?.querySelector('textarea');
     if (!text) return;
@@ -262,11 +274,11 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     whenShown(row, () => row()?.scrollIntoView?.({ block: 'center' }));
   }, [found]);
 
-  const remove = (gone: Todo[], what: string) => {
+  const remove = (gone: Todo[], what: string, did = 'Deleted') => {
     const ids = gone.map((t) => t.id);
     focusAfter(ids);
     actions.remove(ids);
-    sayDone(`Deleted ${what}.`);
+    sayDone(`${did} ${what}.`);
   };
   /** For when the button that was pressed is gone. */
   const focusHeading = () => root.current?.querySelector('h1')?.focus({ preventScroll: true });
@@ -385,6 +397,16 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
       ...(view === 'board' && root.current!.querySelector('.board')!.contains(e.target as Node) && board.current!.under(e)),
       ...(view === 'calendar' && { due: (e.target as Element).closest<HTMLElement>('[data-day]')?.dataset.day ?? null }),
     }),
+    fieldsForPaste: () => {
+      const page = root.current;
+      if (view !== 'board' || onDeleted || !page || page.closest('[hidden]') || inWindow()) return null;
+      const at = board.current!.aimed();
+      // It closes when it loses the focus.
+      const has = document.activeElement;
+      if (has instanceof HTMLElement && has.closest('.board-add')) has.blur();
+      return { ...at, color, boardId: here.id };
+    },
+    onPasted: ([id]) => id && whenShown(() => rowOf(id), () => scrollToTask(id)),
     onRemoved: (id) => (focusMenu.current = id),
   });
 
@@ -417,10 +439,10 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     setGoTo({ day: fields.day });
     sayDone(`Added “${eventName(added)}” on ${dayName(added.day)}.`);
   };
-  const removeEvent = (event: CalendarEvent) => {
+  const removeEvent = (event: CalendarEvent, did = 'Deleted') => {
     setEditing(null);
     events.actions.remove(event.id);
-    sayDone(`Deleted “${eventName(event)}”.`);
+    sayDone(`${did} “${eventName(event)}”.`);
   };
   const moveEvent = (event: CalendarEvent, day: string) => {
     events.actions.update(event.id, { day });
@@ -514,10 +536,98 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     const done = history[way]();
     if (!done) return false;
     reveal(done.changes);
+    const [change, ...others] = done.changes;
+    const cameBack = others.length === 0 && change && change.list !== 'boards' && change.after && isLive(change.after) && !(change.before && isLive(change.before));
+    if (cameBack && !field) {
+      const { id } = change;
+      if (change.list === 'todos') selectSoon(() => checkOf(rowOf(id)));
+      else selectSoon(() => [...(root.current?.querySelectorAll<HTMLElement>('[data-event]') ?? [])].find((el) => el.dataset.event === id));
+    }
     const { text } = done.step;
     if (way === 'undo') setNotice(text ? `Undone: ${text}` : 'Undid the last change.', null, undefined, true);
     else setNotice(text ?? 'Did that again.', null, undefined, true);
     return true;
+  };
+
+  /** What the keys are for: the task whose checkbox, picture or menu has the focus, or the event that has it. */
+  const selected = (): Item | null => {
+    const el = document.activeElement;
+    const page = root.current;
+    if (onDeleted || !el || !page?.contains(el) || page.closest('[hidden]') || inWindow()) return null;
+    if (isQuietFocus()) return null;
+    const eventId = el.closest<HTMLElement>('[data-event]')?.dataset.event;
+    const event = eventId && [...events.latest(), ...feedEvents].find((e) => e.id === eventId);
+    if (event) return { event };
+    if (!el.matches('.task-check, .note-cover__open, .menu > button')) return null;
+    const task = data.latest().find((t) => t.id === el.closest<HTMLElement>('[data-id]')?.dataset.id);
+    return task && !isBlank(task) ? { task } : null;
+  };
+  /** False when it has to stay. */
+  const take = (item: Item | null, did: string) => {
+    if (!item) return false;
+    if ('task' in item) {
+      remove([item.task], `“${todoName(item.task)}”`, did);
+      return true;
+    }
+    if (item.event.feed) {
+      setNotice(`“${eventName(item.event)}” is from a connected calendar, so it can only be deleted there.`, screen, undefined, true);
+      return false;
+    }
+    const el = document.activeElement!;
+    const those = [...(el.closest('ul')?.querySelectorAll<HTMLElement>('[data-event]') ?? [])];
+    const at = those.indexOf(el as HTMLElement);
+    const next = those[at + 1] ?? those[at - 1] ?? el.closest('td')?.querySelector<HTMLElement>('.cal__day') ?? root.current?.querySelector('h1');
+    next?.focus({ preventScroll: true });
+    removeEvent(item.event, did);
+    return true;
+  };
+  const addCopy = ({ title, start, end, place, notes, notesDoc }: CalendarEvent, day: string, did: string) => {
+    const added = events.actions.add({ title, day, start, end, place, notes, notesDoc: notesDoc ?? null });
+    setGoTo({ day });
+    sayDone(`${did} “${eventName(added)}”.`);
+  };
+  const duplicate = () => {
+    const item = selected();
+    if (!item) return false;
+    if ('event' in item) return addCopy(item.event, item.event.day, 'Duplicated');
+    const { task } = item;
+    const place = view === 'board' && task.doneAt === null ? board.current!.beside(task.id) : {};
+    const { id } = actions.addAfter(task.id, showsAll ? null : here.id, { ...copyOf(task), ...place });
+    selectSoon(() => checkOf(rowOf(id)));
+    sayDone(`Duplicated “${todoName(task)}”.`);
+  };
+  useCopies({
+    selected,
+    textOf: (item) => ('task' in item ? item.task.title.trim() || todoName(item.task) : eventName(item.event)),
+    onCut: (item) => take(item, 'Cut'),
+    onPaste: (item) => {
+      const page = root.current;
+      if (onDeleted || !page || page.closest('[hidden]') || inWindow()) return false;
+      const has = document.activeElement;
+      const day = view === 'calendar' ? has?.closest<HTMLElement>('[data-day]')?.dataset.day : undefined;
+      const place = view === 'board' && 'task' in item ? board.current!.aimed() : {};
+      // It closes when it loses the focus.
+      if (has instanceof HTMLElement && has.closest('[role="menu"]')) has.blur();
+      if ('event' in item) {
+        addCopy(item.event, day ?? item.event.day, 'Pasted');
+        return true;
+      }
+      const boardId = view === 'board' ? here.id : target.id;
+      const { id, due } = actions.add({ ...copyOf(item.task), ...place, boardId, ...(day && { due: day }) });
+      // It may be in another month.
+      if (view === 'calendar' && due) setGoTo({ day: due });
+      selectSoon(() => checkOf(rowOf(id)));
+      sayDone(`Pasted “${todoName(item.task)}”.`);
+      return true;
+    },
+  });
+  /** To write in the selected task. Everything else does its own thing at Enter. */
+  const write = () => {
+    const el = document.activeElement;
+    const text = el?.matches('.task-check') && el.closest('[data-id]')?.querySelector('textarea');
+    if (!text) return false;
+    text.focus({ preventScroll: true });
+    text.setSelectionRange(text.value.length, text.value.length);
   };
   const zoom = zooms[here.id] ?? 1;
   const zoomKey = (to: number | undefined) => (view === 'board' && !narrow ? () => to !== undefined && zoomTo(to) : undefined);
@@ -537,12 +647,19 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
           // The same key, without Shift.
           '=': zoomKey(larger(zoom)),
           '0': zoomKey(1),
-          '?': () => setShowKeys(true),
+          delete: () => take(selected(), 'Deleted'),
+          backspace: () => take(selected(), 'Deleted'),
+          enter: write,
+          escape: () => {
+            if (!selected()) return false;
+            (document.activeElement as HTMLElement).blur();
+          },
         },
+    modKeys: { d: duplicate },
   });
 
   const newTask = (
-    <button type="button" className="button button--primary" onClick={() => addField.current?.focus()}>
+    <button type="button" className="button button--primary" title="New task (N)" onClick={() => addField.current?.focus()}>
       New task
     </button>
   );
@@ -587,11 +704,11 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
                   Tidy up
                 </button>
                 {!tight && (
-                  <button type="button" className="button" onClick={newEvent}>
+                  <button type="button" className="button" title="New event (E)" onClick={newEvent}>
                     New event
                   </button>
                 )}
-                <button type="button" className="button button--primary" onClick={() => addNote(board.current!.free())}>
+                <button type="button" className="button button--primary" title="New note (N)" onClick={() => addNote(board.current!.free())}>
                   New note
                 </button>
               </>
@@ -601,11 +718,11 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
             {view === 'calendar' && (
               <>
                 {!narrow && (
-                  <button type="button" className="button" onClick={() => addOn(null)}>
+                  <button type="button" className="button" title="New task (N)" onClick={() => addOn(null)}>
                     New task
                   </button>
                 )}
-                <button type="button" className="button button--primary" onClick={newEvent}>
+                <button type="button" className="button button--primary" title="New event (E)" onClick={newEvent}>
                   New event
                 </button>
               </>
@@ -616,7 +733,7 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
                 // Beside the others, they would leave no room for the name of the board.
                 ...(tight && view === 'board' ? [{ label: 'New event', onSelect: newEvent }] : []),
                 ...(narrow && view === 'calendar' ? [{ label: 'New task', onSelect: () => addOn(null) }] : []),
-                ...(narrow ? [] : [{ label: 'Keyboard shortcuts', onSelect: () => setShowKeys(true) }]),
+                ...(narrow || !onShowKeys ? [] : [{ label: 'Keyboard shortcuts', onSelect: onShowKeys }]),
                 { label: 'Recently deleted', onSelect: () => (window.location.hash = DELETED_HREF) },
               ]}
             />
@@ -626,7 +743,6 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
 
       <Notice notice={notice} onClose={() => setNotice('')} />
       {attachments.windows}
-      {showKeys && <ShortcutsWindow onClose={() => setShowKeys(false)} />}
       {asked && (
         <RepeatDialog
           todo={asked}

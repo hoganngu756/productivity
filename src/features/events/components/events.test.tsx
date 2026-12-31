@@ -215,3 +215,50 @@ it('offers both on a phone, where days only have dots', async () => {
   press('Add an event on Fri, Dec 18');
   expect(value('Date')).toBe('2026-12-18');
 });
+
+const key = (name: string, more: KeyboardEventInit = {}, on: Element = document.activeElement ?? document.body) => fireEvent.keyDown(on, { key: name, ...more });
+
+it('goes to other months with Page Up and Page Down, and back to today with T', async () => {
+  await start();
+  key('PageDown');
+  expect(month()).toBe('January 2027');
+  key('PageUp');
+  key('PageUp');
+  expect(month()).toBe('November 2026');
+  key('t');
+  expect(month()).toBe('December 2026');
+  const today = cell('2026-12-16').querySelector('button');
+  expect(document.activeElement).toBe(today);
+  // Also when that month shows already.
+  key('ArrowRight');
+  expect(document.activeElement).not.toBe(today);
+  key('t');
+  expect(document.activeElement).toBe(today);
+});
+
+it('keeps to the same day of the month, or its last', async () => {
+  await start();
+  act(() => cell('2026-12-16').querySelector('button')!.focus());
+  key('PageDown');
+  expect(document.activeElement).toBe(cell('2027-01-16').querySelector('button'));
+  act(() => cell('2027-01-31').querySelector('button')!.focus());
+  key('PageDown');
+  expect(document.activeElement).toBe(cell('2027-02-28').querySelector('button'));
+});
+
+it('saves an event with ⌘Enter from anywhere in its window, if it can be', async () => {
+  const saved = await start();
+  press('New event');
+  const notes = await screen.findByRole('textbox', { name: 'Notes' });
+  expect(key('Enter', { ctrlKey: true }, notes)).toBe(false);
+  expect(opened()).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByLabelText('Title'));
+  fill('Title', 'Exam');
+  key('Enter', { ctrlKey: true }, notes);
+  expect(opened()).toBeNull();
+  press('New event');
+  fill('Title', 'Quiz');
+  key('Enter', { ctrlKey: true }, document.body);
+  expect((await saved()).map((e) => e.title)).toEqual(['Exam', 'Quiz']);
+  expect((await saved())[0].notes).toBe('');
+});

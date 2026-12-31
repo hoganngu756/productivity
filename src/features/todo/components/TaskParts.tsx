@@ -6,7 +6,7 @@ import { withMod } from '../../../lib/keys';
 import type { TodoPatch } from '../hooks/useTodos';
 import { editMarks, kindsAt, segments, toggleMark, type MarkKind } from '../logic/marks';
 import { repeatLabel } from '../logic/repeat';
-import { COLORS, addDays, dueLabel, isDay, todoName, type Todo } from '../logic/todo';
+import { COLORS, addDays, dueLabel, isBlank, isDay, todoName, type Todo } from '../logic/todo';
 
 /** What a note and a line of the list have in common. */
 export interface TaskProps {
@@ -97,6 +97,10 @@ export function TaskRepeat({ todo: { repeat, doneAt } }: TaskProps) {
 
 const KEYS: Partial<Record<string, MarkKind>> = { b: 'bold', i: 'italic', u: 'underline' };
 
+/** What has the focus while a task is selected: its checkbox, or the picture that a file is on the board. */
+export const checkOf = (row: Element | null | undefined) =>
+  row?.querySelector<HTMLElement>('.task-check') ?? row?.querySelector<HTMLElement>('.note-cover__open') ?? null;
+
 /** The text, changed where it is shown. ⌘B, ⌘I and ⌘U (Ctrl elsewhere) format it. */
 export function TaskText({ todo, onChange, onKeyDown }: TaskProps & { onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void }) {
   const { title, marks } = todo;
@@ -144,7 +148,12 @@ export function TaskText({ todo, onChange, onKeyDown }: TaskProps & { onKeyDown?
             // The browser has other uses for some of them.
             e.preventDefault();
             format(kind, e.currentTarget);
-          } else if (e.key === 'Escape') e.currentTarget.blur();
+          } else if (e.key === 'Escape') {
+            // It stays selected, for the next key. One without anything in it goes.
+            const next = isBlank(todo) && !before.current.title.trim() ? null : checkOf(e.currentTarget.closest('[data-id]'));
+            if (next) next.focus({ preventScroll: true });
+            else e.currentTarget.blur();
+          }
           else onKeyDown?.(e);
         }}
       />

@@ -580,3 +580,30 @@ describe('LeetCodeFeature', () => {
     expect((await repository.load()).problems).toHaveLength(1);
   });
 });
+
+describe('keys', () => {
+  beforeEach(() => history.replaceState(null, '', '#/leetcode'));
+  const press = (key: string, more: KeyboardEventInit = {}, on: Element = document.activeElement ?? document.body) => fireEvent.keyDown(on, { key, ...more });
+
+  it('adds with N, goes through the rows with the arrow keys, and undoes deleting', async () => {
+    await setup();
+    addProblem('Two Sum');
+    back();
+    addProblem('Heaps');
+    back();
+    const [first, second] = rows();
+    act(() => (document.activeElement as HTMLElement).blur());
+    press('ArrowDown');
+    expect(document.activeElement!.textContent).toBe(first);
+    press('ArrowDown');
+    expect(document.activeElement!.textContent).toBe(second);
+    open('Heaps');
+    choose('Problem options', 'Delete problem');
+    act(() => void window.dispatchEvent(new Event('hashchange')));
+    expect(rows()).toHaveLength(1);
+    press('z', { ctrlKey: true }, document.body);
+    expect(rows()).toHaveLength(2);
+    expect(press('n', {}, document.body)).toBe(false);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+});

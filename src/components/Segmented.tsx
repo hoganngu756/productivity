@@ -4,7 +4,7 @@ const STEPS: Partial<Record<string, number>> = { ArrowRight: 1, ArrowDown: 1, Ar
 
 interface Props<T extends string> {
   label: string;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; /** The key that does the same. */ key?: string }[];
   value: T;
   onChange: (value: T) => void;
 }
@@ -29,6 +29,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
           aria-checked={value === o.value}
           tabIndex={value === o.value ? 0 : -1}
           className="segmented__option"
+          title={o.key && `${o.label} (${o.key})`}
           onClick={() => onChange(o.value)}
         >
           {o.label}

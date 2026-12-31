@@ -185,3 +185,12 @@ it('lists the tasks of the day you pick where a month is too narrow for them', a
   fireEvent.change(document.activeElement!, { target: { value: 'Call' } });
   expect((await saved()).at(-1)!.due).toBe('2026-12-18');
 });
+
+it('lists what is due today at T, also in a narrow window', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 640px)', addEventListener: () => {}, removeEventListener: () => {} }));
+  await start([task('b', 'Now', '2026-12-16')]);
+  fireEvent.click(cell('2026-12-14').querySelector('button')!);
+  expect(screen.queryByRole('checkbox', { name: 'Now' })).toBeNull();
+  fireEvent.keyDown(document.body, { key: 't' });
+  expect(screen.getByRole('checkbox', { name: 'Now' })).toBeTruthy();
+});

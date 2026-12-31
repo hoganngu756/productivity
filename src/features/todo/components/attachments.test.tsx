@@ -410,3 +410,80 @@ it('stops scrolling once the note is as high as it can be', async () => {
     vi.unstubAllGlobals();
   }
 });
+
+/** As ⌘V does it, on what has the focus. */
+const paste = (files: File[], text = '', on: Element = document.activeElement ?? document.body) => {
+  const event = createEvent.paste(on, { clipboardData: { files, getData: (type: string) => (type === 'text/plain' ? text : '') } });
+  fireEvent(on, event);
+  return event.defaultPrevented;
+};
+const theBoard = () => screen.getByRole('list', { name: 'Board' });
+const mouseAt = (over: Element, x: number, y: number) => {
+  document.elementFromPoint = () => over;
+  fireEvent(window, new MouseEvent('pointermove', { clientX: x, clientY: y }));
+};
+
+it('pastes a picture on the board, under the mouse', async () => {
+  const { saved } = await start([{ title: 'Call' }]);
+  mouseAt(theBoard(), 600, 400);
+  expect(paste([PNG()])).toBe(true);
+  await pinned('shot.png');
+  const [call, shot] = await saved();
+  expect(call.files).toEqual([]);
+  expect(shot).toMatchObject({ y: 400 - 85, files: [{ name: 'shot.png' }] });
+  expect(shot.x).toBeCloseTo((600 - 95) / (1000 - 190));
+});
+
+it('finds a free spot when the mouse is on a note or elsewhere, and brings it into view', async () => {
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = scrolled;
+  const { saved } = await start([{ title: 'Call', x: 0.03, y: 24 }]);
+  mouseAt(row('Call'), 60, 60);
+  paste([PNG()]);
+  await pinned('shot.png');
+  const [call, shot] = await saved();
+  expect([shot.x, shot.y]).not.toEqual([call.x, call.y]);
+  await waitFor(() => expect(scrolled).toHaveBeenCalled());
+});
+
+it('pastes where you clicked while the menu is there, and closes that', async () => {
+  const { saved } = await start();
+  fireEvent.click(theBoard(), { clientX: 500, clientY: 300, detail: 1 });
+  const menu = screen.getByRole('menu', { name: 'Add here' });
+  mouseAt(menu, 520, 340);
+  paste([PNG()], '', menu);
+  await pinned('shot.png');
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect((await saved())[0].y).toBe(300 - 85);
+});
+
+it('pastes a copied file, but not the picture that comes with copied text', async () => {
+  const { saved } = await start();
+  expect(paste([PNG()], 'A1\tB1')).toBe(false);
+  expect(paste([], 'hello')).toBe(false);
+  expect(await saved()).toEqual([]);
+  expect(paste([PDF()], 'My resume.pdf')).toBe(true);
+  await pinned('My resume.pdf');
+});
+
+it('puts a pasted one beside a picture that has the focus, not on it', async () => {
+  const { saved } = await start();
+  paste([PNG()]);
+  const first = await pinned('shot.png');
+  act(() => within(first).getByRole('button', { name: 'Open shot.png' }).focus());
+  paste([PNG()]);
+  await waitFor(async () => expect(await saved()).toHaveLength(2));
+});
+
+it.each(['list', 'calendar'] as const)('pastes nothing in the %s', async (view) => {
+  const { saved } = await start([], view);
+  expect(paste([PNG()], '', document.body)).toBe(false);
+  expect(await saved()).toEqual([]);
+});
+
+it('leaves a paste to a window that is open', async () => {
+  const { saved } = await start();
+  fireEvent.click(screen.getByRole('button', { name: 'New event' }));
+  expect(paste([PNG()], '', document.body)).toBe(false);
+  expect(await saved()).toEqual([]);
+});

@@ -642,3 +642,89 @@ describe('NotesFeature', () => {
     });
   });
 });
+
+describe('keys', () => {
+  const press = (key: string, more: KeyboardEventInit = {}, on: Element = document.activeElement ?? document.body) => fireEvent.keyDown(on, { key, ...more });
+  const has = () => document.activeElement!.textContent;
+
+  it('makes a note with N, but not while you search', async () => {
+    await start();
+    await writeNote('Heaps');
+    press('n', {}, screen.getByRole('searchbox', { name: 'Search notes' }));
+    expect(listed()).toEqual(['Heaps']);
+    expect(press('n', {}, document.body)).toBe(false);
+    await waitFor(() => expect(field('Title')).toBeTruthy());
+  });
+
+  it('goes through the notes with the arrow keys, also from the search', async () => {
+    await start();
+    for (const title of ['A', 'B', 'C']) await writeNote(title);
+    const [first, second, third] = listed();
+    act(() => (document.activeElement as HTMLElement).blur());
+    press('ArrowDown');
+    expect(has()).toBe(first);
+    press('ArrowDown');
+    press('ArrowDown');
+    expect(has()).toBe(third);
+    // The last one.
+    press('ArrowDown');
+    expect(has()).toBe(third);
+    press('ArrowUp');
+    expect(has()).toBe(second);
+    act(() => screen.getByRole('searchbox', { name: 'Search notes' }).focus());
+    press('ArrowDown');
+    expect(has()).toBe(first);
+    // Its own use of them stays.
+    const sort = screen.getByRole('combobox', { name: 'Sort by' });
+    act(() => sort.focus());
+    press('ArrowDown');
+    expect(document.activeElement).toBe(sort);
+  });
+
+  it('brings a deleted note back with ⌘Z, also after the message is gone', async () => {
+    await start();
+    await writeNote('Heaps');
+    await writeNote('Graphs');
+    click('button', 'Heaps options');
+    click('menuitem', 'Delete note');
+    expect(listed()).toEqual(['Graphs']);
+    click('button', 'Dismiss');
+    expect(press('z', { ctrlKey: true }, screen.getByRole('searchbox', { name: 'Search notes' }))).toBe(true);
+    expect(press('z', { ctrlKey: true }, document.body)).toBe(false);
+    expect(listed()).toHaveLength(2);
+    expect(screen.getByText('Undone: Deleted “Heaps”.')).toBeTruthy();
+    // Once.
+    expect(press('z', { ctrlKey: true }, document.body)).toBe(true);
+  });
+
+  it('says nothing more about what the Undo button already undid', async () => {
+    await start();
+    await writeNote('Heaps');
+    click('button', 'Heaps options');
+    click('menuitem', 'Delete note');
+    click('button', 'Undo');
+    expect(listed()).toEqual(['Heaps']);
+    expect(press('z', { ctrlKey: true }, document.body)).toBe(true);
+    expect(screen.queryByText(/^Undone/)).toBeNull();
+  });
+
+  it('deletes the selected note with Delete, and goes on to the next one', async () => {
+    await start();
+    for (const title of ['A', 'B', 'C']) await writeNote(title);
+    const [first, second, third] = listed();
+    const link = (title: string | null) => screen.getByRole('link', { name: title! });
+    act(() => screen.getByRole('searchbox', { name: 'Search notes' }).focus());
+    press('Delete');
+    act(() => link(second).focus());
+    press('Delete');
+    expect(listed()).toEqual([first, third]);
+    expect(document.activeElement).toBe(link(third));
+    press('Backspace');
+    expect(document.activeElement).toBe(link(first));
+    press('z', { ctrlKey: true });
+    expect(listed()).toHaveLength(2);
+    act(() => (document.activeElement as HTMLElement).blur());
+    press('Delete');
+    expect(listed()).toHaveLength(2);
+  });
+});
