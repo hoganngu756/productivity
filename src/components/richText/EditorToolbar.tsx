@@ -8,7 +8,6 @@ import { normalizeUrl } from '../../lib/url';
 import { CALLOUTS, CALLOUT_LABELS, setCallout, type CalloutKind } from './callout';
 import { LinkDialog } from './LinkDialog';
 import { newMath, type MathTarget } from './math';
-import { NoteFontMenu } from './NoteFontMenu';
 import { startPageLink } from './pageLink';
 import { resizePicture, selectedPicture } from './picture';
 import { toggleSection } from './section';
@@ -142,7 +141,6 @@ export function EditorToolbar({ editor, linking, onLinking: setLinking, onMath, 
           if (!(e.target instanceof HTMLSelectElement)) e.preventDefault();
         }}
       >
-        <NoteFontMenu />
         <select
           aria-label="Text style"
           value={on.level}

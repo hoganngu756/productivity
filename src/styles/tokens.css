@@ -214,10 +214,16 @@
   --font-ui: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
   --font-slanted: 'Atkinson Hyperlegible Next Variable';
 }
+/* The one of the computer or phone, as it isn't free to include. The others are as wide, for where it's missing. */
+[data-font='times'] {
+  --font-ui: var(--font-times);
+  --font-slanted: 'Times Slanted';
+}
 
 /* The fonts that notes can be written in. */
 :root {
   --font-serif: Georgia, 'Times New Roman', serif;
+  --font-times: 'Times New Roman', 'Liberation Serif', Tinos, Times, serif;
   --font-mono: var(--font-code);
   --font-clean: 'Inter Variable', system-ui, sans-serif;
   --font-technical: 'IBM Plex Sans Variable', system-ui, sans-serif;
@@ -227,6 +233,9 @@
 }
 :root[data-note-font='serif'] {
   --font-note: var(--font-serif);
+}
+:root[data-note-font='times'] {
+  --font-note: var(--font-times);
 }
 :root[data-note-font='mono'] {
   --font-note: var(--font-mono);

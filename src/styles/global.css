@@ -3398,29 +3398,31 @@ textarea {
   font-family: inherit;
 }
 
-.toolbar__font[aria-expanded='true'] {
-  background: var(--surface-2);
-}
-
-/* The styles in a grid, each with a sample in itself. */
-.menu:has(> .toolbar__font) .menu__list {
+/* In the "..." menu of a note: a grid, each with a sample in itself. */
+.menu__group:has(.font-sample) {
   display: grid;
-  grid-template-columns: repeat(4, 76px);
+  grid-template-columns: repeat(3, 112px);
   gap: 2px;
 }
 
-.menu:has(> .toolbar__font) .menu__item {
-  padding: 8px 0;
+.menu__group:has(.font-sample) .menu__heading {
+  grid-column: 1 / -1;
+}
+
+.menu__item:has(> * > .font-sample) {
+  padding: 6px 0;
   color: var(--muted);
   font-size: 0.75rem;
   text-align: center;
 }
 
-.menu:has(> .toolbar__font) .menu__item[aria-checked='true'] {
+/* An outline, as the one you point at has the background. */
+.menu__item[aria-checked='true']:has(> * > .font-sample) {
+  box-shadow: inset 0 0 0 2px var(--text);
   color: var(--text);
 }
 
-.menu:has(> .toolbar__font) .menu__item::before {
+.menu__item:has(> * > .font-sample)::before {
   content: none;
 }
 
@@ -3433,6 +3435,10 @@ textarea {
 
 .font-sample[data-font='serif'] {
   font-family: var(--font-serif);
+}
+
+.font-sample[data-font='times'] {
+  font-family: var(--font-times);
 }
 
 .font-sample[data-font='mono'] {
@@ -3463,9 +3469,16 @@ textarea {
   color: var(--text);
 }
 
-@media (max-width: 359px) {
-  .menu:has(> .toolbar__font) .menu__list {
-    grid-template-columns: repeat(2, 112px);
+@media (max-width: 379px) {
+  .menu__group:has(.font-sample) {
+    grid-template-columns: repeat(3, 90px);
+    align-items: start;
+  }
+
+  /* A long name takes two lines. */
+  .menu__item:has(> * > .font-sample) {
+    line-height: 1.25;
+    white-space: normal;
   }
 }
 

@@ -338,6 +338,13 @@ describe('LeetCodeFeature', () => {
     ]);
   });
 
+  it('has the font for all notes in the options of a problem', async () => {
+    await setup();
+    addProblem('Coin Change');
+    click('button', 'Problem options');
+    expect(screen.getByRole('group', { name: 'Font for all notes' })).toBeTruthy();
+  });
+
   it('edits the title, number and link in a dialog', async () => {
     const { repository } = await setup();
     addProblem('Coin Chnge');
@@ -476,11 +483,13 @@ describe('LeetCodeFeature', () => {
     addProblem('Two Sum');
     const button = screen.getByRole('button', { name: 'Problem options' });
     fireEvent.click(button);
-    const items = screen.getAllByRole('menuitem');
+    const items = [...screen.getByRole('menu').querySelectorAll('button')];
     expect(document.activeElement).toBe(items[0]);
-    fireEvent.keyDown(items[0], { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(items[1]);
-    fireEvent.keyDown(items[1], { key: 'Escape' });
+    fireEvent.keyDown(items[0], { key: 'End' });
+    expect(document.activeElement).toBe(items.at(-1));
+    fireEvent.keyDown(items.at(-1)!, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(items.at(-2));
+    fireEvent.keyDown(items.at(-2)!, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(button);
   });

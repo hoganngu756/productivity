@@ -15,7 +15,7 @@ export function FontSettings() {
           </label>
         ))}
       </div>
-      <p className="settings__text">For notes, you can pick another one with Aa, above the text.</p>
+      <p className="settings__text">For notes, you can pick another one in the “...” menu of any note.</p>
     </>
   );
 }

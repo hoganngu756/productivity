@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { LinkedFrom } from '../../../components/LinkedFrom';
 import { Menu } from '../../../components/Menu';
+import { useNoteFontItems } from '../../../components/richText/noteFontItems';
 import { RichTextField } from '../../../components/richText/RichTextField';
 import { Tabs, tabPanelProps } from '../../../components/Tabs';
 import { formatEdited } from '../../../lib/edited';
@@ -41,6 +42,7 @@ type Tab = 'notes' | 'solutions';
 /** One problem: its properties, then notes or solutions. Render with key={problem.id}. */
 export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDelete }: Props) {
   const page = pageKey({ kind: 'problem', id: problem.id });
+  const fonts = useNoteFontItems();
   const [tab, setTab] = useState<Tab>('notes');
   // Mounted on first visit and then kept, so the chosen solution and its undo history survive a look at the notes.
   const [solutionsVisited, setSolutionsVisited] = useState(false);
@@ -87,8 +89,9 @@ export function ProblemPage({ problem, saved, onChange, onLanguagePicked, onDele
           <Menu
             label="Problem options"
             items={[
-              { label: 'Edit title and link', onSelect: () => setEditing(true) },
-              { label: 'Delete problem', danger: true, onSelect: onDelete },
+              ...fonts,
+              { label: 'Edit title and link', group: '', onSelect: () => setEditing(true) },
+              { label: 'Delete problem', group: '', danger: true, onSelect: onDelete },
             ]}
           />
         </div>

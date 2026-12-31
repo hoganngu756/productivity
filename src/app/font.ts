@@ -9,6 +9,7 @@ export const FONTS = [
   { id: 'roboto', name: 'Roboto' },
   { id: 'open-sans', name: 'Open Sans' },
   { id: 'atkinson', name: 'Atkinson Hyperlegible' },
+  { id: 'times', name: 'Times New Roman' },
 ] as const;
 export type Font = (typeof FONTS)[number]['id'];
 

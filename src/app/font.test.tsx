@@ -11,11 +11,11 @@ afterEach(async () => {
 });
 const shown = () => document.documentElement.dataset.font;
 
-it('offers six fonts, each written in itself, and remembers the one picked', async () => {
+it('offers seven fonts, each written in itself, and remembers the one picked', async () => {
   render(<FontSettings />);
   const choices = screen.getAllByRole('radio') as HTMLInputElement[];
-  expect(choices.map((el) => el.closest('label')!.textContent)).toEqual(['Figtree', 'Google Sans', 'Inter', 'Roboto', 'Open Sans', 'Atkinson Hyperlegible']);
-  expect(choices.map((el) => el.closest('label')!.dataset.font)).toEqual(['figtree', 'google-sans', 'inter', 'roboto', 'open-sans', 'atkinson']);
+  expect(choices.map((el) => el.closest('label')!.textContent)).toEqual(['Figtree', 'Google Sans', 'Inter', 'Roboto', 'Open Sans', 'Atkinson Hyperlegible', 'Times New Roman']);
+  expect(choices.map((el) => el.closest('label')!.dataset.font)).toEqual(['figtree', 'google-sans', 'inter', 'roboto', 'open-sans', 'atkinson', 'times']);
   expect(choices[0].checked).toBe(true);
   fireEvent.click(screen.getByRole('radio', { name: 'Google Sans' }));
   expect(shown()).toBe('google-sans');
