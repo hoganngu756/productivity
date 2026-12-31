@@ -103,7 +103,7 @@ it('adds an event from the board, which can be undone', async () => {
 
 it('says how to start on a board without tasks', async () => {
   await start([event('Interview', '2026-12-17')], []);
-  expect(screen.getByText(/^Double-click/)).toBeTruthy();
+  expect(screen.getByText(/^Click anywhere/)).toBeTruthy();
 });
 
 it('keeps to the next event on one line in a small window, to leave room for the board', async () => {

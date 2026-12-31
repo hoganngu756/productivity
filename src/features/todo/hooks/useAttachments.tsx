@@ -28,7 +28,7 @@ export function useAttachments({ data, say, fieldsAt, onRemoved }: Options) {
   const [listing, setListing] = useState<string | null>(null);
   const [viewing, setViewing] = useState<Attachment | null>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const pickFor = useRef('');
+  const pickFor = useRef<string | (() => Partial<Todo>)>('');
 
   const add = async (files: readonly File[], to: string | Partial<Todo>) => {
     if (files.length === 0) return;
@@ -66,8 +66,9 @@ export function useAttachments({ data, say, fieldsAt, onRemoved }: Options) {
     say(`Removed “${file.name}”.`, true);
     onRemoved(todo.id);
   };
-  const pick = (id: string) => {
-    pickFor.current = id;
+  /** For a task, or for a new one with these fields, asked for once there are files. */
+  const pick = (to: string | (() => Partial<Todo>)) => {
+    pickFor.current = to;
     picker.current!.click();
   };
 
@@ -126,7 +127,8 @@ export function useAttachments({ data, say, fieldsAt, onRemoved }: Options) {
             const files = [...(e.target.files ?? [])];
             // So picking the same file again still counts as a change.
             e.target.value = '';
-            void add(files, pickFor.current);
+            const to = pickFor.current;
+            if (files.length > 0) void add(files, typeof to === 'string' ? to : to());
           }}
         />
         {listed && (

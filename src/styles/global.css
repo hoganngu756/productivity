@@ -4396,6 +4396,47 @@ html:has(.app[data-view='todo'] .board[data-wide]) {
   cursor: default;
 }
 
+/* The hand is for when there is more of it than the window shows. */
+.board[data-movable] {
+  cursor: grab;
+}
+
+.board[data-moving] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* Where you clicked. It only shows with its menu, and a second click goes through it. */
+.board-add {
+  position: absolute;
+  z-index: 10;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  pointer-events: none;
+}
+
+.board-add .menu__list {
+  pointer-events: auto;
+}
+
+.board-add__spot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Not there at all, so that it can't keep the focus either. */
+.board-add__spot[aria-expanded='false'] {
+  visibility: hidden;
+}
+
 .board__empty {
   position: absolute;
   inset: 0;

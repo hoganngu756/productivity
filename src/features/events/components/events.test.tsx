@@ -123,6 +123,14 @@ it('asks before what you filled in is lost', async () => {
   expect(confirm).toHaveBeenCalledTimes(2);
 });
 
+it('closes with Escape too when nothing in it has the focus', async () => {
+  await start();
+  press('New event');
+  act(() => (document.activeElement as HTMLElement).blur());
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  expect(opened()).toBeNull();
+});
+
 it('leaves the notes with Escape, without closing', async () => {
   await start();
   press('New event');

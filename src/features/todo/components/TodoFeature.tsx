@@ -748,6 +748,8 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
             onArrange={arrange}
             onRefit={(places, width) => relayout(REFITTED, places, width)}
             onAdd={addNote}
+            onAddFile={(at) => attachments.pick(() => ({ ...board.current?.under(at), color, boardId: here.id }))}
+            onAddEvent={newEvent}
             // By itself, so there is nothing to undo.
             onPlace={source.actions.place}
             links={links}
@@ -764,7 +766,7 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
               if (step && change && 'width' in change) step.text = `Resized “${todoName(note)}”.`;
             }}
           />
-          {open.length === 0 && <p className="board__empty">Double-click anywhere to stick a note here.</p>}
+          {open.length === 0 && <p className="board__empty">{narrow ? 'Double-click anywhere to stick a note here.' : 'Click anywhere to add something, or double-click for a note.'}</p>}
         </div>
       ) : view === 'calendar' ? (
         <Calendar

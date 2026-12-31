@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Menu } from '../../../components/Menu';
 import { useMedia } from '../../../lib/useMedia';
+import { useBoardPan } from '../hooks/useBoardPan';
 import type { NotePlace } from '../hooks/useTodos';
 import type { NoteProps } from '../hooks/useNoteDrag';
 import { useSideways } from '../hooks/useSideways';
@@ -7,6 +9,12 @@ import { MAX_X, NOTE, freeSpot, noteWidth, squeezed, tidy, type Spot, type Todo 
 import { StickyNote } from './StickyNote';
 import { Strings, type StringsHandle } from './Strings';
 import type { TaskProps } from './TaskParts';
+
+const PLUS = (
+  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <path d="M8 3v10M3 8h10" />
+  </svg>
+);
 
 /** Where nothing has a size, as in tests. */
 const WIDTH = 1000;
@@ -39,6 +47,9 @@ interface Props {
   /** The places of all notes in a narrower window, about to become the layout. */
   onRefit: (places: NotePlace[], width: number) => void;
   onAdd: (at: Pick<Todo, 'x' | 'y'>) => void;
+  /** Asks for a picture or another file, to pin `under` the mouse. */
+  onAddFile: (at: { clientX: number; clientY: number }) => void;
+  onAddEvent: () => void;
   onPlace: (places: NotePlace[]) => void;
   /** The strings between them. */
   links: [from: string, to: string][];
@@ -52,7 +63,7 @@ interface Props {
  * Sticky notes, each where you put it. In a narrower window than that was in, they go in rows if they would cover
  * each other. That is only for show, until you move one: then what you see becomes the layout.
  */
-export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arranged, onArrange, onRefit, onAdd, onPlace, links, onConnect, onDisconnect, onRaise }: Props) {
+export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arranged, onArrange, onRefit, onAdd, onAddFile, onAddEvent, onPlace, links, onConnect, onDisconnect, onRaise }: Props) {
   const root = useRef<HTMLUListElement>(null);
   const narrow = useMedia('(max-width: 640px)');
   // There, the notes just follow each other.
@@ -198,10 +209,27 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
 
   /** On the board: the place `dx` and `dy` pixels to the left of the mouse and above it. */
   const spotAt = ({ clientX, clientY }: { clientX: number; clientY: number }, dx: number, dy: number) => {
-    if (narrow) return { x: null, y: null };
-    const box = root.current!.getBoundingClientRect();
+    if (narrow || !root.current) return { x: null, y: null };
+    const box = root.current.getBoundingClientRect();
     settle();
     return share({ left: Math.min(reach, Math.max(0, (clientX - box.left) / zoom - dx)), top: Math.max(0, (clientY - box.top) / zoom - dy) });
+  };
+  /** With the mouse where the text starts. */
+  const addNote = (at: { clientX: number; clientY: number }) => onAdd(spotAt(at, 24, 24));
+
+  const pan = useBoardPan();
+  /** The menu for an empty spot, and where that is in the window. */
+  const adding = useRef<HTMLDivElement>(null);
+  const spot = useRef({ clientX: 0, clientY: 0 });
+  /** The click only ends something, such as writing on a note. */
+  const ends = useRef(false);
+  const openMenu = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
+    spot.current = { clientX, clientY };
+    const menu = adding.current!;
+    const frame = menu.parentElement!.getBoundingClientRect();
+    Object.assign(menu.style, { left: `${clientX - frame.left}px`, top: `${clientY - frame.top}px` });
+    // Counted as one with the mouse, so that the menu doesn't choose an item yet.
+    menu.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
   };
   const height = Math.max(MIN_HEIGHT, bottom);
 
@@ -242,9 +270,10 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
     onPoint: (on) => setPointed(on && links.some((link) => link.includes(item.id)) ? item.id : null),
     lit: lit.has(item.id),
   });
-  return (
+  const list = (
     <ul
       ref={root}
+      {...pan.props}
       className="board"
       aria-label="Board"
       data-zoomed={zoom < 1 || undefined}
@@ -252,8 +281,20 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
       style={narrow ? undefined : { width: full, ...(zoom < 1 ? ({ scale: String(zoom), '--zoom': zoom, '--height': `${height}px` } as CSSProperties) : { minHeight: height }) }}
       onDoubleClick={(e) => {
         if (e.target !== e.currentTarget) return;
-        // With the mouse where the text starts.
-        onAdd(spotAt(e, 24, 24));
+        addNote(e);
+      }}
+      onPointerDownCapture={(e) => {
+        const has = document.activeElement;
+        ends.current =
+          has instanceof HTMLTextAreaElement ||
+          document.querySelector('[role="menu"]') !== null ||
+          // A tap beside a note takes its corner away.
+          (e.pointerType === 'touch' && !!has?.closest('.note-card'));
+      }}
+      onClick={(e) => {
+        // On phones, there is little between the notes, and most taps there would be by mistake.
+        if (narrow || e.target !== e.currentTarget || e.detail > 1 || ends.current || pan.dragged.current) return;
+        openMenu(e);
       }}
     >
       {todos.map((todo) => (
@@ -261,5 +302,28 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
       ))}
       {!narrow && <Strings links={links} pins={pins} front={pointed} handle={strings} onRemove={onDisconnect} />}
     </ul>
+  );
+  return (
+    <>
+      {list}
+      {!narrow && (
+        <div ref={adding} className="board-add">
+          <Menu
+            label="Add here"
+            icon={PLUS}
+            buttonClass="board-add__spot"
+            floating
+            fromStart
+            // Only for the mouse: with the keyboard, there are the buttons above the board.
+            buttonProps={{ tabIndex: -1 }}
+            items={[
+              { label: 'Note', onSelect: () => addNote(spot.current) },
+              { label: 'Picture or file', onSelect: () => onAddFile(spot.current) },
+              { label: 'Event', onSelect: onAddEvent },
+            ]}
+          />
+        </div>
+      )}
+    </>
   );
 }

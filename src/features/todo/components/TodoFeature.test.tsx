@@ -59,7 +59,7 @@ const pointer = (el: Element, type: string, x: number, y: number, more: MouseEve
 
 it('adds a note to write on', async () => {
   const { saved } = await start();
-  expect(screen.getByText(/Double-click/)).toBeTruthy();
+  expect(screen.getByText(/Click anywhere/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'New note' }));
   const field = document.activeElement!;
   expect(field.tagName).toBe('TEXTAREA');

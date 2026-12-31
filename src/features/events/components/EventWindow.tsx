@@ -77,8 +77,8 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
     };
   }, []);
 
-  const latest = useRef({ isChanged, isValid, save, onClose });
-  latest.current = { isChanged, isValid, save, onClose };
+  const latest = useRef({ isChanged, isValid, save, close, onClose });
+  latest.current = { isChanged, isValid, save, close, onClose };
   useEffect(() => {
     // Following a link in the notes, or going back, leaves the calendar. What you wrote is kept.
     const onLeave = () => {
@@ -90,9 +90,17 @@ export function EventWindow({ event, day, onSave, onDelete, onClose }: Props) {
     const onUnload = (e: BeforeUnloadEvent) => {
       if (latest.current.isChanged) e.preventDefault();
     };
+    // After a click beside its fields, nothing in it has the focus, so it doesn't hear of keys itself.
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.target !== document.body || document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      latest.current.close();
+    };
+    document.addEventListener('keydown', onKey);
     window.addEventListener('hashchange', onLeave);
     window.addEventListener('beforeunload', onUnload);
     return () => {
+      document.removeEventListener('keydown', onKey);
       window.removeEventListener('hashchange', onLeave);
       window.removeEventListener('beforeunload', onUnload);
     };
