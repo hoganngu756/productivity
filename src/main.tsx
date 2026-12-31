@@ -8,7 +8,7 @@ import { loadSetup } from './app/setup';
 import { loadColors } from './app/colors';
 import { applyTheme, loadTheme } from './app/theme';
 import { createEventStore } from './features/events';
-import { createGoogleCalendars } from './features/googleCalendar';
+import { createConnectedCalendars } from './features/connectedCalendars';
 import { createLeetCodeRepository } from './features/leetcode';
 import { createNotesRepository } from './features/notes';
 import { createTimerRepository } from './features/timer';
@@ -45,9 +45,9 @@ async function bootstrap() {
   const boards = createBoardStore(storage);
   const events = createEventStore(storage);
   const images = createImageStore(createIndexedDbRecords());
-  const googleCalendars = createGoogleCalendars({ records: indexedDbRecords('productivity-google-calendars', 'calendars') });
+  const connectedCalendars = createConnectedCalendars({ records: indexedDbRecords('productivity-google-calendars', 'calendars') });
   // The app doesn't wait long for them: they also show once they are there.
-  const calendarsLoaded = Promise.race([googleCalendars.load(), new Promise((resolve) => setTimeout(resolve, 1000))]);
+  const calendarsLoaded = Promise.race([connectedCalendars.load(), new Promise((resolve) => setTimeout(resolve, 1000))]);
   // Before anything shows, so that the text doesn't change shape and notes on the board are measured right.
   const font = Promise.race([document.fonts.load("1em 'Figtree Variable'").catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
   const [initialTheme, initial, leetcodeInitial, notesInitial, todosInitial, eventsInitial, todoView, boardsInitial] = await Promise.all([
@@ -88,7 +88,7 @@ async function bootstrap() {
           notes={{ initial: notesInitial, repository: notesRepository }}
           todos={{ initial: todosInitial ?? [], store: todos, boards: { initial: boardsInitial ?? [FIRST_BOARD], store: boards } }}
           events={{ initial: eventsInitial ?? [], store: events }}
-          googleCalendars={googleCalendars}
+          connectedCalendars={connectedCalendars}
           todoView={todoView}
           images={images}
           backupFolder={indexedDbRecords('productivity-backups', 'folders')}

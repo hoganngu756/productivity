@@ -1618,32 +1618,149 @@ textarea {
   visibility: hidden;
 }
 
-.google-calendars {
+:is(li, input)[data-feed] {
+  --feed-text: var(--feed);
+}
+
+[data-feed='green'] {
+  --feed: var(--feed-green);
+}
+
+[data-feed='purple'] {
+  --feed: var(--feed-purple);
+}
+
+[data-feed='orange'] {
+  --feed: var(--feed-orange);
+}
+
+[data-feed='pink'] {
+  --feed: var(--feed-pink);
+}
+
+[data-feed='olive'] {
+  --feed: var(--feed-olive);
+}
+
+[data-feed='gray'] {
+  --feed: var(--feed-gray);
+}
+
+/* The same cases as in tokens.css. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) li[data-feed] {
+    --feed-text: color-mix(in srgb, var(--feed) 40%, white);
+  }
+}
+
+:root[data-theme='dark'] li[data-feed] {
+  --feed-text: color-mix(in srgb, var(--feed) 40%, white);
+}
+
+.connected-calendars {
   display: grid;
-  gap: 12px;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.google-calendars__name {
+.connected-calendars__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.connected-calendars__about {
+  flex: 1 1 105px;
+  min-width: 0;
+}
+
+.connected-calendars__name {
   overflow-wrap: anywhere;
 }
 
-.google-setup ol {
+.connected-calendars__name::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--feed);
+}
+
+.calendar-edit {
+  display: block;
+  scroll-margin: 16px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.calendar-edit fieldset {
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+}
+
+.calendar-edit legend {
+  padding: 0;
+}
+
+.calendar-edit__colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.calendar-edit__colors input {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--feed);
+  cursor: pointer;
+}
+
+.calendar-edit__colors input:checked {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.calendar-edit__colors input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.calendar-edit__buttons {
+  justify-content: space-between;
+}
+
+.calendar-setup .segmented {
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.calendar-setup ol {
   display: grid;
   gap: 12px;
   margin: 0;
   padding-left: 20px;
 }
 
-.google-setup li > .button {
+.calendar-setup li > .button {
   display: flex;
   width: fit-content;
   margin-top: 8px;
 }
 
-.google-setup input {
+:is(.calendar-setup, .calendar-edit) input[type='text'] {
   width: 100%;
   min-height: 42px;
   margin-top: 8px;
@@ -1653,15 +1770,15 @@ textarea {
   background: var(--surface);
 }
 
-.google-setup input[aria-invalid='true'] {
+.calendar-setup input[aria-invalid='true'] {
   border-color: var(--hard);
 }
 
-.google-setup .field__error:not(:empty) {
+.calendar-setup .field__error:not(:empty) {
   margin-top: 8px;
 }
 
-.google-setup__buttons {
+.calendar-setup__buttons {
   justify-content: flex-end;
 }
 
@@ -4084,12 +4201,12 @@ textarea {
   color: var(--on-event);
 }
 
-.event-row li[data-google][data-today] {
-  background: var(--google-event);
+.event-row li[data-feed][data-today] {
+  background: var(--feed);
 }
 
-.event-row li[data-google]:not([data-today]) .event-row__time {
-  color: var(--easy);
+.event-row li[data-feed]:not([data-today]) .event-row__time {
+  color: var(--feed-text);
 }
 
 .event-row li[data-today] :is(a, .event-row__time) {
@@ -5769,8 +5886,8 @@ button.cal-task__board svg {
   cursor: grab;
 }
 
-.cal-event[data-google] {
-  background: var(--google-event);
+.cal-event[data-feed] {
+  background: var(--feed);
   cursor: default;
 }
 
@@ -5860,36 +5977,36 @@ button.cal-task__board svg {
   font-size: 0.875rem;
 }
 
-/* ----- An event from Google Calendar ----- */
+/* ----- An event from a connected calendar ----- */
 
-.dialog.google-event {
+.dialog.feed-event {
   width: min(500px, calc(100vw - 32px));
 }
 
-.google-event p {
+.feed-event p {
   margin: 12px 0 0;
   overflow-wrap: anywhere;
 }
 
-.google-event p a {
+.feed-event p a {
   color: var(--link);
 }
 
-.google-event .google-event__when {
+.feed-event .feed-event__when {
   margin-top: 4px;
   color: var(--muted);
 }
 
-.google-event__notes {
+.feed-event__notes {
   white-space: pre-wrap;
 }
 
-.google-event .google-event__source {
+.feed-event .feed-event__source {
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-.google-event .dialog__buttons {
+.feed-event .dialog__buttons {
   flex-wrap: wrap;
   margin-top: 24px;
 }

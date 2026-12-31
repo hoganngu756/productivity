@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { memoryRecords } from '../../../lib/records';
-import { CalendarError, createGoogleCalendars, type CalendarRecord } from './calendars';
+import { CalendarError, createConnectedCalendars, type CalendarRecord } from './calendars';
 
 const address = (who = 'me') => `https://calendar.google.com/calendar/ical/${who}%40example.com/private-0a1b2c/basic.ics`;
 const feed = (name: string, ...titles: string[]) =>
@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const make = (records = memoryRecords<CalendarRecord>()) => ({ records, calendars: createGoogleCalendars({ records, get }) });
+const make = (records = memoryRecords<CalendarRecord>()) => ({ records, calendars: createConnectedCalendars({ records, get }) });
 const titles = ({ calendars }: ReturnType<typeof make>) => calendars.state().events.map((e) => e.title);
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
@@ -39,8 +39,10 @@ it('connects calendars, and still has them the next time, without the internet',
 it.each([
   ['gone', /doesn’t know this address/],
   ['offline', /Check your internet connection/],
-  ['google', /Try again in a few minutes/],
+  ['failed', /Try again in a few minutes/],
   ['large', /too big/],
+  ['denied', /sign in/],
+  ['page', /web page, not a calendar/],
 ] as const)('says why it can’t connect: %s', async (code, text) => {
   answers[address()] = () => Promise.reject(new CalendarError(code));
   const app = make();
@@ -51,7 +53,7 @@ it.each([
 
 it('doesn’t ask for a wrong address, or one it has', async () => {
   const app = make();
-  expect(await app.calendars.connect('hello')).toMatch(/isn’t a Google Calendar address/);
+  expect(await app.calendars.connect('hello', 'google')).toMatch(/isn’t a Google Calendar address/);
   expect(get).not.toHaveBeenCalled();
   await app.calendars.connect(address());
   expect(await app.calendars.connect(address().replace('0a1b2c', 'other'))).toBe('“Personal” is already connected.');
@@ -131,4 +133,69 @@ it('asks for nothing without a calendar', async () => {
   await settle();
   expect(get).not.toHaveBeenCalled();
   stop();
+});
+
+const CLASS = 'https://learn.school.example/feed.ics?token=a1';
+const feeds = ({ calendars }: ReturnType<typeof make>) => calendars.state().events.map((e) => e.feed);
+
+it('connects others beside Google’s, each in a color of its own', async () => {
+  answers[CLASS] = async () => feed('', 'Essay');
+  const app = make();
+  await app.calendars.connect(address());
+  expect(await app.calendars.connect(CLASS, 'brightspace')).toBe('');
+  expect(await app.calendars.connect(CLASS, 'brightspace')).toBe('“Brightspace” is already connected.');
+  const [google, school] = app.calendars.state().calendars;
+  expect(school).toMatchObject({ name: 'Brightspace', service: 'brightspace', shown: true });
+  expect(school!.color).not.toBe(google!.color);
+  expect(feeds(app)).toMatchObject([
+    { calendar: 'Personal', service: 'google', color: google!.color },
+    { calendar: 'Brightspace', service: 'brightspace', color: school!.color },
+  ]);
+  expect(JSON.stringify(app.calendars.state())).not.toContain('token');
+});
+
+it('keeps your name, color and choice to hide it, also when it refreshes meanwhile', async () => {
+  const app = make();
+  await app.calendars.connect(address());
+  const { id } = app.calendars.state().calendars[0]!;
+  let answer = (_: string) => {};
+  answers[address()] = () => new Promise((resolve) => (answer = resolve));
+  const refreshing = app.calendars.refresh();
+  await settle();
+  await app.calendars.change(id, { name: ' Mine ', color: 'pink' });
+  expect(feeds(app)).toMatchObject([{ calendar: 'Mine', color: 'pink' }]);
+  await app.calendars.change(id, { shown: false });
+  answer(feed('Personal', 'Quiz'));
+  await refreshing;
+  expect(titles(app)).toEqual([]);
+
+  const again = make(app.records);
+  await again.calendars.load();
+  expect(again.calendars.state().calendars).toMatchObject([{ name: 'Mine', color: 'pink', shown: false }]);
+  await again.calendars.change(id, { shown: true });
+  expect(titles(again)).toEqual(['Quiz']);
+  // Without a name of your own, it has its usual one.
+  await again.calendars.change(id, { name: ' ' });
+  expect(again.calendars.state().calendars[0]!.name).toBe('Personal');
+});
+
+it('still has a calendar from before there were others', async () => {
+  const records = memoryRecords<CalendarRecord>();
+  const info = { calendar: 'Personal', series: 's', allDay: true, first: '2027-01-13', last: '2027-01-13', starts: 1, ends: 2, call: null };
+  const event = { id: 'google:c:x', title: 'Exam', day: '2027-01-13', google: info };
+  await records.set('c', { address: address(), name: 'Personal', events: [event], connectedAt: 1, updatedAt: 1, problem: '' } as never);
+  const app = make(records);
+  await app.calendars.load();
+  expect(app.calendars.state().calendars).toMatchObject([{ name: 'Personal', service: 'google', color: 'green', shown: true }]);
+  expect(feeds(app)).toMatchObject([{ ...info, service: 'google', color: 'green' }]);
+});
+
+it('tells calendars with the same name apart', async () => {
+  const links = [CLASS, `${CLASS}&course=2`, `${CLASS}&course=3`];
+  for (const link of links) answers[link] = async () => feed('', 'Essay');
+  const app = make();
+  for (const link of links) await app.calendars.connect(link, 'brightspace');
+  expect(app.calendars.state().calendars.map((c) => c.name)).toEqual(['Brightspace', 'Brightspace 2', 'Brightspace 3']);
+  await app.calendars.refresh();
+  expect(app.calendars.state().calendars.map((c) => c.name)).toEqual(['Brightspace', 'Brightspace 2', 'Brightspace 3']);
 });

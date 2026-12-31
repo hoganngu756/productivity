@@ -10,6 +10,7 @@ export { EventWindow } from './components/EventWindow';
 export { useEvents, type EventData, type EventsState } from './hooks/useEvents';
 export { useOpenEvent } from './hooks/useOpenEvent';
 export {
+  FEED_COLORS,
   eventEntries,
   eventHref,
   eventLink,
@@ -21,7 +22,9 @@ export {
   upcoming,
   type CalendarEvent,
   type EventFields,
-  type GoogleInfo,
+  type FeedColor,
+  type FeedInfo,
+  type Service,
 } from './logic/event';
 
 export const createEventStore = (storage: StorageAdapter) => createListStore(storage, 'calendar.events', sanitizeEvents);

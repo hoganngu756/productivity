@@ -6,8 +6,14 @@ import type { SearchEntry } from '../../../lib/search';
 import type { Deletable } from '../../../lib/trash';
 import { normalizeUrl } from '../../../lib/url';
 
-/** About an event from Google Calendar, which can't be changed here. One over several days is an event on each. */
-export interface GoogleInfo {
+/** Where a connected calendar is from. */
+export type Service = 'google' | 'brightspace' | 'canvas' | 'other';
+/** Of a connected calendar. Blue is for your own events. As in tokens.css. */
+export const FEED_COLORS = ['green', 'purple', 'orange', 'pink', 'olive', 'gray'] as const;
+export type FeedColor = (typeof FEED_COLORS)[number];
+
+/** About an event from a connected calendar, which can't be changed here. One over several days is an event on each. */
+export interface FeedInfo {
   /** The name of the calendar. */
   calendar: string;
   /** The same for each time that it repeats. */
@@ -20,6 +26,10 @@ export interface GoogleInfo {
   ends: number;
   /** The link of its video call. */
   call: string | null;
+  /** Its own page on the web. */
+  page: string | null;
+  service: Service;
+  color: FeedColor;
 }
 
 /** Something that happens on a day, such as an interview. Unlike a task, there is nothing to check off. */
@@ -40,8 +50,8 @@ export interface CalendarEvent extends Deletable {
   /** Epoch ms. */
   createdAt: number;
   updatedAt: number;
-  /** Only for those from Google Calendar. They are never stored with your own. */
-  google?: GoogleInfo;
+  /** Only for those from a connected calendar. They are never stored with your own. */
+  feed?: FeedInfo;
 }
 /** What you fill in. */
 export type EventFields = Pick<CalendarEvent, 'title' | 'day' | 'start' | 'end' | 'place' | 'notes' | 'notesDoc'>;
@@ -76,22 +86,22 @@ export function shiftedEnd(start: string, length: number): string {
 }
 
 export function isOver(event: CalendarEvent, now: number): boolean {
-  const { day, start, end, google } = event;
-  if (google) {
-    const { starts, ends, last } = google;
+  const { day, start, end, feed } = event;
+  if (feed) {
+    const { starts, ends, last } = feed;
     // Of one over several days, each day ends by itself.
     return now >= (ends > starts ? ends : starts + HOUR * 60_000) || (day < last && day < dayStamp(now));
   }
   if (!start) return day < dayStamp(now);
   return now >= (end ? +new Date(`${day}T${end}`) : +new Date(`${day}T${start}`) + HOUR * 60_000);
 }
-/** Those to come. From Google Calendar, one that repeats or takes several days is there once, on its next day. */
+/** Those to come. From a connected calendar, one that repeats or takes several days is there once, on its next day. */
 export function upcoming(events: readonly CalendarEvent[], now: number): CalendarEvent[] {
   const seen = new Set<string>();
-  return inOrder(events.filter((e) => !isOver(e, now))).filter(({ google }) => {
-    if (!google) return true;
-    const isNew = !seen.has(google.series);
-    seen.add(google.series);
+  return inOrder(events.filter((e) => !isOver(e, now))).filter(({ feed }) => {
+    if (!feed) return true;
+    const isNew = !seen.has(feed.series);
+    seen.add(feed.series);
     return isNew;
   });
 }
@@ -107,12 +117,12 @@ export const timeLabel = ({ start, end }: Pick<CalendarEvent, 'start' | 'end'>) 
       ? startLabel({ start })
       : end > start
         ? format.formatRange(dateAt(start), dateAt(end))
-        : // Those from Google Calendar can go on after midnight.
+        : // Those from a connected calendar can go on after midnight.
           `${startLabel({ start })} – ${startLabel({ start: end })}`;
 /** The last day of one over several days, for after its first. */
-export function untilLabel({ day, google }: CalendarEvent, today: string): string {
-  if (!google || google.last <= day) return '';
-  return `until ${google.last === addDays(today, 1) ? 'tomorrow' : dueLabel(google.last, today)}`;
+export function untilLabel({ day, feed }: CalendarEvent, today: string): string {
+  if (!feed || feed.last <= day) return '';
+  return `until ${feed.last === addDays(today, 1) ? 'tomorrow' : dueLabel(feed.last, today)}`;
 }
 
 export const eventName = (event: Pick<CalendarEvent, 'title'>) => event.title.trim() || 'Untitled';
@@ -125,19 +135,19 @@ export function placeLink(place: string): string | null {
 }
 
 /** What to open for it: a link in its place, or else its video call. */
-export const eventLink = ({ place, google }: CalendarEvent) => placeLink(place) ?? google?.call ?? null;
+export const eventLink = ({ place, feed }: CalendarEvent) => placeLink(place) ?? feed?.call ?? null;
 
 export const EVENT_ADDRESS = '#/todo/event/';
 export const eventHref = (event: Pick<CalendarEvent, 'id'>) => EVENT_ADDRESS + encodeURIComponent(event.id);
 
-/** Those from Google Calendar have every time that they repeat. Only the next one is of use, or else the last. */
+/** Those from a connected calendar have every time that they repeat. Only the next one is of use, or else the last. */
 function oncePerSeries(events: readonly CalendarEvent[], now: number): CalendarEvent[] {
   const series = new Map<string, CalendarEvent>();
-  for (const event of inOrder(events.filter((e) => e.google))) {
-    const best = series.get(event.google!.series);
-    if (!best || isOver(best, now)) series.set(event.google!.series, event);
+  for (const event of inOrder(events.filter((e) => e.feed))) {
+    const best = series.get(event.feed!.series);
+    if (!best || isOver(best, now)) series.set(event.feed!.series, event);
   }
-  return [...events.filter((e) => !e.google), ...series.values()];
+  return [...events.filter((e) => !e.feed), ...series.values()];
 }
 
 /** What the app-wide search can find here. */
@@ -146,7 +156,7 @@ export const eventEntries = (events: readonly CalendarEvent[], now = Date.now())
     key: `event:${event.id}`,
     title: eventName(event),
     kind: 'Event',
-    where: event.google?.calendar,
+    where: event.feed?.calendar,
     href: eventHref(event),
     texts: [{ text: event.place }, { text: event.notes }],
     updatedAt: event.updatedAt,

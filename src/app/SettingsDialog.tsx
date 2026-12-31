@@ -4,11 +4,11 @@ import { Segmented } from '../components/Segmented';
 import { Toggle } from '../components/Toggle';
 import { useModal } from '../components/useModal';
 import { SUBJECTS } from '../features/notes';
-import type { GoogleCalendars } from '../features/googleCalendar';
+import type { ConnectedCalendars } from '../features/connectedCalendars';
 import { TimerSettingsPanel, type TimerSettingsProps } from '../features/timer';
 import { useMedia } from '../lib/useMedia';
 import { ColorSettings } from './ColorSettings';
-import { GoogleCalendarSettings } from './GoogleCalendarSettings';
+import { CalendarSettings } from './CalendarSettings';
 import type { Setup } from './setup';
 import { THEMES, type ThemePreference } from './theme';
 
@@ -32,12 +32,12 @@ interface Props {
   onLeetcode: (shown: boolean) => void;
   onChangeSubjects: () => void;
   timer: TimerSettingsProps;
-  googleCalendars: GoogleCalendars;
+  connectedCalendars: ConnectedCalendars;
   onClose: () => void;
 }
 
 /** All settings of the app. Everything here works right away. */
-export function SettingsDialog({ openAt, theme, onTheme, setup, onLeetcode, onChangeSubjects, timer, googleCalendars, onClose }: Props) {
+export function SettingsDialog({ openAt, theme, onTheme, setup, onLeetcode, onChangeSubjects, timer, connectedCalendars, onClose }: Props) {
   const id = useId();
   const [section, setSection] = useState(openAt);
   /** The sections are in a row above the settings instead of beside them. */
@@ -82,7 +82,7 @@ export function SettingsDialog({ openAt, theme, onTheme, setup, onLeetcode, onCh
       </>
     ),
     timer: <TimerSettingsPanel {...timer} />,
-    calendar: <GoogleCalendarSettings calendars={googleCalendars} />,
+    calendar: <CalendarSettings calendars={connectedCalendars} />,
     backup: <BackupSettings />,
   };
 

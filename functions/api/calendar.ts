@@ -1,14 +1,16 @@
-import { calendarAddress } from '../../src/features/googleCalendar/logic/address.ts';
+import { calendarAddress } from '../../src/features/connectedCalendars/logic/address.ts';
 
-// Runs on Cloudflare, at /api/calendar. Google doesn't let web pages read calendars, so this gets them for the app. It
-// keeps and logs nothing, and only gets Google calendars. In development, vite.config.ts runs it.
+// Runs on Cloudflare, at /api/calendar. Calendar services don't let web pages read calendars, so this gets them for the
+// app. It keeps and logs nothing, only asks public addresses, and only passes calendars on. In development,
+// vite.config.ts runs it.
 
 export const MAX_SIZE = 10 * 1024 * 1024;
 const MAX_ASKED = 4096;
 const PATIENCE = 20_000;
+const MAX_MOVES = 3;
 
-/** `address`: not a Google calendar. `gone`: Google doesn't know it. `google`: no good answer from there. */
-type Problem = 'origin' | 'address' | 'gone' | 'google' | 'large';
+/** `gone`: nothing there. `denied`: needs a sign-in. `page`: not a calendar. `failed`: no good answer from there. */
+type Problem = 'origin' | 'address' | 'gone' | 'denied' | 'page' | 'failed' | 'large';
 const fail = (status: number, error: Problem) => Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
 
 async function addressIn(request: Request): Promise<string | null> {
@@ -44,24 +46,43 @@ async function readAll(response: Response): Promise<Uint8Array<ArrayBuffer> | nu
   return all;
 }
 
-export async function getCalendar(request: Request): Promise<Response> {
+/** What is at the address, or where it moved to. Null when that isn't public. */
+async function open(address: string, isPublic: (host: string) => Promise<boolean>): Promise<Response | null> {
+  const signal = AbortSignal.timeout(PATIENCE);
+  let at = address;
+  for (let moves = 0; moves <= MAX_MOVES; moves += 1) {
+    if (!(await isPublic(new URL(at).hostname))) return null;
+    // Followed by hand, as it could lead anywhere.
+    const answer = await fetch(at, { redirect: 'manual', signal, headers: { Accept: 'text/calendar, */*', 'User-Agent': 'Mozilla/5.0 (compatible; calendar reader)' } });
+    const to = answer.status >= 300 && answer.status < 400 && answer.headers.get('Location');
+    if (!to) return answer;
+    await answer.body?.cancel();
+    const next = calendarAddress(new URL(to, at).href);
+    if (!next) return null;
+    at = next;
+  }
+  return null;
+}
+
+/** `isPublic` is for a server that can reach a network of its own. Cloudflare's can't. */
+export async function getCalendar(request: Request, isPublic: (host: string) => Promise<boolean> = async () => true): Promise<Response> {
   // Not for other websites.
   if (request.headers.get('Origin') !== new URL(request.url).origin) return fail(403, 'origin');
   const address = await addressIn(request);
   if (!address) return fail(400, 'address');
   try {
-    // A redirect could lead anywhere.
-    const answer = await fetch(address, { redirect: 'manual', signal: AbortSignal.timeout(PATIENCE) });
-    if (answer.status === 404) return fail(404, 'gone');
-    if (answer.status !== 200) return fail(502, 'google');
+    const answer = await open(address, isPublic);
+    if (answer?.status === 404 || answer?.status === 410) return fail(404, 'gone');
+    if (answer?.status === 401 || answer?.status === 403) return fail(403, 'denied');
+    if (answer?.status !== 200) return fail(502, 'failed');
     const calendar = await readAll(answer);
     if (!calendar) return fail(413, 'large');
-    if (new TextDecoder().decode(calendar.slice(0, 15)) !== 'BEGIN:VCALENDAR') return fail(502, 'google');
+    if (!/^\s*BEGIN:VCALENDAR/i.test(new TextDecoder().decode(calendar.slice(0, 100)))) return fail(422, 'page');
     return new Response(calendar, {
       headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
     });
   } catch {
-    return fail(502, 'google');
+    return fail(502, 'failed');
   }
 }
 

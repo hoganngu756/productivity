@@ -13,7 +13,7 @@ import { useNotice } from '../../../lib/useNotice';
 import { useNow } from '../../../lib/useNow';
 import { useScreens } from '../../../lib/useScreens';
 import { EventRow, EventWindow, eventName, upcoming, useOpenEvent, type CalendarEvent, type EventFields, type EventsState } from '../../events';
-import { GoogleEventWindow } from '../../googleCalendar';
+import { FeedEventWindow } from '../../connectedCalendars';
 import { useAttachments } from '../hooks/useAttachments';
 import { useFound } from '../hooks/useFound';
 import { useHeld } from '../hooks/useHeld';
@@ -79,13 +79,13 @@ const NO_EVENTS: CalendarEvent[] = [];
 interface Props {
   data: TodosState;
   events: EventsState;
-  /** From Google Calendar: only to look at. */
-  googleEvents?: CalendarEvent[];
+  /** From connected calendars: only to look at. */
+  feedEvents?: CalendarEvent[];
   view: TodoViewStore;
 }
 
 /** The tasks, as sticky notes on a board, as a list or on a calendar, which has the events too. */
-export function TodoFeature({ data: source, events: eventSource, googleEvents = NO_EVENTS, view: stored }: Props) {
+export function TodoFeature({ data: source, events: eventSource, feedEvents = NO_EVENTS, view: stored }: Props) {
   const history = useHistory(source, eventSource);
   const data = { ...source, actions: history.todos };
   const events = { ...eventSource, actions: history.events };
@@ -392,12 +392,12 @@ export function TodoFeature({ data: source, events: eventSource, googleEvents = 
   const [editing, setEditing] = useState<{ event: CalendarEvent | null; day: string } | null>(null);
   const newEvent = () => setEditing({ event: null, day: today });
   const [goTo, setGoTo] = useState<{ day: string } | null>(null);
-  /** The one from Google Calendar that you're looking at. */
+  /** The one from a connected calendar that you're looking at. */
   const [reading, setReading] = useState<CalendarEvent | null>(null);
-  const allEvents = useMemo(() => [...events.events, ...googleEvents], [events.events, googleEvents]);
-  const openEvent = (event: CalendarEvent) => (event.google ? setReading(event) : setEditing({ event, day: event.day }));
+  const allEvents = useMemo(() => [...events.events, ...feedEvents], [events.events, feedEvents]);
+  const openEvent = (event: CalendarEvent) => (event.feed ? setReading(event) : setEditing({ event, day: event.day }));
   useOpenEvent((id) => {
-    const event = [...events.latest(), ...googleEvents].find((e) => e.id === id);
+    const event = [...events.latest(), ...feedEvents].find((e) => e.id === id);
     if (!event) return;
     setView('calendar');
     setGoTo({ day: event.day });
@@ -675,7 +675,7 @@ export function TodoFeature({ data: source, events: eventSource, googleEvents = 
         />
       )}
 
-      {reading?.google && <GoogleEventWindow event={{ ...reading, google: reading.google }} onClose={() => setReading(null)} />}
+      {reading?.feed && <FeedEventWindow event={{ ...reading, feed: reading.feed }} onClose={() => setReading(null)} />}
 
       {/* The calendar has its own list of them. In the same place in both of these, so that switching moves nothing. */}
       {!onDeleted && view !== 'calendar' && (

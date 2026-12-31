@@ -1,7 +1,9 @@
 /// <reference types="vitest/config" />
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import { createReadStream, globSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { BlockList } from 'node:net';
 import { join } from 'node:path';
 import { defineConfig, type Plugin, type PreviewServer, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -29,6 +31,14 @@ function packageFiles(base: string, folder: string, glob: string, type: string):
   };
 }
 
+const inside = new BlockList();
+for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 3]] as const) {
+  inside.addSubnet(net, bits, 'ipv4');
+}
+for (const [net, bits] of [['::', 127], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]] as const) inside.addSubnet(net, bits, 'ipv6');
+/** Unlike Cloudflare, this computer can reach its own network, which no calendar link should. */
+const isPublic = async (host: string) => (await lookup(host, { all: true })).every(({ address, family }) => !inside.check(address, family === 6 ? 'ipv6' : 'ipv4'));
+
 /** What Cloudflare does with the `functions` folder, for the app on this computer. */
 function serverFunctions(): Plugin {
   const serve = ({ middlewares }: Pick<ViteDevServer | PreviewServer, 'middlewares'>) => {
@@ -38,7 +48,7 @@ function serverFunctions(): Plugin {
         const chunks: Buffer[] = [];
         for await (const chunk of req) chunks.push(chunk as Buffer);
         const headers = { Origin: req.headers.origin ?? '' };
-        const answer = await getCalendar(new Request(`http://${req.headers.host}/api/calendar`, { method: 'POST', headers, body: Buffer.concat(chunks) }));
+        const answer = await getCalendar(new Request(`http://${req.headers.host}/api/calendar`, { method: 'POST', headers, body: Buffer.concat(chunks) }), isPublic);
         res.writeHead(answer.status, Object.fromEntries(answer.headers));
         res.end(Buffer.from(await answer.arrayBuffer()));
       })().catch(next);

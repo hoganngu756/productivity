@@ -10,14 +10,14 @@ interface Props {
   onOpen: () => void;
 }
 
-/** An event on its day. Click it to change it, or drag it to another day. Those from Google Calendar stay as they are. */
+/** An event on its day. Click it to change it, or drag it to another day. Those from a connected calendar stay as they are. */
 export function EventItem({ event, over, fixed, dragging, onDrag, onOpen }: Props) {
   const name = eventName(event);
-  const draggable = !fixed && !event.google;
+  const draggable = !fixed && !event.feed;
   return (
     <li
       className="cal-event"
-      data-google={event.google && ''}
+      data-feed={event.feed?.color}
       data-past={over || undefined}
       data-dragging={dragging || undefined}
       draggable={draggable}

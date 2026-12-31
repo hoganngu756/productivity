@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BackupsContext } from '../components/useBackup';
 import { useEvents, type EventData } from '../features/events';
-import { createGoogleCalendars, type GoogleCalendars } from '../features/googleCalendar';
+import { createConnectedCalendars, type ConnectedCalendars } from '../features/connectedCalendars';
 import { LeetCodeFeature, problemPages, useProblems, type LeetCodeData, type LeetCodeRepository, type Problem } from '../features/leetcode';
 import { NotesFeature, notePages, subjectsIn, useNotes, type NotesData, type NotesRepository } from '../features/notes';
 import {
@@ -40,7 +40,7 @@ const Notes = memo(NotesFeature);
 const LeetCode = memo(LeetCodeFeature);
 const Todos = memo(TodoFeature);
 const NO_PROBLEMS: Problem[] = [];
-const NO_CALENDARS = createGoogleCalendars({ records: memoryRecords() });
+const NO_CALENDARS = createConnectedCalendars({ records: memoryRecords() });
 const BOARD: TodoViewStore = { initial: 'board', save: () => {} };
 
 interface Props {
@@ -50,7 +50,7 @@ interface Props {
   notes: { initial: NotesData; repository: NotesRepository };
   todos: TodoData;
   events: EventData;
-  googleCalendars?: GoogleCalendars;
+  connectedCalendars?: ConnectedCalendars;
   todoView?: TodoViewStore;
   images: ImageStore;
   /** Where the folder for automatic backups is remembered. */
@@ -60,7 +60,7 @@ interface Props {
 }
 
 /** App shell. Each feature is a sibling folder under src/features and gets a view here. */
-export function App({ initialTheme, timer, leetcode, notes, todos, events, googleCalendars = NO_CALENDARS, todoView = BOARD, images, backupFolder, update, setup: setupStore = EXISTING_SETUP }: Props) {
+export function App({ initialTheme, timer, leetcode, notes, todos, events, connectedCalendars = NO_CALENDARS, todoView = BOARD, images, backupFolder, update, setup: setupStore = EXISTING_SETUP }: Props) {
   const [theme, setTheme] = useTheme(initialTheme);
   const { view, hash, links } = useView();
   // Filled up front, as a view that was never opened can still be linked to.
@@ -73,9 +73,9 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, googl
   const todoData = useTodos(todos);
   const eventData = useEvents(events);
   // Only to look at, so in no backup.
-  const { events: googleEvents } = useSyncExternalStore(googleCalendars.subscribe, googleCalendars.state);
-  useEffect(() => googleCalendars.start(), [googleCalendars]);
-  const allEvents = useMemo(() => [...eventData.events, ...googleEvents], [eventData.events, googleEvents]);
+  const { events: feedEvents } = useSyncExternalStore(connectedCalendars.subscribe, connectedCalendars.state);
+  useEffect(() => connectedCalendars.start(), [connectedCalendars]);
+  const allEvents = useMemo(() => [...eventData.events, ...feedEvents], [eventData.events, feedEvents]);
   const allNotes = useMemo(() => notePages(noteData.notes), [noteData.notes]);
   const allProblems = useMemo(() => problemPages(problemData.problems), [problemData.problems]);
   usePublishPages(pages, 'note', allNotes);
@@ -232,7 +232,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, googl
                         onLeetcode={(leetcode) => saveSetup({ ...setup, leetcode })}
                         onChangeSubjects={() => setAsking('subjects')}
                         timer={timerSettings}
-                        googleCalendars={googleCalendars}
+                        connectedCalendars={connectedCalendars}
                         onClose={() => setSettingsAt(null)}
                       />
                     )
@@ -242,7 +242,7 @@ export function App({ initialTheme, timer, leetcode, notes, todos, events, googl
           </div>
           <PagesContext.Provider value={pages}>
             <ImagesContext.Provider value={images}>
-              <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} events={eventData} googleEvents={googleEvents} view={todoView} />}</div>
+              <div hidden={view !== 'todo'}>{visited.includes('todo') && <Todos data={todoData} events={eventData} feedEvents={feedEvents} view={todoView} />}</div>
               <div hidden={view !== 'leetcode'}>{visited.includes('leetcode') && <LeetCode data={problemData} />}</div>
               <div hidden={view !== 'notes'}>{visited.includes('notes') && <Notes data={noteData} />}</div>
             </ImagesContext.Provider>

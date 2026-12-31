@@ -1,15 +1,15 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { CalendarError, createGoogleCalendars } from '../features/googleCalendar';
+import { CalendarError, createConnectedCalendars } from '../features/connectedCalendars';
 import { memoryRecords } from '../lib/records';
-import { GoogleCalendarSettings } from './GoogleCalendarSettings';
+import { CalendarSettings } from './CalendarSettings';
 
 const ADDRESS = 'https://calendar.google.com/calendar/ical/me%40example.com/private-0a1b2c/basic.ics';
 const FEED = 'BEGIN:VCALENDAR\r\nX-WR-CALNAME:Personal\r\nEND:VCALENDAR';
 let answer: () => Promise<string>;
 const start = () => {
-  const calendars = createGoogleCalendars({ records: memoryRecords(), get: () => answer() });
-  render(<GoogleCalendarSettings calendars={calendars} />);
+  const calendars = createConnectedCalendars({ records: memoryRecords(), get: () => answer() });
+  render(<CalendarSettings calendars={calendars} />);
   return calendars;
 };
 const settle = () => act(() => new Promise((r) => setTimeout(r, 20)));
@@ -104,10 +104,74 @@ it('refreshes, says when that failed, and removes after asking', async () => {
   expect(screen.getByText('Updated 5 min ago')).toBeTruthy();
   expect(screen.getByText(/Check your internet connection/)).toBeTruthy();
   const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-  await press('Remove Personal');
+  await press('Edit Personal');
+  await press('Remove');
   expect(screen.getByText('Personal')).toBeTruthy();
-  await press('Remove Personal');
+  await press('Remove');
   expect(confirm.mock.calls[0]![0]).toMatch(/Nothing changes in Google/);
   expect(screen.queryByText('Personal')).toBeNull();
   expect(document.activeElement).toBe(button('Connect a calendar'));
+});
+
+const choose = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
+
+it('explains the steps of each service, and keeps what you pasted', async () => {
+  start();
+  await press('Connect a calendar');
+  paste('https://learn.school.example/feed.ics');
+  choose('Brightspace');
+  expect(screen.getByText(/Enable Calendar Feeds/)).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Open Google Calendar settings' })).toBeNull();
+  choose('Canvas');
+  expect(screen.getByText(/Calendar Feed/)).toBeTruthy();
+  choose('Other');
+  expect(screen.getByText(/iCal/)).toBeTruthy();
+  expect(field().value).toBe('https://learn.school.example/feed.ics');
+  paste('hello');
+  choose('Google');
+  await press('Connect');
+  expect(screen.getByRole('alert').textContent).toMatch(/isn’t a Google Calendar address/);
+  choose('Brightspace');
+  expect(screen.getByRole('alert').textContent).toBe('');
+});
+
+it('knows a link of another service while Google is chosen', async () => {
+  const calendars = start();
+  await press('Connect a calendar');
+  paste('https://learn.school.example/d2l/le/calendar/feed/user/feed.ics?token=1');
+  await press('Connect');
+  expect(calendars.state().calendars).toMatchObject([{ service: 'brightspace' }]);
+});
+
+it('brings all of what you can edit into view', async () => {
+  start();
+  await press('Connect a calendar');
+  paste(ADDRESS);
+  await press('Connect');
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = function () {
+    scrolled(this.className);
+  };
+  await press('Edit Personal');
+  expect(scrolled).toHaveBeenCalledWith('calendar-edit');
+});
+
+it('changes the name and color, and hides a calendar', async () => {
+  const calendars = start();
+  await press('Connect a calendar');
+  paste(ADDRESS);
+  await press('Connect');
+  await press('Edit Personal');
+  const name = screen.getByLabelText<HTMLInputElement>('Name');
+  expect(document.activeElement).toBe(name);
+  fireEvent.change(name, { target: { value: 'Home' } });
+  choose('Purple');
+  await press('Done');
+  expect(calendars.state().calendars[0]).toMatchObject({ name: 'Home', color: 'purple' });
+  expect(document.activeElement).toBe(button('Edit Home'));
+  const shown = screen.getByRole<HTMLInputElement>('switch', { name: 'Show Home' });
+  expect(shown.checked).toBe(true);
+  fireEvent.click(shown);
+  await settle();
+  expect(calendars.state().calendars[0]!.shown).toBe(false);
 });
