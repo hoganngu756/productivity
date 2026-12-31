@@ -4505,6 +4505,8 @@ html:has(.app[data-view='todo'] .board[data-wide]) {
 
 .note-card[data-dragging] {
   z-index: 100001 !important;
+  /* Its own layer, so that the board and the strings aren't painted again at every step. */
+  will-change: transform;
   rotate: 0deg;
   scale: 1.04;
   box-shadow:
