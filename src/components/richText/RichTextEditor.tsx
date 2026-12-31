@@ -31,6 +31,7 @@ import { Picture, PictureFiles, addPictures } from './picture';
 import { SECTIONS } from './section';
 import { SelectionIndent } from './selectionIndent';
 import { SlashMenu } from './slashMenu';
+import { TextFont } from './textFont';
 import { alertHeight, toolbarHeight } from './toolbarHeight';
 import { WebImage } from './webImage';
 
@@ -95,7 +96,7 @@ const formats = (levels: (1 | 2 | 3 | 4 | 5 | 6)[]): AnyExtension[] => [
   // Images on other websites. Those added here are pictures.
   WebImage,
 ];
-const EXTENSIONS = [...formats([1, 2, 3]), CodeColors, Callout, ListIndent];
+const EXTENSIONS = [...formats([1, 2, 3]), CodeColors, Callout, ListIndent, TextFont];
 
 const schema = getSchema([...EXTENSIONS, PageLink, MathFormula, Picture, Diagram]);
 /** One paragraph per line. */

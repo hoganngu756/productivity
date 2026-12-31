@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { Menu } from '../../../components/Menu';
 import { LinkedFrom } from '../../../components/LinkedFrom';
-import { useNoteFontItems } from '../../../components/richText/noteFontItems';
 import { RichTextField } from '../../../components/richText/RichTextField';
 import { formatEdited } from '../../../lib/edited';
 import { pageKey } from '../../../lib/pages';
@@ -28,7 +27,6 @@ interface Props {
 export function NotePage({ note, topics, templates, back, saved, onChange, onSaveAsTemplate, onDelete }: Props) {
   const page = pageKey({ kind: 'note', id: note.id });
   const root = useRef<HTMLElement>(null);
-  const fonts = useNoteFontItems();
   const [isNew] = useState(!note.title.trim() && isBlank(note));
   /** Decided once: the choice keeps its place while you write, so the text under it doesn't move. */
   const [offersTemplates] = useState(templates.length > 0 && isUnstarted(note, templates));
@@ -45,8 +43,7 @@ export function NotePage({ note, topics, templates, back, saved, onChange, onSav
         <Menu
           label="Note options"
           items={[
-            ...fonts,
-            { label: note.pinned ? 'Unpin note' : 'Pin note', group: '', onSelect: () => onChange({ pinned: !note.pinned }) },
+            { label: note.pinned ? 'Unpin note' : 'Pin note', onSelect: () => onChange({ pinned: !note.pinned }) },
             { label: 'Save as template', onSelect: onSaveAsTemplate, disabled: isBlank(note) },
             { label: 'Delete note', group: '', danger: true, onSelect: onDelete },
           ]}

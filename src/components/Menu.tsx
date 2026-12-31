@@ -11,8 +11,8 @@ export interface MenuItem {
   group?: string;
   /** For a menu to pick one of several from: whether it is this one. */
   checked?: boolean;
-  /** A picture of the choice, shown above its label. Items with one form a grid, together in a group. */
-  preview?: ReactNode;
+  /** Its label is written in this one of the fonts for notes. */
+  font?: string;
   /** Shown at the end of its row. */
   detail?: string;
 }
@@ -37,8 +37,6 @@ interface Props {
 const GAP = 4;
 /** Room to keep between a menu and the edges of the window, in px. */
 const EDGE = 8;
-/** Items with a preview in a row, as in global.css. */
-const COLUMNS = 3;
 
 const MORE = (
   <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -100,9 +98,7 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
   useEffect(() => {
     // With the mouse, no item is chosen yet; the arrow keys then start from the ends.
     if (open) list.current?.querySelector('[aria-checked="true"]')?.scrollIntoView?.({ block: 'nearest' });
-    if (!open) return;
-    const picked = list.current?.querySelector<HTMLElement>('[data-cell][aria-checked="true"]');
-    (withKeys.current ? (picked ?? buttons()[0]) : list.current)?.focus({ preventScroll: true });
+    if (open) (withKeys.current ? buttons()[0] : list.current)?.focus({ preventScroll: true });
   }, [open]);
 
   const close = () => {
@@ -117,24 +113,10 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
     }
     const all = buttons();
     const at = all.indexOf(document.activeElement as HTMLButtonElement);
-    // In a grid, up and down go by row. From one side of it to the other, they pass through its first column.
-    const cells = all.filter((el) => el.dataset.cell !== undefined);
-    const first = all.indexOf(cells[0]);
-    const cell = cells.indexOf(all[at]);
-    const row = Math.floor(cell / COLUMNS);
-    const rows = Math.ceil(cells.length / COLUMNS);
-    let down = at + 1;
-    let up = Math.max(at, 0) - 1;
-    if (cell >= 0) {
-      down = first + (row + 1 < rows ? Math.min(cell + COLUMNS, cells.length - 1) : cells.length);
-      up = first + (row > 0 ? cell - COLUMNS : -1);
-    } else if (cells.length > 0 && (up + all.length) % all.length === first + cells.length - 1) {
-      up = first + (rows - 1) * COLUMNS;
-    }
     const target = {
-      ArrowDown: down % all.length,
+      ArrowDown: (at + 1) % all.length,
       ArrowRight: (at + 1) % all.length,
-      ArrowUp: (up + all.length) % all.length,
+      ArrowUp: (Math.max(at, 0) - 1 + all.length) % all.length,
       ArrowLeft: (Math.max(at, 0) - 1 + all.length) % all.length,
       Home: 0,
       End: all.length - 1,
@@ -157,7 +139,7 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
       className="menu__item"
       data-danger={item.danger || undefined}
       data-apart={item.apart || undefined}
-      data-cell={item.preview ? '' : undefined}
+      data-text-font={item.font}
       aria-disabled={item.disabled || undefined}
       onClick={() => {
         if (item.disabled) return;
@@ -166,7 +148,6 @@ export function Menu({ label, items, top, icon = MORE, buttonClass = 'button but
         item.onSelect();
       }}
     >
-      {item.preview && <span aria-hidden="true">{item.preview}</span>}
       {item.detail ? <span className="menu__name">{item.label}</span> : item.label}
       {item.detail && <span className="menu__detail">{item.detail}</span>}
     </button>

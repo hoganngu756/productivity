@@ -22,8 +22,8 @@ interface BackupData {
 }
 
 const KIND = 'productivity.backup';
-/** The newest version of each kind of file; version 2 of a backup added templates, version 3 callouts and pinned notes, version 4 diagrams, version 5 tasks, version 6 events, version 7 files attached to tasks, version 8 boards, version 9 strings between notes, and version 10 events that repeat. The other two are from when notes and LeetCode had their own backups. */
-const VERSIONS: Record<string, number> = { [KIND]: 10, 'productivity.notes': 5, 'productivity.leetcode': 4 };
+/** The newest version of each kind of file; version 2 of a backup added templates, version 3 callouts and pinned notes, version 4 diagrams, version 5 tasks, version 6 events, version 7 files attached to tasks, version 8 boards, version 9 strings between notes, version 10 events that repeat, and version 11 fonts in the text of notes. The other two are from when notes and LeetCode had their own backups. */
+const VERSIONS: Record<string, number> = { [KIND]: 11, 'productivity.notes': 5, 'productivity.leetcode': 4 };
 /** The lists a file of each kind must have. */
 const LISTS: Record<string, string[]> = {
   [KIND]: ['topics', 'notes', 'problems', 'images'],

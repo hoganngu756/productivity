@@ -1,9 +1,20 @@
 import { useSyncExternalStore } from 'react';
 import { storage } from './storage';
 
-/** The font that notes are written in. One choice for all of them. */
+/** The fonts for notes: one for all of them, picked in the settings, and others for parts of their text (see textFont.ts). */
 export const NOTE_FONTS = ['default', 'serif', 'times', 'mono', 'clean', 'technical', 'rounded', 'book', 'handwritten'] as const;
 export type NoteFont = (typeof NOTE_FONTS)[number];
+export const NOTE_FONT_NAMES: Record<NoteFont, string> = {
+  default: 'Default',
+  serif: 'Georgia',
+  times: 'Times New Roman',
+  mono: 'Mono',
+  clean: 'Inter',
+  technical: 'IBM Plex',
+  rounded: 'Nunito',
+  book: 'Lora',
+  handwritten: 'Kalam',
+};
 
 const KEY = 'notes.font';
 let current: NoteFont = 'default';

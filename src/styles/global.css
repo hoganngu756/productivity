@@ -1775,6 +1775,16 @@ textarea {
   flex: none;
 }
 
+.app-settings__row select {
+  appearance: none;
+  min-height: 40px;
+  padding: 6px 36px 6px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  background: var(--surface) var(--arrow) right 12px center / 16px no-repeat;
+  color: var(--text);
+}
+
 .color-settings {
   display: grid;
   justify-items: start;
@@ -3398,88 +3408,37 @@ textarea {
   font-family: inherit;
 }
 
-/* In the "..." menu of a note: a grid, each with a sample in itself. */
-.menu__group:has(.font-sample) {
-  display: grid;
-  grid-template-columns: repeat(3, 112px);
-  gap: 2px;
-}
-
-.menu__group:has(.font-sample) .menu__heading {
-  grid-column: 1 / -1;
-}
-
-.menu__item:has(> * > .font-sample) {
-  padding: 6px 0;
-  color: var(--muted);
-  font-size: 0.75rem;
-  text-align: center;
-}
-
-/* An outline, as the one you point at has the background. */
-.menu__item[aria-checked='true']:has(> * > .font-sample) {
-  box-shadow: inset 0 0 0 2px var(--text);
-  color: var(--text);
-}
-
-.menu__item:has(> * > .font-sample)::before {
-  content: none;
-}
-
-.font-sample {
-  display: block;
-  font-family: var(--font-ui);
-  font-size: 1.6rem;
-  line-height: 1.4;
-}
-
-.font-sample[data-font='serif'] {
+/* Text in a font of its own, and its name in the menu. */
+[data-text-font='serif'] {
   font-family: var(--font-serif);
 }
 
-.font-sample[data-font='times'] {
+[data-text-font='times'] {
   font-family: var(--font-times);
 }
 
-.font-sample[data-font='mono'] {
+[data-text-font='mono'] {
   font-family: var(--font-mono);
 }
 
-.font-sample[data-font='clean'] {
+[data-text-font='clean'] {
   font-family: var(--font-clean);
 }
 
-.font-sample[data-font='technical'] {
+[data-text-font='technical'] {
   font-family: var(--font-technical);
 }
 
-.font-sample[data-font='rounded'] {
+[data-text-font='rounded'] {
   font-family: var(--font-rounded);
 }
 
-.font-sample[data-font='book'] {
+[data-text-font='book'] {
   font-family: var(--font-book);
 }
 
-.font-sample[data-font='handwritten'] {
+[data-text-font='handwritten'] {
   font-family: var(--font-handwritten);
-}
-
-.menu__item[aria-checked='true'] .font-sample {
-  color: var(--text);
-}
-
-@media (max-width: 379px) {
-  .menu__group:has(.font-sample) {
-    grid-template-columns: repeat(3, 90px);
-    align-items: start;
-  }
-
-  /* A long name takes two lines. */
-  .menu__item:has(> * > .font-sample) {
-    line-height: 1.25;
-    white-space: normal;
-  }
 }
 
 /* ----- Formatting toolbar ----- */
@@ -3592,6 +3551,33 @@ textarea {
 
 :is(.page, .event-window) .toolbar select:hover {
   background-color: var(--surface-2);
+}
+
+/* Looks like the select before it. As wide for every name, so that what comes after it stays in place. */
+.toolbar__font {
+  display: block;
+  overflow: hidden;
+  width: 148px;
+  min-height: 36px;
+  padding: 4px 28px 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--arrow) right 6px center / 16px no-repeat;
+  color: var(--text);
+  font-size: 0.9rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toolbar__font:is(:hover, [aria-expanded='true']) {
+  background-color: var(--surface-2);
+}
+
+.toolbar__font:disabled {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .toolbar__button,

@@ -6,11 +6,13 @@ import { LANGUAGES, LANGUAGE_LABELS, languageFrom } from '../../lib/languages';
 import { modKey } from '../../lib/keys';
 import { normalizeUrl } from '../../lib/url';
 import { CALLOUTS, CALLOUT_LABELS, setCallout, type CalloutKind } from './callout';
+import { FontMenu } from './FontMenu';
 import { LinkDialog } from './LinkDialog';
 import { newMath, type MathTarget } from './math';
 import { startPageLink } from './pageLink';
 import { resizePicture, selectedPicture } from './picture';
 import { toggleSection } from './section';
+import { fontAt } from './textFont';
 
 const icon = (paths: ReactNode) => (
   <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
@@ -77,6 +79,7 @@ export function EditorToolbar({ editor, linking, onLinking: setLinking, onMath, 
     editor,
     selector: ({ editor: e }) => ({
       level: e.isActive('heading') ? Number(e.getAttributes('heading').level) : 0,
+      font: fontAt(e),
       bold: e.isActive('bold'),
       italic: e.isActive('italic'),
       underline: e.isActive('underline'),
@@ -155,6 +158,7 @@ export function EditorToolbar({ editor, linking, onLinking: setLinking, onMath, 
           <option value={2}>Heading 2</option>
           <option value={3}>Heading 3</option>
         </select>
+        <FontMenu editor={editor} font={on.font} disabled={on.code} />
         <div className="toolbar__group">
           {button('Bold', on.bold, <b>B</b>, () => run().toggleBold().run(), { keys: modKey('B') })}
           {button('Italic', on.italic, <i>I</i>, () => run().toggleItalic().run(), { keys: modKey('I') })}

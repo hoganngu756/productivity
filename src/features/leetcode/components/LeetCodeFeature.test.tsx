@@ -338,13 +338,6 @@ describe('LeetCodeFeature', () => {
     ]);
   });
 
-  it('has the font for all notes in the options of a problem', async () => {
-    await setup();
-    addProblem('Coin Change');
-    click('button', 'Problem options');
-    expect(screen.getByRole('group', { name: 'Font for all notes' })).toBeTruthy();
-  });
-
   it('edits the title, number and link in a dialog', async () => {
     const { repository } = await setup();
     addProblem('Coin Chnge');

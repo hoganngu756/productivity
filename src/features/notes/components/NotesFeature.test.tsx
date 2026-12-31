@@ -154,16 +154,6 @@ describe('NotesFeature', () => {
     expect(screen.getByText('No notes match this search.')).toBeTruthy();
   });
 
-  it('has the font for all notes in the options of a note, not among the formatting', async () => {
-    await start();
-    await writeNote('Tries');
-    follow('Tries');
-    expect(within(screen.getByRole('group', { name: 'Formatting' })).queryByRole('button', { name: /^Font/ })).toBeNull();
-    click('button', 'Note options');
-    expect(within(screen.getByRole('group', { name: 'Font for all notes' })).getAllByRole('menuitemradio')).toHaveLength(9);
-    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Pin note', 'Save as template', 'Delete note']);
-  });
-
   it('moves and deletes a note', async () => {
     await start();
     await writeNote('Tries');
@@ -631,7 +621,6 @@ describe('NotesFeature', () => {
       follow('Graphs');
       vi.spyOn(window, 'confirm').mockReturnValue(true);
       click('button', 'Template options');
-      expect(screen.getByRole('group', { name: 'Font for all notes' })).toBeTruthy();
       click('menuitem', 'Delete template');
       expect(heading()).toBe('Templates');
       expect(screen.queryByRole('link', { name: 'Graphs' })).toBeNull();

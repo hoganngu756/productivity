@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { BackLink } from '../../../components/BackLink';
 import { Menu } from '../../../components/Menu';
-import { useNoteFontItems } from '../../../components/richText/noteFontItems';
 import { RichTextField } from '../../../components/richText/RichTextField';
 import { formatEdited } from '../../../lib/edited';
 import { useNow } from '../../../lib/useNow';
@@ -58,7 +57,6 @@ interface PageProps {
 export function TemplatePage({ template, topics, saved, onChange, onDelete }: PageProps) {
   const root = useRef<HTMLElement>(null);
   const [isNew] = useState(!template.name && isBlank(template));
-  const fonts = useNoteFontItems();
   const now = Math.max(useNow(), template.updatedAt);
   const hasTopic = topics.some((t) => t.id === template.topicId);
   return (
@@ -72,10 +70,8 @@ export function TemplatePage({ template, topics, saved, onChange, onDelete }: Pa
         <Menu
           label="Template options"
           items={[
-            ...fonts,
             {
               label: 'Delete template',
-              group: '',
               danger: true,
               onSelect: () => {
                 if (window.confirm(`Delete the template "${templateName(template)}" for good? Notes made from it stay.`)) onDelete();
