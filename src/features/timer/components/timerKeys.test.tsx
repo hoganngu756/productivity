@@ -51,3 +51,24 @@ it('leaves these keys to the browser with ⌘, and to other views', async () => 
   press('s');
   expect(clock()).toBe('24:00');
 });
+
+it('can take back a stop after its message is gone, until you start again', async () => {
+  await start();
+  run();
+  press('r');
+  act(() => void vi.advanceTimersByTime(5 * 60_000));
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  // Looking at another phase doesn't lose it either.
+  fireEvent.click(screen.getByRole('tab', { name: 'Long break' }));
+  expect(clock()).toBe('15:00');
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  expect(press('z', { ctrlKey: true })).toBe(false);
+  expect(clock()).toBe('24:00');
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+
+  press('s');
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  expect(press('z', { ctrlKey: true })).toBe(true);
+  expect(clock()).toBe('05:00');
+});

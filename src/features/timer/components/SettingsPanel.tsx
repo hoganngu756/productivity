@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Toggle } from '../../../components/Toggle';
 import { PHASE_LABELS, PHASES } from '../logic/phases';
 import { DURATION_LIMITS, INTERVAL_LIMITS, type TimerSettings } from '../logic/settings';
@@ -96,7 +96,7 @@ export function SettingsPanel({ settings, title, inSession, onChange }: TimerSet
   );
 }
 
-/** Keeps a local draft so the field can be empty mid-edit; commits only valid integers in range. */
+/** Keeps a local draft so the field can be empty mid-edit; commits only valid integers in range, and what it was before when you go on to one that isn't. */
 function NumberField(props: {
   label: string;
   suffix?: string;
@@ -107,7 +107,20 @@ function NumberField(props: {
 }) {
   const id = useId();
   const [draft, setDraft] = useState(String(props.value));
-  useEffect(() => setDraft(String(props.value)), [props.value]);
+  /** The last value that this field knows of. Another one is from somewhere else, such as another window. */
+  const known = useRef(props.value);
+  useEffect(() => {
+    if (props.value === known.current) return;
+    known.current = props.value;
+    setDraft(String(props.value));
+  }, [props.value]);
+  /** What it was when you came to the field: on the way to 200, 20 isn't what you mean. */
+  const before = useRef(props.value);
+  const commit = (value: number) => {
+    if (value === props.value) return;
+    known.current = value;
+    props.onCommit(value);
+  };
   /** Left with something that can't be used, so the old value is back. */
   const [kept, setKept] = useState(false);
 
@@ -135,9 +148,9 @@ function NumberField(props: {
           onChange={(e) => {
             setDraft(e.target.value);
             setKept(false);
-            const n = parse(e.target.value);
-            if (n != null && n !== props.value) props.onCommit(n);
+            commit(parse(e.target.value) ?? before.current);
           }}
+          onFocus={() => (before.current = props.value)}
           onBlur={() => {
             if (parse(draft) == null) setKept(true);
             setDraft(String(props.value));

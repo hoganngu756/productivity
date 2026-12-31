@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLocalStorageAdapter } from '../../../lib/storage';
 import { createMemoryAdapter } from '../../../test/memoryAdapter';
+import * as chimes from '../services/chime';
 import { createTimerRepository } from '../services/repository';
 import { SettingsPanel } from './SettingsPanel';
 import { TimerFeature } from './TimerFeature';
@@ -88,6 +89,27 @@ describe('TimerFeature: browser tab title', () => {
     expect(error()).toBe('Kept 25. Use a whole number from 1 to 180.');
     fireEvent.change(field, { target: { value: '30' } });
     expect(error()).toBeFalsy();
+  });
+
+  it('keeps the length you had while you type one that is too long', async () => {
+    const { repository } = await setup();
+    const field = screen.getByRole('spinbutton', { name: 'Focus' }) as HTMLInputElement;
+    fireEvent.focus(field);
+    for (const value of ['2', '20', '200']) fireEvent.change(field, { target: { value } });
+    expect(field.value).toBe('200');
+    expect((await repository.load()).settings.durations.focus).toBe(25);
+    fireEvent.blur(field);
+    expect(field.value).toBe('25');
+    expect(screen.getByText('Kept 25. Use a whole number from 1 to 180.')).toBeTruthy();
+    expect(screen.getByTestId('clock').textContent).toBe('25:00');
+    // One that you did choose is the one to keep from then on.
+    fireEvent.focus(field);
+    for (const value of ['4', '45']) fireEvent.change(field, { target: { value } });
+    fireEvent.blur(field);
+    fireEvent.focus(field);
+    for (const value of ['4', '']) fireEvent.change(field, { target: { value } });
+    fireEvent.blur(field);
+    expect(field.value).toBe('45');
   });
 
   it('Space starts and pauses the timer', async () => {
@@ -186,6 +208,21 @@ describe('TimerFeature: stopping and counting', () => {
     const { repository } = await setup({ state: { phase: 'focus', status: 'running', endsAt, remainingMs: 1, completedFocus: 0 } });
     expect(screen.getByText(/^0 focus sessions today/)).toBeTruthy();
     expect((await repository.load()).sessions[0].completedAt).toBe(endsAt);
+  });
+
+  it('waits for you, quietly, when a session ended while you were away', async () => {
+    const chime = vi.spyOn(chimes, 'playChime');
+    const settings = { autoStartNext: true };
+    const ended = (ago: number) => ({ settings, state: { phase: 'focus', status: 'running', endsAt: Date.now() - ago, remainingMs: 1, completedFocus: 0 } });
+    await setup(ended(20 * hour));
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
+    expect(screen.getByText('Take a short break.')).toBeTruthy();
+    expect(chime).not.toHaveBeenCalled();
+    cleanup();
+    await setup(ended(60_000));
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(chime).toHaveBeenCalledTimes(1);
+    chime.mockRestore();
   });
 
   it('shows as many dots as sessions today, and gives a long break after enough of those', async () => {

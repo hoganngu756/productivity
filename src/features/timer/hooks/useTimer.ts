@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNow } from '../../../lib/useNow';
 import { PHASE_LABELS, type Phase } from '../logic/phases';
 import { phaseDurationMs, sanitizeSettings, type TimerSettings } from '../logic/settings';
 import * as timer from '../logic/timer';
+import type { SessionEnd } from '../logic/sessionEnd';
 import { documentTitle } from '../logic/title';
 import { playChime, playClick, primeAudio } from '../services/chime';
+import { inFirstWindow } from '../services/firstWindow';
 import { showNotification } from '../services/notify';
 import { focusOnDayOf, mergeSessions, type SessionRecord, type TimerData, type TimerRepository } from '../services/repository';
 import { startTicker } from '../services/ticker';
@@ -20,13 +23,6 @@ export interface UseTimerOptions {
 export interface TimerStatusChange {
   phase: Phase;
   running: boolean;
-}
-
-export interface SessionEnd {
-  phase: Phase;
-  next: Phase;
-  /** The next one started by itself. */
-  started: boolean;
 }
 
 /** What the rest of the app may do with the timer: start it, and back it up. */
@@ -50,7 +46,7 @@ export function useTimer({ initial, repository, otherTitle, onStatus, onEnd }: U
   const sessionsRef = useRef(sessions);
   const onEndRef = useRef(onEnd);
   onEndRef.current = onEnd;
-  /** What was stopped before it was over, to carry on with. */
+  /** What was stopped before it was over, to carry on with until the timer starts again. */
   const [stopped, setStopped] = useState<{ phase: Phase; resume: () => void } | null>(null);
 
   const commit = useCallback(
@@ -73,14 +69,18 @@ export function useTimer({ initial, repository, otherTitle, onStatus, onEnd }: U
       void repository.saveSessions(sessionsRef.current);
 
       onEndRef.current?.({ phase: completed, next: next.phase, started: next.status === 'running' });
-      if (s.chime) playChime();
-      if (s.notifications) {
-        const nextLabel = PHASE_LABELS[next.phase];
-        showNotification(
-          `${PHASE_LABELS[completed]} complete`,
-          next.status === 'running' ? `${nextLabel} has started.` : `Up next: ${nextLabel}.`,
-        );
-      }
+      // Those are for the moment that it ends.
+      if (timer.endedWhileAway(at, Date.now())) return;
+      inFirstWindow(`end ${at}`, () => {
+        if (s.chime) playChime();
+        if (s.notifications) {
+          const nextLabel = PHASE_LABELS[next.phase];
+          showNotification(
+            `${PHASE_LABELS[completed]} complete`,
+            next.status === 'running' ? `${nextLabel} has started.` : `Up next: ${nextLabel}.`,
+          );
+        }
+      });
     },
     [repository],
   );
@@ -152,14 +152,15 @@ export function useTimer({ initial, repository, otherTitle, onStatus, onEnd }: U
       if (next === before) return;
       const paused = timer.pause(before, Date.now());
       commit(next);
-      setStopped(
-        before.status === 'idle'
-          ? null
-          : {
-              phase: before.phase,
-              resume: () => commit(before.status === 'running' ? timer.start(paused, Date.now()) : paused),
-            },
-      );
+      // Otherwise there was nothing to lose, and what you stopped before can still be carried on with.
+      if (before.status === 'idle') return;
+      setStopped({
+        phase: before.phase,
+        resume: () => {
+          setStopped(null);
+          commit(before.status === 'running' ? timer.start(paused, Date.now()) : paused);
+        },
+      });
     };
     return {
       toggle() {
@@ -170,7 +171,6 @@ export function useTimer({ initial, repository, otherTitle, onStatus, onEnd }: U
       reset: () => leave(timer.reset(stateRef.current, settingsRef.current)),
       skip: () => leave(timer.skip(stateRef.current, settingsRef.current)),
       selectPhase: (phase: Phase) => leave(timer.selectPhase(stateRef.current, phase, settingsRef.current)),
-      forgetStopped: () => setStopped(null),
       updateSettings(patch: Partial<TimerSettings>) {
         const next = sanitizeSettings({ ...settingsRef.current, ...patch });
         settingsRef.current = next;
@@ -210,9 +210,11 @@ export function useTimer({ initial, repository, otherTitle, onStatus, onEnd }: U
   }, [shownTitle]);
 
   const running = state.status === 'running';
+  /** Goes on while nothing runs too, so that a new day starts at zero. */
+  const clock = Math.max(now, useNow());
   useEffect(() => onStatus?.({ phase: state.phase, running }), [onStatus, state.phase, running]);
 
-  return { settings, state, stopped, todayFocus: focusOnDayOf(sessions, now), remainingMs, title, actions, handle };
+  return { settings, state, stopped, todayFocus: focusOnDayOf(sessions, clock), remainingMs, title, actions, handle };
 }
 
 /** Space toggles start/pause, except in a form field, on a button you went to with the keyboard, or with a window open. */
@@ -232,7 +234,8 @@ export function useSpaceToToggle(toggle: () => void, enabled = true) {
           (byKeyboard && target.closest('button, summary') !== null)));
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Tab') byKeyboard = true;
+      // The arrow keys go from phase to phase.
+      if (e.key === 'Tab' || (e.key.startsWith('Arrow') && e.target instanceof Element && e.target.closest('[role="tab"]'))) byKeyboard = true;
       if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey || isTaken(e.target)) return;
       // Stop a focused button from also "clicking" on Space.
       e.preventDefault();

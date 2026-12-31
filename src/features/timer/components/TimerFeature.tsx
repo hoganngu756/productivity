@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useButtonSounds, useSpaceToToggle, useTimer, type TimerHandle, type UseTimerOptions } from '../hooks/useTimer';
 import { Notice } from '../../../components/Notice';
 import { useShortcuts } from '../../../lib/useShortcuts';
+import { endText, type SessionEnd } from '../logic/sessionEnd';
 import { PHASE_LABELS } from '../logic/phases';
 import { playClick } from '../services/chime';
 import { formatClock } from '../logic/title';
@@ -26,7 +27,13 @@ interface Props extends UseTimerOptions {
 }
 
 export function TimerFeature({ active = true, handleRef, onOpenSettings, settingsWindow, ...props }: Props) {
-  const { settings, state, stopped, todayFocus, remainingMs, title, actions, handle } = useTimer(props);
+  /** The one that ended while you were here. Other views have a message of their own. */
+  const [ended, setEnded] = useState<SessionEnd | null>(null);
+  const onEnd = (end: SessionEnd) => {
+    setEnded(end);
+    props.onEnd?.(end);
+  };
+  const { settings, state, stopped, todayFocus, remainingMs, title, actions, handle } = useTimer({ ...props, onEnd });
   useImperativeHandle(handleRef, () => handle, [handle]);
   useButtonSounds(settings.buttonSounds);
   // Space acts as the Start/Pause button, so it clicks too.
@@ -47,7 +54,6 @@ export function TimerFeature({ active = true, handleRef, onOpenSettings, setting
     onUndo: (way, field) => {
       if (way === 'redo' || field || !stopped) return false;
       stopped.resume();
-      actions.forgetStopped();
       return true;
     },
   });
@@ -56,17 +62,20 @@ export function TimerFeature({ active = true, handleRef, onOpenSettings, setting
   const inRound = todayFocus % interval;
   const filledDots = state.phase === 'longBreak' && todayFocus > 0 && inRound === 0 ? interval : inRound;
   const running = state.status === 'running';
+  if (ended && (!active || state.phase !== ended.next || running !== ended.started)) setEnded(null);
   /** The phase you're in the middle of, if you are. */
   const session = state.status === 'idle' ? null : state.phase;
   /** The session that the small timer was closed in. It's back for the next one. */
   const [hiddenIn, setHiddenIn] = useState<typeof session>(null);
   if (hiddenIn && hiddenIn !== session) setHiddenIn(null);
 
+  /** The one whose message is gone. ⌘Z still works. */
+  const [told, setTold] = useState<typeof stopped>(null);
   const notice = useMemo(() => {
-    if (!stopped) return null;
+    if (!stopped || stopped === told) return null;
     const what = stopped.phase === 'focus' ? 'focus session' : PHASE_LABELS[stopped.phase].toLowerCase();
     return { text: `Stopped your ${what}.`, undo: stopped.resume };
-  }, [stopped]);
+  }, [stopped, told]);
 
   return (
     <div ref={root} className="timer" data-phase={state.phase}>
@@ -82,7 +91,10 @@ export function TimerFeature({ active = true, handleRef, onOpenSettings, setting
           onHide={() => setHiddenIn(session)}
         />
       )}
-      <Notice notice={notice} onClose={actions.forgetStopped} />
+      <p className="visually-hidden" aria-live="polite">
+        {ended && endText(ended)}
+      </p>
+      <Notice notice={notice} onClose={() => setTold(stopped)} />
       <button type="button" className="timer__settings" aria-haspopup="dialog" onClick={onOpenSettings}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
@@ -116,7 +128,7 @@ export function TimerFeature({ active = true, handleRef, onOpenSettings, setting
 
         <div className="timer__meta">
           <p className="timer__prompt">{PROMPTS[state.phase]}</p>
-          <div className="timer__dots" aria-label={`${filledDots} of ${interval} focus sessions before a long break`}>
+          <div className="timer__dots" role="img" aria-label={`${filledDots} of ${interval} focus sessions before a long break`}>
             {Array.from({ length: interval }, (_, i) => (
               <span key={i} className="timer__dot" data-filled={i < filledDots} />
             ))}

@@ -73,6 +73,10 @@ export function skip(state: TimerState, settings: TimerSettings): TimerState {
   return idleIn(phase, settings, state.completedFocus);
 }
 
+/** You were away when it ended this long ago, with the app closed or the computer asleep. In ms. */
+const AWAY_MS = 5 * 60_000;
+export const endedWhileAway = (endedAt: number, now: number) => now - endedAt > AWAY_MS;
+
 interface TickResult {
   state: TimerState;
   /** The phase that just finished, if this tick completed one. */
@@ -88,7 +92,7 @@ export function tick(state: TimerState, settings: TimerSettings, now: number): T
   const next = idleIn(nextPhase(completed, completedFocus, settings), settings, completedFocus);
   // Right where this one ended, so that every open window has the same time. Not if that was a while ago.
   const from = now - state.endsAt < 1000 ? state.endsAt : now;
-  return { state: settings.autoStartNext ? start(next, from) : next, completed };
+  return { state: settings.autoStartNext && !endedWhileAway(state.endsAt, now) ? start(next, from) : next, completed };
 }
 
 /** Applies changed settings: an idle timer picks up the new duration; running/paused ones keep going. */

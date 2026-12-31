@@ -93,7 +93,9 @@ describe('timer state machine', () => {
     expect(next).toMatchObject({ phase: 'shortBreak', status: 'running', endsAt: 30 * MIN });
     // Every window comes to the same time, whenever it looks. Not after the computer was asleep.
     expect(t.tick(running, auto, 25 * MIN + 240).state.endsAt).toBe(30 * MIN);
-    expect(t.tick(running, auto, 60 * MIN).state.endsAt).toBe(65 * MIN);
+    expect(t.tick(running, auto, 28 * MIN).state.endsAt).toBe(33 * MIN);
+    // Nor by itself when you were away for longer: then it waits for you.
+    expect(t.tick(running, auto, 60 * MIN)).toMatchObject({ completed: 'focus', state: { phase: 'shortBreak', status: 'idle', remainingMs: 5 * MIN } });
   });
 
   it('applies new durations to an idle timer only', () => {
