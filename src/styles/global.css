@@ -1185,7 +1185,12 @@ textarea {
 }
 
 .menu__scroll {
-  /* At least a few of them, in a low window. */
+  flex: none;
+}
+
+/* One or two always fit. Of more, at least a few show in a low window. */
+.menu__scroll:has(> :nth-child(3)) {
+  flex: 0 1 auto;
   min-height: 80px;
   overflow-y: auto;
 }
@@ -1206,6 +1211,13 @@ textarea {
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* Such as a link to a site with a long name. */
+:is(.note-card, .task-line, .cal-task) .menu__item {
+  overflow: hidden;
+  max-width: 260px;
+  text-overflow: ellipsis;
 }
 
 .menu__item:hover,
@@ -4292,6 +4304,17 @@ textarea {
   list-style: none;
 }
 
+/* Tab goes through them by where they are, and not in the order of the list. Not on phones, where that is the same. */
+@media (min-width: 641px) {
+  .board {
+    reading-flow: source-order;
+  }
+
+  .board > .note-card {
+    reading-order: var(--order);
+  }
+}
+
 /* Shown smaller. The notes keep their places, and there is more room to the right and further down. */
 .board[data-zoomed] {
   --full: max(var(--height), calc(var(--fill) / var(--zoom)));
@@ -4342,6 +4365,22 @@ html:has(.app[data-view='todo'] .board[data-wide]) {
 .board[data-zoomed] .menu__list {
   scale: calc(1 / var(--zoom));
   transform-origin: top right;
+}
+
+/* Still large enough to press. Half as large again at most, to leave room for the date. */
+.board[data-zoomed] .note-card:not([data-writing]) .note-card__foot {
+  --grow: min(1 / var(--zoom), 1.5);
+
+  .task-check {
+    scale: var(--grow);
+    /* Mostly to the left: beside it is the date. */
+    transform-origin: 60% 50%;
+  }
+
+  .menu > .button--icon {
+    scale: var(--grow);
+    transform-origin: 100% 50%;
+  }
 }
 
 /* Large enough to read while you write on it. */
@@ -4515,6 +4554,71 @@ html:has(.app[data-view='todo'] .board[data-wide]) {
   cursor: grabbing;
 }
 
+/* Selected along with others. */
+.note-card[data-picked] {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Goes along with the one you drag. */
+.note-card[data-along] {
+  z-index: 100000 !important;
+  will-change: translate;
+}
+
+/* Selects what it touches. */
+.board-box {
+  position: absolute;
+  z-index: 100003;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.group-bar {
+  position: fixed;
+  z-index: 19;
+  bottom: calc(16px + var(--dock));
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  padding: 6px 8px 6px 16px;
+  border: 1px solid var(--popup-border);
+  border-radius: 10px;
+  background: var(--popup);
+  box-shadow: var(--shadow);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.group-bar .swatches {
+  padding: 0;
+}
+
+.page .group-bar__delete {
+  min-height: 34px;
+  padding: 4px 8px;
+  color: var(--hard);
+}
+
+.page .group-bar .button--icon {
+  border-color: transparent;
+  background: none;
+}
+
+/* Messages go above it. */
+.app:has(.app__main > :not([hidden]) .group-bar) .notice {
+  bottom: calc(76px + var(--dock));
+}
+
+.page__alert ~ .group-bar {
+  bottom: calc(132px + var(--dock));
+}
+
 .note-card.found-block {
   outline: 4px solid var(--accent);
   outline-offset: 3px;
@@ -4561,9 +4665,24 @@ html:has(.app[data-view='todo'] .board[data-wide]) {
 }
 
 button.pin {
-  pointer-events: auto;
   cursor: crosshair;
   touch-action: none;
+}
+
+/* You take it by its head, most of which is above the note. The rest of the note is there to drag it by. */
+.pin__grip {
+  fill: none;
+}
+
+button.pin .pin__grip {
+  pointer-events: all;
+}
+
+/* All of it for a finger. */
+@media (hover: none) {
+  button.pin {
+    pointer-events: auto;
+  }
 }
 
 /* One that holds nothing yet is there to start a string from. */
@@ -5209,6 +5328,25 @@ button.pin {
   text-underline-offset: 0.15em;
 }
 
+/* Until you write there, it is over the field. */
+.task-link {
+  position: relative;
+  z-index: 1;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+
+.task-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.task-text:has(textarea:focus) .task-link,
+.cal-task .task-link {
+  pointer-events: none;
+}
+
 /* Only as high as the text, so that the rest of a note can be dragged while you write on it. */
 .note-card .task-text {
   align-content: start;
@@ -5468,12 +5606,12 @@ button.task-due[data-overdue]:hover {
   cursor: pointer;
 }
 
-.swatches button[aria-checked='true'] {
+.swatches button:is([aria-checked='true'], [aria-pressed='true']) {
   position: relative;
   border-color: var(--text);
 }
 
-.swatches button[aria-checked='true']::after {
+.swatches button:is([aria-checked='true'], [aria-pressed='true'])::after {
   content: '';
   position: absolute;
   top: 5px;

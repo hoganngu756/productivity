@@ -3,6 +3,7 @@ import type { Attachment } from '../../../lib/attachments';
 import { Menu, type MenuItem } from '../../../components/Menu';
 import { useTabbed } from '../hooks/useTabbed';
 import { withMod } from '../../../lib/keys';
+import { linkNames, openLink, webLinks } from '../../../lib/webLinks';
 import type { TodoPatch } from '../hooks/useTodos';
 import { editMarks, kindsAt, segments, toggleMark, type MarkKind } from '../logic/marks';
 import { repeatLabel } from '../logic/repeat';
@@ -56,8 +57,8 @@ export const taskState = ({ todo, found, leaving, filesOver }: TaskProps) => ({
   className: found ? 'found-block' : '',
 });
 
-export const TaskCheck = ({ todo, onToggle }: TaskProps) => (
-  <input type="checkbox" className="task-check" aria-label={todoName(todo)} checked={todo.doneAt !== null} onChange={onToggle} />
+export const TaskCheck = ({ todo, onToggle, describedBy }: TaskProps & { describedBy?: string }) => (
+  <input type="checkbox" className="task-check" aria-label={todoName(todo)} aria-describedby={describedBy} checked={todo.doneAt !== null} onChange={onToggle} />
 );
 
 /** Opens the calendar, unless the task is finished. */
@@ -109,20 +110,34 @@ export function TaskText({ todo, onChange, onKeyDown }: TaskProps & { onKeyDown?
   /** Formatting picked without a selection, for what is typed next at this place. */
   const chosen = useRef<{ at: number; kinds: MarkKind[] } | null>(null);
   const { onBlur, ...tabbed } = useTabbed();
+  const links = webLinks(title);
+  let end = 0;
+  const pieces = segments(title, marks, links.flatMap(({ from, to }) => [from, to])).map((piece) => {
+    end += piece.text.length;
+    return { ...piece, link: links.find(({ from, to }) => from < end && end <= to) };
+  });
   const format = (kind: MarkKind, { selectionStart: from, selectionEnd: to }: HTMLTextAreaElement) => {
     if (from !== to) return onChange({ marks: toggleMark(marks, kind, from, to) });
     const kinds = chosen.current?.at === from ? chosen.current.kinds : kindsAt(marks, from);
     chosen.current = { at: from, kinds: kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind] };
   };
   return (
-    <div className="task-text" data-formatted={marks.length > 0 || undefined} {...tabbed}>
+    <div className="task-text" data-formatted={marks.length + links.length > 0 || undefined} {...tabbed}>
       {/* A copy of the text gives the field its height, and shows the formatting, which a field can't. */}
       <div className="task-text__copy" aria-hidden="true">
-        {segments(title, marks).map(({ text, kinds }, i) => (
-          <span key={i} className={kinds.map((kind) => `task-${kind}`).join(' ') || undefined}>
-            {text}
-          </span>
-        ))}{' '}
+        {pieces.map(({ text, kinds, link }, i) => {
+          const look = kinds.map((kind) => `task-${kind}`).join(' ');
+          return link ? (
+            // With the keyboard, it's in the menu. After a click, the keys are for the page again, and not for the note.
+            <a key={i} className={`task-link ${look}`} href={link.href} title={link.href} target="_blank" rel="noreferrer" tabIndex={-1} draggable={false} onFocus={(e) => e.currentTarget.blur()}>
+              {text}
+            </a>
+          ) : (
+            <span key={i} className={look || undefined}>
+              {text}
+            </span>
+          );
+        })}{' '}
       </div>
       <textarea
         rows={1}
@@ -161,9 +176,14 @@ export function TaskText({ todo, onChange, onKeyDown }: TaskProps & { onKeyDown?
   );
 }
 
+/** How many links of a task its menu has. */
+const LINKS = 3;
+
 export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onConnect, onSize, onMoveTo, onDelete, moves = [], floating }: TaskProps & { moves?: MenuItem[]; floating?: boolean }) {
   const name = todoName(todo);
   const { due } = todo;
+  const links = [...new Set(webLinks(todo.title).map(({ href }) => href))].slice(0, LINKS);
+  const names = linkNames(links);
   const date = useRef<HTMLInputElement>(null);
   // Not controlled by React, which would undo a date that is only half typed.
   useEffect(() => {
@@ -196,6 +216,7 @@ export function TaskMenu({ todo, today, onChange, onRepeat, onAttach, onConnect,
           </div>
         )}
         items={[
+          ...links.map((href, i) => ({ label: `Open ${names[i]}`, onSelect: () => openLink(href) })),
           day('Today', today),
           day('Tomorrow', addDays(today, 1)),
           { label: 'Pick a date', onSelect: () => date.current?.showPicker?.() },

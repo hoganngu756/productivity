@@ -335,7 +335,7 @@ it('resizes a plain note with the arrow keys, and takes that back', async () => 
   key('ArrowUp');
   expect((await saved())[0]).toMatchObject({ width: 190, height: 146 });
   fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
-  expect((await saved())[0]).toMatchObject({ width: 190, height: 170 });
+  expect((await saved())[0]).toMatchObject({ width: null, height: null });
   expect(screen.getByText('Undone: Resized “Call”.')).toBeTruthy();
 });
 

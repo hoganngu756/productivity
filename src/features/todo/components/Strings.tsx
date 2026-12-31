@@ -3,8 +3,8 @@ import type { Spot } from '../logic/todo';
 
 /** Moves the strings along with the mouse, without the notes having to be drawn again. */
 export interface StringsHandle {
-  /** The pin of a note that is being moved or resized. Null when that is over. */
-  follow(id: string, pin: Spot | null): void;
+  /** The pins of notes that are being moved or resized, by their ids. Null when that is over. */
+  follow(pins: ReadonlyMap<string, Spot> | null): void;
   /** A string that is being drawn, to a note or to the mouse. */
   draw(line: { from: string; to: string | Spot } | null): void;
 }
@@ -51,12 +51,12 @@ function middleInView(line: SVGPathElement, mouse: { clientX: number; clientY: n
 
 /** Red string from pin to pin, behind the notes, so that it never covers what they say, except for those of the note you point at. For screen readers, the notes themselves say what they're connected to. */
 export function Strings({ links, pins, front, handle, onRemove }: Props) {
-  const [moved, setMoved] = useState<{ id: string; pin: Spot } | null>(null);
+  const [moved, setMoved] = useState<ReadonlyMap<string, Spot> | null>(null);
   const [drawn, setDrawn] = useState<{ from: string; to: string | Spot } | null>(null);
   /** Where the × is on the string you point at. */
   const [cut, setCut] = useState<{ key: string; at: Spot | null } | null>(null);
-  handle.current = { follow: (id, pin) => setMoved(pin && { id, pin }), draw: setDrawn };
-  const pinOf = (id: string) => (moved?.id === id ? moved.pin : pins.get(id));
+  handle.current = { follow: setMoved, draw: setDrawn };
+  const pinOf = (id: string) => moved?.get(id) ?? pins.get(id);
   const end = drawn && (typeof drawn.to === 'string' ? pinOf(drawn.to) : drawn.to);
   const start = drawn && pinOf(drawn.from);
   const inFront = links.flatMap(([from, to]) => {

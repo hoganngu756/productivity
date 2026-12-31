@@ -6,7 +6,7 @@ import { dropExpired, isLive, mergeLive } from '../../../lib/trash';
 import { useSyncedList } from '../../../lib/useSyncedList';
 import { FIRST_BOARD, createBoard, deletedWith, homeOf, moveBoard, sortBoards, type Board } from '../logic/board';
 import { connect, disconnect } from '../logic/links';
-import { createTodo, finishTodo, insertAfter, isBlank, moveTodo, reopenTodo, type Todo } from '../logic/todo';
+import { createTodo, finishTodo, insertAfter, isBlank, moveTodo, reopenTodo, type Color, type Todo } from '../logic/todo';
 
 export interface TodoData {
   initial: Todo[];
@@ -25,7 +25,7 @@ const liveBoards = (all: readonly Board[]) => {
 };
 export type TodoPatch = Partial<Pick<Todo, 'title' | 'marks' | 'due' | 'repeat' | 'color' | 'asNote' | 'boardId' | 'width' | 'height' | 'x' | 'y' | 'z'>>;
 /** Where a note is on the board. */
-export type NotePlace = Pick<Todo, 'id' | 'x' | 'y'>;
+export type NotePlace = Pick<Todo, 'id' | 'x' | 'y'> & Partial<Pick<Todo, 'z'>>;
 
 /** The tasks and their boards, kept in storage and in step with other tabs. */
 export function useTodos({ initial, store, boards: boardData = ONE_BOARD }: TodoData) {
@@ -55,6 +55,7 @@ export function useTodos({ initial, store, boards: boardData = ONE_BOARD }: Todo
         return added;
       },
       update: (id: string, patch: TodoPatch) => edit([id], patch),
+      recolor: (ids: readonly string[], color: Color) => edit(ids, { color }),
       /** At the end, unless given a place. */
       attach: (id: string, files: readonly Attachment[], at = Infinity) =>
         change((todos) => todos.map((t) => (t.id === id ? withEdit(t, { files: [...t.files.slice(0, at), ...files, ...t.files.slice(at)] }) : t))),
@@ -70,7 +71,7 @@ export function useTodos({ initial, store, boards: boardData = ONE_BOARD }: Todo
       /** Puts several notes somewhere else on the board. */
       place(places: readonly NotePlace[]) {
         if (places.length === 0) return;
-        const byId = new Map(places.map(({ id, x, y }) => [id, { x, y }]));
+        const byId = new Map(places.map(({ id, ...place }) => [id, place]));
         change((todos) => todos.map((t) => (byId.has(t.id) ? withEdit(t, byId.get(t.id)!) : t)));
       },
       /** Places count in the list of what is left to do on this board. */

@@ -3,6 +3,8 @@ import type { EventsState } from '../../events';
 import { apply, diff, join, LISTS, reverse, typedIn, type Change, type Lists } from '../logic/history';
 import type { TodosState } from './useTodos';
 
+/** Steps with the keys that come sooner after each other are one change. In ms. */
+const PAUSE = 1000;
 /** The oldest are forgotten. */
 const LIMIT = 100;
 
@@ -25,6 +27,11 @@ export function useHistory(data: TodosState, eventData: EventsState) {
   /** You are still typing the last one. */
   const typing = useRef(false);
 
+  /** What the next change is one step of. */
+  const stepOf = useRef<string | null>(null);
+  /** The last change, if more steps of it can follow. */
+  const run = useRef<{ of: string; step: Step; at: number } | null>(null);
+
   const { actions, newest, rewrite } = data;
   const { actions: eventActions, newest: newestEvents, rewrite: rewriteEvents } = eventData;
 
@@ -32,19 +39,26 @@ export function useHistory(data: TodosState, eventData: EventsState) {
     const lists = (): Lists => ({ ...newest(), events: newestEvents() });
     const record = (changes: Change[]) => {
       last.current = null;
+      const of = stepOf.current;
+      stepOf.current = null;
       if (changes.length === 0) return;
       future.current = [];
       const top = past.current.at(-1);
       const id = typedIn(changes);
-      if (top && (joining.current || (id !== null && typing.current && typedIn(top.changes) === id))) {
+      const now = Date.now();
+      const goesOn = of !== null && run.current?.of === of && run.current.step === top && now - run.current.at < PAUSE;
+      if (!goesOn) run.current = null;
+      if (top && (joining.current || goesOn || (id !== null && typing.current && typedIn(top.changes) === id))) {
         top.changes = join(top.changes, changes);
         last.current = top;
+        if (goesOn) run.current!.at = now;
         if (top.changes.length === 0) past.current.pop();
         return;
       }
       last.current = { changes };
       past.current = [...past.current, last.current].slice(-LIMIT);
       typing.current = id !== null;
+      if (of !== null) run.current = { of, step: last.current, at: now };
     };
     const watch = <A extends object>(from: A): A =>
       Object.fromEntries(
@@ -64,6 +78,7 @@ export function useHistory(data: TodosState, eventData: EventsState) {
       if (todos || boards) rewrite(todos ? (all) => apply(all, 'todos', changes) : null, boards ? (all) => apply(all, 'boards', changes) : null);
       if (events) rewriteEvents((all) => apply(all, 'events', changes));
       typing.current = false;
+      run.current = null;
     };
     return {
       todos: watch(actions),
@@ -74,6 +89,8 @@ export function useHistory(data: TodosState, eventData: EventsState) {
         joining.current = last.current !== null;
         setTimeout(() => (joining.current = false));
       },
+      /** The next change is a step of this, such as one press of an arrow key. Those right after each other are undone at once. */
+      nextIsStepOf: (what: string) => void (stepOf.current = what),
       /** The text of a task was left: typing there again is another change. */
       seal: () => void (typing.current = false),
       isTyping: (id: string) => typing.current && typedIn(past.current.at(-1)?.changes ?? []) === id,

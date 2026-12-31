@@ -36,6 +36,7 @@ import { BoardOrderDialog } from './BoardOrderDialog';
 import { BoardPicker } from './BoardPicker';
 import { Calendar } from './Calendar';
 import { ConnectDialog } from './ConnectDialog';
+import { GroupBar } from './GroupBar';
 import { MoveDialog } from './MoveDialog';
 import { RepeatDialog } from './RepeatDialog';
 import { TaskLine } from './TaskLine';
@@ -99,6 +100,7 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
   const [picked, setPicked] = useState(stored.color ?? null);
   const addField = useRef<HTMLInputElement>(null);
   const narrow = useMedia('(max-width: 640px)');
+  const touch = useMedia('(hover: none)');
   /** The zoom takes the place of a button on the board. */
   const tight = useMedia('(max-width: 1000px)') || narrow;
   const [boardId, setBoardId] = useState(stored.board ?? null);
@@ -121,6 +123,8 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     setZooms(next);
     stored.saveZooms?.(next);
   };
+  /** The ids of the notes selected on the board. */
+  const [grouped, setGrouped] = useState<string[]>([]);
   const [showDone, setShowDone] = useState(false);
   const onDeleted = useOnDeleted();
   const screen = onDeleted ? 'deleted' : null;
@@ -151,7 +155,8 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
   /** Says what the last action did, with a way to undo that. */
   const sayDone = (text: string, also?: Step['also']) => {
     const step = history.last();
-    if (step) Object.assign(step, { text, also });
+    // It may have made room first, which comes with something to undo too.
+    if (step) Object.assign(step, { text, also: also ?? step.also });
     setNotice(text, screen, () => {
       const undone = step && history.undo(step);
       if (undone) reveal(undone.changes);
@@ -165,11 +170,13 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
   };
   const show = (next: TodoView) => {
     setView(next);
+    setGrouped([]);
     dropLayoutNotice();
     stored.save(next);
   };
   const openBoard = (id: string) => {
     setBoardId(id);
+    setGrouped([]);
     setAddTo(null);
     dropLayoutNotice();
     stored.saveBoard?.(id);
@@ -207,6 +214,7 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
   const waiting = todos.filter((t) => held.ids.includes(t.id) && t.doneAt !== null).map((t) => t.nextId);
   const shows = (t: Todo) => showsAll || homeOf(t, boards).id === here.id;
   const open = openTodos(todos, held.ids).filter((t) => !waiting.includes(t.id) && shows(t));
+  const group = view === 'board' && !narrow ? open.filter((t) => grouped.includes(t.id) && t.doneAt === null) : [];
   const listed = sort === 'date' ? byDate(open) : open;
   const done = doneTodos(todos).filter((t) => !held.ids.includes(t.id) && shows(t));
 
@@ -562,9 +570,35 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     const task = data.latest().find((t) => t.id === el.closest<HTMLElement>('[data-id]')?.dataset.id);
     return task && !isBlank(task) ? { task } : null;
   };
+  const nameOf = (notes: readonly Todo[]) => (notes.length === 1 ? `“${todoName(notes[0])}”` : `${notes.length} notes`);
+  const removeGroup = (did?: string) => {
+    if (group.length === 0) return false;
+    setGrouped([]);
+    remove(group, nameOf(group), did);
+    return true;
+  };
+  /** The notes selected on the board, or else the one that has the focus. */
+  const selection = (): Item | null => {
+    const page = root.current;
+    if (group.length === 0 || onDeleted || !page || page.closest('[hidden]') || inWindow()) return selected();
+    // The copies lie on each other as these do.
+    const tasks = group.filter((t) => !isBlank(t)).sort((a, b) => a.z - b.z);
+    return tasks.length > 0 ? { tasks: board.current!.asShown(tasks) } : null;
+  };
+  /** Copies of several, which undo as one. */
+  const addCopies = (tasks: readonly Todo[], did: string, fieldsOf: (i: number) => Partial<Todo>) => {
+    const ids = tasks.map((task, i) => {
+      const { id } = actions.add({ ...copyOf(task), ...fieldsOf(i) });
+      history.joinRest();
+      return id;
+    });
+    if (view === 'board') setGrouped(ids);
+    sayDone(`${did} ${nameOf(tasks)}.`);
+  };
   /** False when it has to stay. */
   const take = (item: Item | null, did: string) => {
     if (!item) return false;
+    if ('tasks' in item) return removeGroup(did);
     if ('task' in item) {
       remove([item.task], `“${todoName(item.task)}”`, did);
       return true;
@@ -587,8 +621,12 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     sayDone(`${did} “${eventName(added)}”.`);
   };
   const duplicate = () => {
-    const item = selected();
+    const item = selection();
     if (!item) return false;
+    if ('tasks' in item) {
+      const places = board.current!.together(item.tasks, 'beside');
+      return addCopies(item.tasks, 'Duplicated', (i) => ({ ...places[i], boardId: here.id }));
+    }
     if ('event' in item) return addCopy(item.event, item.event.day, 'Duplicated');
     const { task } = item;
     const place = view === 'board' && task.doneAt === null ? board.current!.beside(task.id) : {};
@@ -597,8 +635,8 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
     sayDone(`Duplicated “${todoName(task)}”.`);
   };
   useCopies({
-    selected,
-    textOf: (item) => ('task' in item ? item.task.title.trim() || todoName(item.task) : eventName(item.event)),
+    selected: selection,
+    textOf: (item) => ('tasks' in item ? item.tasks.map((t) => t.title.trim() || todoName(t)).join('\n') : 'task' in item ? item.task.title.trim() || todoName(item.task) : eventName(item.event)),
     onCut: (item) => take(item, 'Cut'),
     onPaste: (item) => {
       const page = root.current;
@@ -613,6 +651,11 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
         return true;
       }
       const boardId = view === 'board' ? here.id : target.id;
+      if ('tasks' in item) {
+        const places = view === 'board' ? board.current!.together(item.tasks, 'aimed') : [];
+        addCopies(item.tasks, 'Pasted', (i) => ({ ...places[i], boardId, ...(day && { due: day }) }));
+        return true;
+      }
       const { id, due } = actions.add({ ...copyOf(item.task), ...place, boardId, ...(day && { due: day }) });
       // It may be in another month.
       if (view === 'calendar' && due) setGoTo({ day: due });
@@ -647,15 +690,22 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
           // The same key, without Shift.
           '=': zoomKey(larger(zoom)),
           '0': zoomKey(1),
-          delete: () => take(selected(), 'Deleted'),
-          backspace: () => take(selected(), 'Deleted'),
+          delete: () => removeGroup() || take(selected(), 'Deleted'),
+          backspace: () => removeGroup() || take(selected(), 'Deleted'),
           enter: write,
           escape: () => {
+            if (group.length > 0) return setGrouped([]);
             if (!selected()) return false;
             (document.activeElement as HTMLElement).blur();
           },
         },
-    modKeys: { d: duplicate },
+    modKeys: {
+      d: duplicate,
+      a: () => {
+        if (onDeleted || view !== 'board' || narrow || open.length === 0) return false;
+        setGrouped(open.map((t) => t.id));
+      },
+    },
   });
 
   const newTask = (
@@ -741,6 +791,27 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
         </header>
       )}
 
+      <span className="visually-hidden" aria-live="polite">
+        {group.length > 0 && !onDeleted && `${group.length} selected`}
+      </span>
+      {group.length > 0 && !onDeleted && (
+        <GroupBar
+          notes={group}
+          onColor={(color) => {
+            actions.recolor(group.map((t) => t.id), color);
+            setPicked(color);
+            stored.saveColor?.(color);
+          }}
+          onDelete={() => {
+            removeGroup();
+            focusHeading();
+          }}
+          onClear={() => {
+            setGrouped([]);
+            focusHeading();
+          }}
+        />
+      )}
       <Notice notice={notice} onClose={() => setNotice('')} />
       {attachments.windows}
       {asked && (
@@ -868,21 +939,31 @@ export function TodoFeature({ data: source, events: eventSource, feedEvents = NO
             onAddEvent={newEvent}
             // By itself, so there is nothing to undo.
             onPlace={source.actions.place}
+            group={group.map((t) => t.id)}
+            onGroup={setGrouped}
+            onMoveGroup={(places, byKey) => {
+              const top = Math.max(0, ...open.map((n) => n.z));
+              // On top, in the order they lie in.
+              const pile = [...group].sort((a, b) => a.z - b.z).map((n) => n.id);
+              if (byKey) history.nextIsStepOf(pile.join());
+              actions.place(places.map((place) => ({ ...place, z: top + 1 + pile.indexOf(place.id) })));
+            }}
             links={links}
             onConnect={connect}
             onDisconnect={disconnect}
-            onRaise={(id, change) => {
+            onRaise={(id, change, byKey) => {
               const top = Math.max(0, ...open.map((n) => n.z));
               const note = open.find((n) => n.id === id)!;
               const covered = note.z < top || open.some((n) => n.id !== id && n.z === top);
               if (!change && !covered) return;
+              if (byKey) history.nextIsStepOf(`${id} ${Object.keys(change!).join()}`);
               actions.update(id, { ...change, ...(covered && { z: top + 1 }) });
               // You see that it was, so only undoing it says so.
               const step = history.last();
               if (step && change && 'width' in change) step.text = `Resized “${todoName(note)}”.`;
             }}
           />
-          {open.length === 0 && <p className="board__empty">{narrow ? 'Double-click anywhere to stick a note here.' : 'Click anywhere to add something, or double-click for a note.'}</p>}
+          {open.length === 0 && <p className="board__empty">{narrow ? `Double-${touch ? 'tap' : 'click'} anywhere to stick a note here.` : touch ? 'Tap anywhere to add something, or double-tap for a note.' : 'Click anywhere to add something, or double-click for a note.'}</p>}
         </div>
       ) : view === 'calendar' ? (
         <Calendar

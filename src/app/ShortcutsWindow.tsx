@@ -67,7 +67,9 @@ const columns = (views: readonly string[], leetcode: boolean): Group[][] => [
       [
         ['Esc', 'Select a note after writing'],
         ['Enter', 'Write on it, or open it'],
-        ['Arrow keys', 'Move a note'],
+        ['Shift+Click', 'Select several notes'],
+        [modKey('A'), 'Select all notes'],
+        ['Arrow keys', 'Move notes'],
         ['Delete', 'Delete'],
         [modKey('D'), 'Duplicate'],
         [modKey('C'), 'Copy'],

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { fieldOf } from '../../../lib/keys';
 import { sanitizeEvents, type CalendarEvent } from '../../events';
-import { sanitizeTodos, type Todo } from '../logic/todo';
+import { isBlank, sanitizeTodos, type Todo } from '../logic/todo';
 
-export type Item = { task: Todo } | { event: CalendarEvent };
+export type Item = { task: Todo } | { tasks: Todo[] } | { event: CalendarEvent };
 
 /** Our own kind of copy, beside the text for other apps. */
 const TYPE = 'application/x-study-desk';
@@ -11,7 +11,9 @@ const TYPE = 'application/x-study-desk';
 /** Another page can put anything there. */
 function itemIn(clipboard: DataTransfer): Item | null {
   try {
-    const { task, event } = JSON.parse(clipboard.getData(TYPE)) as { task?: unknown; event?: unknown };
+    const { task, tasks, event } = JSON.parse(clipboard.getData(TYPE)) as { task?: unknown; tasks?: unknown; event?: unknown };
+    const several = sanitizeTodos(tasks).filter((t) => !isBlank(t));
+    if (several.length > 0) return { tasks: several };
     const [todo] = sanitizeTodos([task]);
     if (todo?.title.trim() || todo?.files.length) return { task: todo };
     const [happens] = sanitizeEvents([event]);

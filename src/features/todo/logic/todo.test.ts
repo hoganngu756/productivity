@@ -53,6 +53,12 @@ it('leaves some space around a new note, without going lower than it has to', ()
   expect(freeSpot([{ left: 24, top: 24, height: 170 }], 480)).toEqual({ left: 238, top: 24 });
 });
 
+it('looks for a free place from a certain height on', () => {
+  expect(freeSpot([], 480, 170, 190, 1000)).toEqual({ left: 24, top: 1024 });
+  // One that starts above that may reach into it.
+  expect(freeSpot([{ left: 24, top: 900, height: 170 }], 240, 170, 190, 1000)).toEqual({ left: 24, top: 1094 });
+});
+
 it('tidies notes into rows, in the order they were in, whatever their height', () => {
   const notes = [
     { id: 'low', left: 5, top: 600, height: 170 },

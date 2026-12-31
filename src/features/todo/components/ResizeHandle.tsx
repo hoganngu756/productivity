@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from 'react';
 import { useDragScroll } from '../../../lib/useDragScroll';
+import { useEscape } from '../../../lib/useEscape';
 
 /** In pixels of the board. The height is null for what only has a width to change, such as a picture. */
 export interface Size {
@@ -27,8 +28,8 @@ export function ResizeHandle({ handle, name, zoom, size, widths, heights, onSizi
   heights: Limits;
   /** While it's dragged. Null when that is over. */
   onSizing: (size: Size | null) => void;
-  /** Null for the usual size. */
-  onResize: (size: Size | null) => void;
+  /** Null for the usual size. `byKey` when it's one step of possibly many. */
+  onResize: (size: Size | null, byKey?: boolean) => void;
 }) {
   const start = useRef<{ x: number; y: number; size: Size; high: number; next: Size } | null>(null);
   const mouse = useRef({ x: 0, y: 0 });
@@ -72,6 +73,7 @@ export function ResizeHandle({ handle, name, zoom, size, widths, heights, onSizi
     });
   };
   const track = useDragScroll(dragging, follow);
+  useEscape(dragging, () => stop(false));
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
     if (!start.current) return;
     // Released where the page didn't hear of it.
@@ -86,6 +88,7 @@ export function ResizeHandle({ handle, name, zoom, size, widths, heights, onSizi
       e.stopPropagation();
       return e.currentTarget.closest('li')?.querySelector<HTMLElement>('.menu > button')?.focus();
     }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     const { width, height } = size;
     const wide = (to: number): Size => ({ width: within(to, widths), height });
     const high = (by: number): Size => (height === null ? wide(width - by) : { width, height: within(highOf(e.currentTarget) + by, heights) });
@@ -101,7 +104,7 @@ export function ResizeHandle({ handle, name, zoom, size, widths, heights, onSizi
     if (!to) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!same(to, size)) onResize(to);
+    if (!same(to, size)) onResize(to, true);
   };
   return (
     <span

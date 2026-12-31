@@ -60,9 +60,9 @@ export function editMarks(marks: readonly TextMark[], before: string, after: str
   ]);
 }
 
-/** The text in pieces that look the same all through. */
-export function segments(text: string, marks: readonly TextMark[]): { text: string; kinds: MarkKind[] }[] {
-  const cuts = [...new Set([0, text.length, ...marks.flatMap((m) => [m.from, m.to])])].sort((a, b) => a - b);
+/** The text in pieces that look the same all through, also cut at the places in `at`. */
+export function segments(text: string, marks: readonly TextMark[], at: readonly number[] = []): { text: string; kinds: MarkKind[] }[] {
+  const cuts = [...new Set([0, text.length, ...at, ...marks.flatMap((m) => [m.from, m.to])])].sort((a, b) => a - b);
   return cuts.slice(1).map((to, i) => ({ text: text.slice(cuts[i], to), kinds: kindsAt(marks, to) }));
 }
 

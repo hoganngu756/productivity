@@ -1,6 +1,7 @@
 import { useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { useNoteDrag, type NoteProps } from '../hooks/useNoteDrag';
 import { HEIGHT_LIMITS, NOTE, hasPicture, isPinnedFile, noteHeight, todoName, widthLimits } from '../logic/todo';
+import { openLink } from '../../../lib/webLinks';
 import { NoteFiles, Pin, PinnedFile } from './Attachments';
 import { ResizeHandle, type Size } from './ResizeHandle';
 import { TaskCheck, TaskDue, TaskMenu, TaskRepeat, TaskText, taskState, type TaskProps } from './TaskParts';
@@ -16,7 +17,7 @@ function clickedAt(text: HTMLTextAreaElement, x: number, y: number): number {
 }
 
 /** Drag it anywhere, or move it with the arrow keys from its checkbox. Click it to write. */
-export function StickyNote({ size, zoom, width, home, onMove, onRaise, onResize, onFollow, onDraw, onDrawn, aimed, onPoint, lit, ...task }: TaskProps & NoteProps) {
+export function StickyNote({ size, room, zoom, width, home, onMove, onRaise, onResize, onFollow, onDraw, onDrawn, aimed, onPoint, lit, picked, onPick, onPress, keysTaken, order, ...task }: TaskProps & NoteProps) {
   const { id, z } = task.todo;
   const corner = useRef<HTMLSpanElement>(null);
   /** While its corner is dragged. */
@@ -28,12 +29,19 @@ export function StickyNote({ size, zoom, width, home, onMove, onRaise, onResize,
     id,
     z,
     size,
+    room,
     zoom,
+    picked,
+    onPick,
+    onPress,
+    keysTaken,
     width: sizing?.width ?? width,
     home,
     onMove,
     onFollow,
     onClick: (e, pressed) => {
+      const link = pressed.closest<HTMLAnchorElement>('.task-link');
+      if (link) return openLink(link.href);
       onRaise();
       if (pressed.closest('.note-cover__open')) {
         const { files } = task.todo;
@@ -45,13 +53,17 @@ export function StickyNote({ size, zoom, width, home, onMove, onRaise, onResize,
       text.setSelectionRange(at, at);
     },
   });
+  const place = { ...drag.style, '--order': order } as object;
   const { className, ...taskProps } = taskState(task);
   const state = {
     ...taskProps,
     'data-sizing': sizing !== null || undefined,
     'data-aimed': aimed || undefined,
     'data-lit': lit || undefined,
+    'data-picked': picked || undefined,
     'data-writing': large || undefined,
+    // With the mouse, the note sees to its links: it could also be dragged by them.
+    onClickCapture: (e: MouseEvent) => (e.target as Element).closest('.task-link') && e.preventDefault(),
     onMouseEnter: () => onPoint(true),
     onMouseLeave: () => onPoint(false),
     // Keeps you writing: while you drag it, as it would shrink away from the mouse, and after a tap, which a mouse press follows.
@@ -67,6 +79,11 @@ export function StickyNote({ size, zoom, width, home, onMove, onRaise, onResize,
     />
   );
   const connections = connected.length > 0 && <span className="visually-hidden">Connected to {connected.join(', ')}</span>;
+  const selection = picked && (
+    <span id={`picked-${id}`} className="visually-hidden">
+      Selected
+    </span>
+  );
   const onSizing = (to: Size | null) => {
     setSizing(to);
     onFollow(to && { ...home, width: to.width });
@@ -83,35 +100,37 @@ export function StickyNote({ size, zoom, width, home, onMove, onRaise, onResize,
       widths={widthLimits(task.todo, size.width)}
       heights={HEIGHT_LIMITS}
       onSizing={onSizing}
-      onResize={(to) => {
+      onResize={(to, byKey) => {
         if (!to) return (task.todo.width ?? task.todo.height) !== null && onResize({ width: null, height: null });
-        onResize(picture ? { width: to.width } : to);
+        onResize(picture ? { width: to.width } : to, byKey);
       }}
     />
   );
   const onSize = resize ? () => corner.current!.focus() : undefined;
   if (isPinnedFile(task.todo)) {
     return (
-      <li {...state} {...drag} className={`note-card note-card--file ${className}`}>
+      <li {...state} {...drag} style={place} className={`note-card note-card--file ${className}`}>
         {pin}
         <PinnedFile {...task} onSize={onSize} />
         {connections}
+        {selection}
         {resize}
       </li>
     );
   }
   return (
-    <li {...state} {...drag} style={{ ...drag.style, ...(size && height !== null && { minHeight: height }) }} className={`note-card ${className}`}>
+    <li {...state} {...drag} style={{ ...place, ...(size && height !== null && { minHeight: height }) }} className={`note-card ${className}`}>
       {pin}
       <NoteFiles {...task} resize={picture && resize} />
       <TaskText {...task} />
       <div className="note-card__foot">
-        <TaskCheck {...task} />
+        <TaskCheck {...task} describedBy={selection ? `picked-${id}` : undefined} />
         <TaskDue {...task} />
         <TaskRepeat {...task} />
         <TaskMenu {...task} onSize={onSize} />
       </div>
       {connections}
+      {selection}
       {!picture && resize}
     </li>
   );

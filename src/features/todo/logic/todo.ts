@@ -150,6 +150,8 @@ export function reopenTodo(todos: readonly Todo[], id: string): Todo[] {
 export const NOTE = { width: 190, height: 170 };
 /** How far to the right a note can be: this many times the width of the window. */
 export const MAX_X = 20;
+/** How far down you can drag one, in pixels. */
+export const MAX_Y = 20_000;
 const GAP = 24;
 /** The least between a new note and the others, which are a little tilted. */
 const SPACE = 16;
@@ -192,14 +194,15 @@ export function squeezed(before: readonly Placed[], now: readonly Placed[]): boo
   return now.some((a, i) => now.slice(0, i).some((b, j) => overlap(a, b) - overlap(before[i], before[j]) > 16));
 }
 
-/** The highest place on a board of this width where a note has some space around it. */
-export function freeSpot(taken: readonly Placed[], width: number, height = NOTE.height, own = NOTE.width): Spot {
+/** The highest place on a board of this width where a note has some space around it, no higher than `from`. */
+export function freeSpot(taken: readonly Placed[], width: number, height = NOTE.height, own = NOTE.width, from = 0): Spot {
   const free = ({ left, top }: Spot) =>
     !taken.some(
       (t) =>
         t.left < left + own + SPACE && left < t.left + widthOf(t) + SPACE && t.top < top + height + SPACE && top < t.top + t.height + SPACE,
     );
-  const tops = [GAP, ...taken.map((t) => t.top + t.height + GAP)].sort((a, b) => a - b);
+  const first = Math.round(from) + GAP;
+  const tops = [first, ...taken.map((t) => t.top + t.height + GAP).filter((top) => top > first)].sort((a, b) => a - b);
   for (const top of tops) {
     for (let i = 0; i < columns(width); i++) {
       const spot = { left: columnLeft(i), top };
@@ -211,11 +214,15 @@ export function freeSpot(taken: readonly Placed[], width: number, height = NOTE.
   return { left: GAP, top: tops.at(-1)! };
 }
 
-/** The notes in rows, about in the order you'd read them in. */
-export function tidy<T extends Placed>(notes: readonly T[], width: number): T[] {
-  // Notes that start at about the same height are in the same row.
+/** About in the order you'd read them in: those that start at about the same height are in the same row. */
+export function inRows<T extends Spot>(notes: readonly T[]): T[] {
   const row = (n: T) => Math.round(n.top / (NOTE.height / 2));
-  const order = [...notes].sort((a, b) => row(a) - row(b) || a.left - b.left);
+  return [...notes].sort((a, b) => row(a) - row(b) || a.left - b.left);
+}
+
+/** The notes in rows. */
+export function tidy<T extends Placed>(notes: readonly T[], width: number): T[] {
+  const order = inRows(notes);
   const perRow = columns(width);
   let y = GAP;
   let column = 0;

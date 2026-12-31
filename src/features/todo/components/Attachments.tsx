@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { extensionOf, sizeLabel, type Attachment } from '../../../lib/attachments';
 import { Menu } from '../../../components/Menu';
 import { useModal } from '../../../components/useModal';
 import { useDragScroll } from '../../../lib/useDragScroll';
+import { useEscape } from '../../../lib/useEscape';
 import { useStoredFile } from '../../../lib/useStoredFile';
 import { todoName, type Todo } from '../logic/todo';
 import type { TaskProps } from './TaskParts';
@@ -42,23 +43,18 @@ export function Pin({ holds, string }: PinProps) {
   /** Until the click that comes after it. */
   const drew = useRef(false);
   const [drawing, setDrawing] = useState(false);
-  const cancel = useRef(() => {});
   const mouse = useRef({ clientX: 0, clientY: 0 });
   const track = useDragScroll(drawing, () => string?.onDraw(mouse.current));
-  useEffect(() => {
-    if (!drawing) return;
-    const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      // Only for the string, not for a note you're writing on.
-      e.preventDefault();
-      e.stopPropagation();
-      cancel.current();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [drawing]);
+  const end = (at: PointerEvent | null) => {
+    if (!start.current) return;
+    start.current = null;
+    setDrawing(false);
+    if (drew.current) string?.onEnd(at);
+  };
+  useEscape(drawing, () => end(null));
   const picture = (
     <svg viewBox="0 0 30 36" width="30" height="36" aria-hidden="true">
+      <path className="pin__grip" d="M3 0h24v24H3z" />
       <path className="pin__shadow" d="M12 30 24 22" />
       <path className="pin__needle" d="M13.5 20 11.5 31" />
       <ellipse className="pin__side" cx="14" cy="18.5" rx="8" ry="4.5" />
@@ -68,13 +64,6 @@ export function Pin({ holds, string }: PinProps) {
     </svg>
   );
   if (!string) return holds ? <span className="pin" data-holds>{picture}</span> : null;
-  const end = (at: PointerEvent | null) => {
-    if (!start.current) return;
-    start.current = null;
-    setDrawing(false);
-    if (drew.current) string.onEnd(at);
-  };
-  cancel.current = () => end(null);
   return (
     <button
       type="button"

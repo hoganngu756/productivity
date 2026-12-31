@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Menu } from '../../../components/Menu';
 import { useMedia } from '../../../lib/useMedia';
+import { fieldOf, inWindow as windowOpen } from '../../../lib/keys';
+import { useBoardBox } from '../hooks/useBoardBox';
 import { useBoardPan } from '../hooks/useBoardPan';
 import type { NotePlace } from '../hooks/useTodos';
-import type { NoteProps } from '../hooks/useNoteDrag';
+import { ARROWS, STEP, type NoteProps, type Room } from '../hooks/useNoteDrag';
 import { useSideways } from '../hooks/useSideways';
-import { MAX_X, NOTE, freeSpot, noteWidth, squeezed, tidy, type Spot, type Todo } from '../logic/todo';
+import { MAX_X, MAX_Y, NOTE, freeSpot, inRows, noteWidth, squeezed, tidy, type Spot, type Todo } from '../logic/todo';
 import { StickyNote } from './StickyNote';
 import { Strings, type StringsHandle } from './Strings';
 import type { TaskProps } from './TaskParts';
@@ -21,7 +23,9 @@ const WIDTH = 1000;
 const MIN_HEIGHT = 480;
 /** To the right of the last note, when that is past the edge. */
 const ROOM = 120;
-/** The board grows by this much at a time while you drag something to the right. */
+/** Under the lowest note, to drag another one there. */
+const UNDER = 120;
+/** The board grows by this much at a time while you drag something to the right or down. */
 const GROWTH = 240;
 
 /** From a note to its copy. */
@@ -36,6 +40,10 @@ export interface BoardHandle {
   aimed(): Pick<Todo, 'x' | 'y'>;
   /** The place for a copy of a note: a little below it and to the right. */
   beside(id: string): Pick<Todo, 'x' | 'y'>;
+  /** These notes, with the places where you see them. */
+  asShown(notes: Todo[]): Todo[];
+  /** Places for copies of several notes, which stay as they are to each other: beside those, or where something pasted goes. */
+  together(notes: readonly Todo[], where: 'beside' | 'aimed'): Pick<Todo, 'x' | 'y'>[];
   /** Every note in its place in neat rows. */
   tidied(): NotePlace[];
 }
@@ -58,19 +66,24 @@ interface Props {
   onAddFile: (at: { clientX: number; clientY: number }) => void;
   onAddEvent: () => void;
   onPlace: (places: NotePlace[]) => void;
+  /** The ids of those that are selected. */
+  group: readonly string[];
+  onGroup: (ids: string[]) => void;
+  /** Moves the selected ones. `byKey` when it's one step of possibly many. */
+  onMoveGroup: (places: NotePlace[], byKey: boolean) => void;
   /** The strings between them. */
   links: [from: string, to: string][];
   onConnect: (from: string, to: string) => void;
   onDisconnect: (from: string, to: string) => void;
-  /** Puts it on top, along with another change. */
-  onRaise: (id: string, change?: Partial<Pick<Todo, 'x' | 'y' | 'width' | 'height'>>) => void;
+  /** Puts it on top, along with another change. `byKey` when that is one step of possibly many. */
+  onRaise: (id: string, change?: Partial<Pick<Todo, 'x' | 'y' | 'width' | 'height'>>, byKey?: boolean) => void;
 }
 
 /**
  * Sticky notes, each where you put it. In a narrower window than that was in, they go in rows if they would cover
  * each other. That is only for show, until you move one: then what you see becomes the layout.
  */
-export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arranged, onArrange, onRefit, onAdd, onAddFile, onAddEvent, onPlace, links, onConnect, onDisconnect, onRaise }: Props) {
+export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arranged, onArrange, onRefit, onAdd, onAddFile, onAddEvent, onPlace, group, onGroup, onMoveGroup, links, onConnect, onDisconnect, onRaise }: Props) {
   const root = useRef<HTMLUListElement>(null);
   const narrow = useMedia('(max-width: 640px)');
   // There, the notes just follow each other.
@@ -103,6 +116,12 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
       const own = noteWidth(todo, of);
       return [{ id, left: leftOf(x, own, of), top: y, height: heightOf(id), width: own }];
     });
+  /** Room for another one in the part of the board that you see, or else under that. */
+  const roomInView = (taken: ReturnType<typeof placed>, height?: number, own?: number): Spot => {
+    const from = { left: window.scrollX / zoom, top: Math.max(0, -root.current!.getBoundingClientRect().top / zoom) };
+    const spot = freeSpot(taken.map((note) => ({ ...note, left: note.left - from.left })), width, height, own, from.top);
+    return { left: spot.left + from.left, top: spot.top };
+  };
   /** The same as they are on screen. */
   const shown = () => placed().map((note) => ({ ...note, ...fitted?.[note.id] }));
 
@@ -136,8 +155,7 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
     if (measured > 0 && JSON.stringify(next) !== JSON.stringify(fitted)) setFitted(next);
     if (measured > 0 && arranged === null) onArrange(width);
     const notes = rows ?? own;
-    // Room under the lowest note, to drag another one there.
-    setBottom(Math.max(0, ...notes.map((n) => n.top + n.height)) + 120);
+    setBottom(Math.max(0, ...notes.map((n) => n.top + n.height)) + UNDER);
     // From the list, or an older version.
     const lost = todos.filter((t) => t.x === null || t.y === null);
     if (lost.length === 0) return;
@@ -148,7 +166,7 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
       lost.map((todo) => {
         const { id } = todo;
         const [height, own] = [heightOf(id), noteWidth(todo, of)];
-        const spot = { ...freeSpot(taken, of, height, own), height, width: own };
+        const spot = { ...(rows ? freeSpot(taken, of, height, own) : roomInView(taken, height, own)), height, width: own };
         taken.push({ id, ...spot });
         return { id, ...share(spot, of) };
       }),
@@ -175,22 +193,46 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
     if (narrow) return { x: null, y: null };
     if (fitted) return share(freeSpot(placed(arranged!), arranged!), arranged!);
     settle();
-    // In the part of it that you see.
-    const from = window.scrollX / zoom;
-    const spot = freeSpot(placed().map((note) => ({ ...note, left: note.left - from })), width);
-    return share({ left: spot.left + from, top: spot.top });
+    return share(roomInView(placed()));
+  };
+  /** Where you clicked, or the mouse if nothing is there. */
+  const aimedAt = () => {
+    if (adding.current?.querySelector('[role="menu"]')) return spot.current;
+    const at = mouse.current;
+    return at && document.elementFromPoint?.(at.clientX, at.clientY) === root.current ? at : null;
   };
   handle.current = {
     free,
     aimed: () => {
-      if (adding.current?.querySelector('[role="menu"]')) return middle(spot.current);
-      const at = mouse.current;
-      const onEmpty = at && document.elementFromPoint?.(at.clientX, at.clientY) === root.current;
-      return onEmpty ? middle(at) : free();
+      const at = aimedAt();
+      return at ? middle(at) : free();
     },
     beside: (id) => {
       const note = narrow || fitted ? undefined : placed().find((n) => n.id === id);
       return note ? share({ left: note.left + ASIDE, top: note.top + ASIDE }) : free();
+    },
+    asShown: (notes) => {
+      const spots = new Map(shown().map((note) => [note.id, note]));
+      return notes.map((note) => ({ ...note, ...(spots.has(note.id) && share(spots.get(note.id)!)) }));
+    },
+    together: (notes, where) => {
+      if (narrow) return notes.map(() => ({ x: null, y: null }));
+      const all = notes.map((note) => ({ left: pixels(note.x ?? 0, width), top: note.y ?? 0, width: noteWidth(note, width), height: heightOf(note.id) }));
+      const [left, top] = [Math.min(...all.map((n) => n.left)), Math.min(...all.map((n) => n.top))];
+      const by = (dx: number, dy: number) => all.map((n) => share({ left: n.left + dx, top: n.top + dy }));
+      if (where === 'beside') {
+        settle();
+        return by(ASIDE, ASIDE);
+      }
+      const [wide, high] = [Math.max(...all.map((n) => n.left + n.width)) - left, Math.max(...all.map((n) => n.top + n.height)) - top];
+      const at = aimedAt();
+      if (at) {
+        const { x, y } = spotAt(at, wide / 2, high / 2);
+        return by(pixels(x!, width) - left, y! - top);
+      }
+      settle();
+      const room = roomInView(shown(), high, wide);
+      return by(room.left - left, room.top - top);
     },
     tidied: () => {
       onArrange(width);
@@ -246,6 +288,24 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
   const addNote = (at: { clientX: number; clientY: number }) => onAdd(spotAt(at, 24, 24));
 
   const pan = useBoardPan();
+  /** While a box is dragged: where the notes are, and which were selected before. */
+  const boxed = useRef<{ notes: ReturnType<typeof shown>; before: readonly string[] }>({ notes: [], before: [] });
+  const box = useBoardBox({
+    board: root,
+    zoom,
+    onStart: () => {
+      stopWriting();
+      boxed.current = { notes: shown(), before: group };
+    },
+    onChange: ({ left, top, width: wide, height: high }) => {
+      const { notes, before } = boxed.current;
+      const touched = notes.filter((n) => n.left < left + wide && left < n.left + n.width && n.top < top + high && top < n.top + n.height);
+      const next = [...new Set([...before, ...touched.map((n) => n.id)])];
+      if (next.join() !== group.join()) onGroup(next);
+    },
+    onCancel: () => onGroup([...boxed.current.before]),
+  });
+  const stopWriting = () => document.activeElement instanceof HTMLTextAreaElement && document.activeElement.blur();
   /** The menu for an empty spot, and where that is in the window. */
   const adding = useRef<HTMLDivElement>(null);
   const spot = useRef({ clientX: 0, clientY: 0 });
@@ -259,10 +319,63 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
     // Counted as one with the mouse, so that the menu doesn't choose an item yet.
     menu.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
   };
-  const height = Math.max(MIN_HEIGHT, bottom);
-
-  /** How far to the right something is that is being dragged or resized. */
+  /** How far to the right something is that is being dragged or resized, and how far down. */
   const [pulled, setPulled] = useState(0);
+  const [lowered, setLowered] = useState(0);
+  const homes = todos.flatMap((t) => (t.x === null && !fitted?.[t.id] ? [] : [{ id: t.id, ...homeOf(t) }]));
+  // As soon as one is let go of far down, before it's measured: the page would jump up.
+  const height = Math.max(MIN_HEIGHT, bottom, lowered, ...homes.map((home) => home.top + NOTE.height));
+  const members = homes.filter(({ id }) => group.includes(id));
+  /** How far a note can go. With others selected, none of them leaves the board. */
+  const roomOf = (id: string, { left, top }: Spot): Room => {
+    const along = group.includes(id) && members.length > 0 ? members : [{ left, top }];
+    const [lefts, tops] = [along.map((m) => m.left), along.map((m) => m.top)];
+    return {
+      left: [left - Math.min(...lefts), left + Math.max(0, reach - Math.max(...lefts))],
+      top: [top - Math.min(...tops), top + Math.max(0, MAX_Y - Math.max(...tops))],
+    };
+  };
+  const moveGroup = (dx: number, dy: number, byKey = false) => {
+    if (dx === 0 && dy === 0) return;
+    settle();
+    onMoveGroup(members.map(({ id, left, top }) => ({ id, ...share({ left: left + dx, top: top + dy }) })), byKey);
+  };
+  /** The others that are selected go along with the one you drag. Not by drawing them again, which would be slow with many. */
+  const takeAlong = (id: string, dx: number, dy: number) => {
+    for (const el of root.current!.children as HTMLCollectionOf<HTMLElement>) {
+      if (el.dataset.id === id || !group.includes(el.dataset.id!)) continue;
+      el.style.translate = `${dx}px ${dy}px`;
+      el.dataset.along = '';
+    }
+  };
+  const letGo = () => {
+    for (const el of root.current!.querySelectorAll<HTMLElement>('[data-along]')) {
+      el.style.translate = '';
+      delete el.dataset.along;
+    }
+  };
+  const onArrow = useRef((_: KeyboardEvent) => {});
+  onArrow.current = (e) => {
+    const arrow = ARROWS[e.key];
+    if (!arrow || members.length === 0 || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (fieldOf(e.target) || windowOpen() || (e.target as Element).closest?.('[role="menu"]') || root.current!.closest('[hidden]')) return;
+    e.preventDefault();
+    const { left, top } = roomOf(members[0].id, members[0]);
+    const within = (by: number, from: number, [min, max]: [number, number]) => Math.min(max, Math.max(min, from + by)) - from;
+    moveGroup(within(arrow[0] * STEP, members[0].left, left), within(arrow[1] * STEP, members[0].top, top), true);
+    // The one that is furthest that way.
+    const far = (m: Spot) => m.left * arrow[0] + m.top * arrow[1];
+    const { id } = members.reduce((most, m) => (far(m) > far(most) ? m : most));
+    requestAnimationFrame(() => ([...(root.current?.children ?? [])] as HTMLElement[]).find((el) => el.dataset.id === id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }));
+  };
+  const some = group.length > 0;
+  useEffect(() => {
+    if (!some) return;
+    const onKeyDown = (e: KeyboardEvent) => onArrow.current(e);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [some]);
+  const order = new Map(inRows(homes).map(({ id }, i) => [id, i + 1]));
   // Zoomed out, there is more of it in the window.
   const inWindow = Math.round(width / zoom);
   const right = Math.max(pulled, ...todos.map((t) => (t.x === null && !fitted?.[t.id] ? 0 : homeOf(t).left + noteWidth(t, width))));
@@ -275,28 +388,61 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
   }, [full, zoom, width]);
   useSideways({ id: boardId, board: root, zoom, ready: inView && !narrow, busy: todos.some((t) => taskProps(t).found) });
   const noteProps = (item: Todo): NoteProps => ({
-    size: narrow ? null : { width, height: Math.max(height, root.current?.clientHeight ?? 0), reach },
+    size: narrow ? null : { width },
+    room: roomOf(item.id, homeOf(item)),
     zoom,
     width: noteWidth(item, width),
     home: homeOf(item),
-    onMove: (spot) => {
+    onMove: (spot, byKey) => {
+      const home = homeOf(item);
+      if (group.includes(item.id)) return moveGroup(spot.left - home.left, spot.top - home.top);
       settle();
-      onRaise(item.id, share(spot));
+      onRaise(item.id, share(spot), byKey);
     },
     onRaise: () => onRaise(item.id),
-    onResize: (to) => {
+    onResize: (to, byKey) => {
       settle();
-      onRaise(item.id, to);
+      onRaise(item.id, to, byKey);
     },
     onFollow: (at) => {
-      strings.current?.follow(item.id, at && pinOf(at));
-      setPulled(at ? Math.ceil((at.left + at.width) / GROWTH) * GROWTH : 0);
+      if (!at) {
+        letGo();
+        strings.current?.follow(null);
+        setPulled(0);
+        setLowered(0);
+        return;
+      }
+      const home = homeOf(item);
+      const [dx, dy] = [at.left - home.left, at.top - home.top];
+      const moved = new Map([[item.id, at]]);
+      // Resizing one leaves the others alone.
+      if (group.includes(item.id) && (dx || dy || at.width === noteWidth(item, width))) {
+        takeAlong(item.id, dx, dy);
+        for (const { id, left, top } of members) {
+          if (id !== item.id) moved.set(id, { left: left + dx, top: top + dy, width: noteWidth(todos.find((t) => t.id === id)!, width) });
+        }
+      }
+      const all = [...moved.values()];
+      strings.current?.follow(new Map([...moved].map(([id, to]) => [id, pinOf(to)])));
+      setPulled(Math.ceil(Math.max(...all.map((to) => to.left + to.width)) / GROWTH) * GROWTH);
+      setLowered(Math.ceil((Math.max(...all.map((to) => to.top)) + NOTE.height) / GROWTH) * GROWTH);
     },
     onDraw: (at) => draw(item.id, at),
     onDrawn: (at) => drawn(item.id, at),
     aimed: aimed === item.id,
     onPoint: (on) => setPointed(on && links.some((link) => link.includes(item.id)) ? item.id : null),
-    lit: lit.has(item.id),
+    // It would look as if it was selected too.
+    lit: !some && lit.has(item.id),
+    picked: group.includes(item.id),
+    onPick: narrow
+      ? undefined
+      : (on) => {
+          stopWriting();
+          onGroup(on ? [...new Set([...group, item.id])] : group.filter((id) => id !== item.id));
+        },
+    onPress: () => some && !group.includes(item.id) && onGroup([]),
+    keysTaken: some,
+    order: order.get(item.id) ?? todos.length,
   });
   const list = (
     <ul
@@ -307,8 +453,27 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
       data-zoomed={zoom < 1 || undefined}
       data-wide={wide || undefined}
       style={narrow ? undefined : { width: full, ...(zoom < 1 ? ({ scale: String(zoom), '--zoom': zoom, '--height': `${height}px` } as CSSProperties) : { minHeight: height }) }}
+      onPointerDown={(e) => {
+        if (narrow || !box.onPointerDown(e)) pan.props.onPointerDown(e);
+      }}
+      onPointerMove={(e) => {
+        box.onPointerMove(e);
+        pan.props.onPointerMove(e);
+      }}
+      onPointerUp={() => {
+        box.stop();
+        pan.props.onPointerUp();
+      }}
+      onPointerCancel={() => {
+        box.stop();
+        pan.props.onPointerCancel();
+      }}
+      // With Shift, text on the page would get selected.
+      onMouseDown={(e) => e.shiftKey && !narrow && !(e.target as Element).closest('textarea, input') && e.preventDefault()}
+      // You're going to write.
+      onFocus={(e) => some && e.target instanceof HTMLTextAreaElement && onGroup([])}
       onDoubleClick={(e) => {
-        if (e.target !== e.currentTarget) return;
+        if (e.target !== e.currentTarget || e.shiftKey) return;
         addNote(e);
       }}
       onPointerDownCapture={(e) => {
@@ -321,7 +486,8 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
       }}
       onClick={(e) => {
         // On phones, there is little between the notes, and most taps there would be by mistake.
-        if (narrow || e.target !== e.currentTarget || e.detail > 1 || ends.current || pan.dragged.current) return;
+        if (narrow || e.target !== e.currentTarget || e.detail > 1 || ends.current || pan.dragged.current || box.used.current) return;
+        if (some) return onGroup([]);
         openMenu(e);
       }}
     >
@@ -329,6 +495,7 @@ export function Board({ id: boardId, todos, taskProps, zoom: wanted, handle, arr
         <StickyNote key={todo.id} {...taskProps(todo)} {...noteProps(todo)} />
       ))}
       {!narrow && <Strings links={links} pins={pins} front={pointed} handle={strings} onRemove={onDisconnect} />}
+      {box.box && <li className="board-box" style={box.box} aria-hidden="true" />}
     </ul>
   );
   return (
